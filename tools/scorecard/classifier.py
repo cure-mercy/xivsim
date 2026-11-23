@@ -1532,8 +1532,8 @@ def share_short(t, mech, e, n, m, gone, what, base=None, *, tags):
     within SHARE_ROLL of it, the same but undecided (low). None when they would have died all the same, or when the
     living who should have shared it (base, with them) would have been enough: then it is their fault alone. tags: the
     fault's tag, (sharer dead, undecided)."""
-    hp, ab = e["amount"] - e.get("overkill", 0), e.get("absorbed", 0)
-    at = lambda k: (e["amount"] + ab) * n / k - ab
+    hp, ab = e["amount"], e.get("absorbed", 0)   # a lethal hit's amount is the HP its target had, overkill on top
+    at = lambda k: (e["amount"] + e.get("overkill", 0) + ab) * n / k - ab
     full = at(m)
     if hp <= full or base and base > n and hp > at(base): return None
     thin = hp - full <= SHARE_ROLL * full
@@ -2429,8 +2429,8 @@ def pall_spared(e, n):
     """Would a stack hit e, shared by n, have spared its target at a full-length dash (PALL_STACK_BASE)?"""
     u = e.get("unmitigatedAmount") or 0
     if u <= 0: return False
-    hp, ab = e["amount"] - e.get("overkill", 0), e.get("absorbed", 0)
-    return hp > (e["amount"] + ab) * (PALL_STACK_BASE / n) / u - ab
+    hp, ab = e["amount"], e.get("absorbed", 0)   # a lethal hit's amount is the HP its target had, overkill on top
+    return hp > (e["amount"] + e.get("overkill", 0) + ab) * (PALL_STACK_BASE / n) / u - ab
 
 
 def pall_vuln(p, w, t):
@@ -2552,7 +2552,9 @@ def palladion(p, lp):
             if gone:
                 if lethal(e):
                     f = share_short(e["t"], M, e, 1, 2, gone, f"dash {k}'s stack", tags=("pall.stack.partner_dead", "pall.stack.partner_dead"))
-                    if f is None and L < PALL_SAFE_DASH and pall_spared(e, 2): f = too_short(e, "Palladion", PALL_SAFE_DASH)
+                    # (not with Magic Vulnerability Up: its hit cannot be scaled to a full-length stack's)
+                    if f is None and L < PALL_SAFE_DASH and not pall_vuln(p, e["who"], e["t"]) and pall_spared(e, 2):
+                        f = too_short(e, "Palladion", PALL_SAFE_DASH)
                     if f: out.append(f)
             elif mate and tw in sharers and lethal(e):
                 snap = next((c["t"] for c in p.calc if c["name"] == "Palladion" and 0 <= c["t"] - T <= 1.2), T)   # the stack snaps as she sets off
