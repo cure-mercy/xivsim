@@ -207,6 +207,6 @@ rather than fitting them to hits in the logs.
 |---|---|---|
 | White Flame (33520) | 4 y | `FLAME_HALF` 24 |
 | Searing Radiance / Shadowsear (33521–33522), the Paradeigma II and III tethers | 6 y | `LASER_HALF` 36 |
-| Ray of Light (33518), Paradeigma II's columns | 10 y | |
+| Ray of Light (33518), Paradeigma II's columns; in Superchain IIB the adds hang at game x 87/103 or 97/113 (logs), 2 y nearer the middle than Paradeigma II's 85/105 or 95/115 | 10 y | `DIVE_HALF` 60 (IIB) |
 
 The logs agree: the classifier's `WF_LINE` 2.0 and `TETHER_HALF` 3.0 half-widths.

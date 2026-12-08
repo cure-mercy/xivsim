@@ -71,7 +71,7 @@
           <li>Move into the middle for the donut, then finish at whichever cluster holds the <b>long spiked shape</b>. If your first cluster's long chain was green you run straight through to the far one; if it was orange or purple you come back. <b>Orange spreads, purple pairs.</b></li>
           <li><b>Trinity of Souls</b> runs alongside it. Three wings glow in order, each marking the half of the room it will cleave. Because IIA always glows bottom to top, Athena spins 180° between cleaves, so the <b>second</b> cleave lands on the half <b>opposite</b> its wing while the first and third land on theirs. Lit bottom to top, the pattern never makes you switch halves twice. Take every position on the safe half.</li>
           <li><b>Superchain Theory IIB</b> spawns in waves. Two clusters inside the middle first, one donut and one green orb: start <b>in the donut</b>.</li>
-          <li>Then east and west, one green orb and one spiked shape. Go to the <b>spiked</b> side and resolve it there. <b>Parthenos</b> fires as you leave: an untelegraphed line aimed at the tank holding Athena, who baits it exactly <b>north to south</b> so it runs straight down her hitbox and covers the middle of the floor, knocking back anyone still in it. The red Paradeigma adds' columns follow afterwards.</li>
+          <li>Then east and west, one green orb and one spiked shape. Go to the <b>spiked</b> side and resolve it there. <b>Parthenos</b> fires as you leave: an untelegraphed line aimed at the tank holding Athena, who baits it exactly <b>north to south</b> so it runs straight down her hitbox and covers the middle of the floor, knocking back anyone still in it. The red Paradeigma adds' lines follow afterwards, straight down from where the adds hang: <b>2 y nearer the middle</b> than in Paradeigma II, so one covers the middle and the other runs 2 y in from a wall.</li>
           <li>Last, north and south on long chains. One holds a lone green orb, the other a <b>green orb and an orange spiked ball</b> — go to that one and resolve <b>out and spread</b>. <b>Unnatural Enchainment</b> destroys seven tiles, and the survivor is always one of the four beside that final cluster.</li>
         </ol>
       </details>
@@ -174,9 +174,11 @@ ${T.SHAPE_LEGEND}
         st.shapes[st.spikeSide === 'E' ? 'W' : 'E'] = [{ s:'orb', len:'medium' }];
         st.shapes['o' + st.finalSide] = [{ s:'orb', len:'long' }, { s:'orange', len:'long' }];
         st.shapes['o' + other(st.finalSide)] = [{ s:'orb', len:'long' }];
-        // Two red-crystal adds sit north and fire down their own columns, as in Paradeigma II: the floor's
-        // four 120-wide columns, with the adds over the first and third or the second and fourth.
-        st.diveCols = Math.random() < 0.5 ? [120, 360] : [240, 480];
+        // Two red-crystal adds sit north and fire Ray of Light, a 10 y line, straight down from where they hang.
+        // Unlike Paradeigma II (game x 85/105 or 95/115, the column centres) they hang 2 y nearer the middle:
+        // game x 87 and 103 or 97 and 113, in every logged pull (19 of them, 2026-12-08). One line covers the
+        // middle, the other runs 2 y in from a wall and leaves a 2 y strip there.
+        st.diveCols = Math.random() < 0.5 ? [144, 336] : [264, 456];
       }
     }
 
@@ -194,7 +196,9 @@ ${T.SHAPE_LEGEND}
         const a = cuts[i], b = cuts[i+1];
         if(b - a < 6) continue;
         const mid = (a + b) / 2;
-        lanes.push({ x:a, w:b - a, danger: st.diveCols.some(c => Math.abs(mid - c) < DIVE_HALF) });
+        const danger = st.diveCols.some(c => Math.abs(mid - c) < DIVE_HALF);
+        // the 2 y strip a line leaves at the wall: outside the line, but too thin to stand in safely
+        lanes.push({ x:a, w:b - a, danger, strip: !danger && b - a <= 24 });
       }
       return lanes;
     }
@@ -540,7 +544,7 @@ ${T.SHAPE_LEGEND}
         ], answerB3);
       } else if(st.step === 4){
         pill('Step 4 · Reposition');
-        instr(`The shape is resolved, and north and south are already up on long chains. Click where you move to now.<span class="hint"> The two red <b>Paradeigma</b> adds north of the platform fire down their own columns next, so take a column with no add above it.</span>`);
+        instr(`The shape is resolved, and north and south are already up on long chains. Click where you move to now.<span class="hint"> The two red <b>Paradeigma</b> adds north of the platform each fire a line straight down from where they hang, so stand in a gap between their lines.</span>`);
         ['E','W'].forEach(k => drawCluster(host, k, { dim:true }));
         // the final clusters are already showing, to draw the eye away from the adds
         ['oN','oS'].forEach(k => drawCluster(host, k, {}));
@@ -582,7 +586,7 @@ ${T.SHAPE_LEGEND}
 
     function judge(ok, title, why, next){
       if(ok){
-        showFeedback(fb, true, title, why, next.label, next.fn);
+        showFeedback(fb, ok === 'warn' ? 'warn' : true, title, why, next.label, next.fn);
       } else {
         showFeedback(fb, false, title, why, 'New pull ↻', () => newRound());
       }
@@ -722,7 +726,7 @@ ${T.SHAPE_LEGEND}
       const want = st.spikeShape === 'orange' ? 'spread' : 'pairs';
       const ok = id === want;
       judge(ok, ok ? 'Correct formation' : 'Wrong formation',
-        `A <b>${SHAPE[st.spikeShape].label}</b> means ${st.spikeShape === 'orange' ? '<b>spread</b> to your clock positions' : '<b>pair up</b>, a DPS with a support'}, taken relative to the boss just as in the first Superchain. While you sit there, find the gap between the red Paradeigma adds in the north, because their columns fire next.`,
+        `A <b>${SHAPE[st.spikeShape].label}</b> means ${st.spikeShape === 'orange' ? '<b>spread</b> to your clock positions' : '<b>pair up</b>, a DPS with a support'}, taken relative to the boss just as in the first Superchain. While you sit there, find the gaps between the red Paradeigma adds in the north, because their lines fire next.`,
         step(4));
     }
 
@@ -730,13 +734,15 @@ ${T.SHAPE_LEGEND}
       lock();
       const lanes = diveLanes();
       const ln = lanes[Number(idx)];
-      const ok = !ln.danger;
+      const ok = ln.danger ? false : ln.strip ? 'warn' : true;
       drawDiveColumns(true);
-      judge(ok, ok ? 'Clear of the columns' : 'Caught by a column',
-        (ok ? '' : `The final clusters can wait: they resolve only after the adds have fired. `) +
-        `Two red Paradeigma adds float just north of the platform and fire straight down their own columns, ` +
-        `exactly as in Paradeigma II, so the <b>two columns with no add above them</b> stay clear. ` +
-        `Find them while you are still resolving the shape rather than after.`,
+      const rule = `Two red Paradeigma adds float just north of the platform and each fires a <b>10 y line</b> straight down from where it hangs. ` +
+        `Here they hang <b>2 y nearer the middle</b> than in Paradeigma II, so the lines sit off the floor's columns: one covers the middle, ` +
+        `the other runs 2 y in from a wall. The safe ground is the <b>6 y gap</b> between the lines and the <b>12 y lane</b> on the far side of the middle one. ` +
+        `Find them while you are still resolving the shape rather than after.`;
+      judge(ok, ln.danger ? 'Caught by a line' : ln.strip ? 'Safe, but only just' : 'Clear of the lines',
+        (ln.danger ? `The final clusters can wait: they resolve only after the adds have fired. ` :
+         ln.strip ? `The line stops 2 y short of the wall, so that strip is outside it, but with your hitbox and any lag it is too thin to count on. ` : '') + rule,
         step(5));
     }
 
