@@ -66,7 +66,8 @@ play that is off the group's plan pauses with `showFeedback(fb, 'warn', …)`, o
 deviations listed. A Pause button, when added, should call the same pair.
 
 **Debuff picker**: the "Practise" row of debuff icons plus Random (Superchain I, Paradeigma III), remembered in
-localStorage (`twelfth-sc-debuff`, `twelfth-p3-debuff`); Palladion's is a row of limit cut numbers (`twelfth-p4-num`).
+localStorage (`twelfth-sc-debuff`, `twelfth-p3-debuff`); Palladion's is a row of limit cut numbers (`twelfth-p4-num`). Superchain II's picks the set: IIA, IIB or Both in a row (`twelfth-p5-set`);
+IIA alone ends with a new pull, IIB alone starts on IIB.
 Re-render it inside `render()`, as Paradeigma III does, so undo and redo don't leave it stale. A drill whose debuff
 or number goes out after the fight clock starts keeps it hidden until Start (Palladion: the card shows "?", and the
 stacked party is drawn without numbers, in a shuffled order).

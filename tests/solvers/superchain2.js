@@ -68,4 +68,12 @@ Probe.run('panel-superchain2', 'p5-clock', async ({ P, log, sleep, clockT, head,
   for(let i = 0; i < 5; i++) log.push('right: ' + await pull('right', 'right'));
   for(const m of ['wronghalf', 'outdonut', 'stay']) log.push(m + ': ' + await pull(m, 'right'));
   for(const m of ['parthenos', 'line', 'strip', 'tile']) log.push(m + ': ' + await pull('right', m));
+  // the set picker: IIB alone starts on IIB, IIA alone ends after IIA with a new pull
+  const pickSet = async id => { P.querySelector(`[data-set="${id}"]`).click(); await sleep(60); };
+  await pickSet('B');
+  log.push('IIB only: ' + (D.st().set === 'B' ? '' : 'starts on IIA FAIL ') + await playB('right'));
+  await pickSet('A');
+  const a = await playA('right'), next = [...P.querySelectorAll('.feedback:not([hidden]) .btn')].map(x => x.textContent).join(' / ');
+  log.push('IIA only: ' + a + ' [' + next + ']' + (/Continue/.test(next) ? ' FAIL' : ''));
+  await pickSet('both');
 });

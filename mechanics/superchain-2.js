@@ -29,6 +29,10 @@
     }
     @media (prefers-reduced-motion: reduce){ .p5-fx-flash{ opacity: 0.5; } }
     @keyframes p5-flash{ 0%{ opacity: 0; } 15%{ opacity: 0.9; } 100%{ opacity: 0; } }
+    /* the set to practise: IIA, IIB or both in a row */
+    .player-select.p5-sets{ grid-template-columns: repeat(3, 1fr); }
+    .p5-pick-label{ margin: 0 0 8px; font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.14em;
+      text-transform: uppercase; color: var(--mist-faint); }
     /* against the clock there is no stepping back: only a new pull */
     .layout.p5-timed .history-ctrls [data-history="undo"],
     .layout.p5-timed .history-ctrls [data-history="redo"],
@@ -110,6 +114,13 @@
           <button type="button" class="role-btn" data-pace="steps"><span>Step by step</span></button>
           <button type="button" class="role-btn" data-pace="live"><span>Real time</span></button>
         </div>
+      </div>
+
+      <div class="card">
+        <h2>Superchain set</h2>
+        <div class="p5-pick-label" id="p5-pickLabel">Practise</div>
+        <div class="role-select player-select p5-sets" id="p5-setPick" role="group" aria-labelledby="p5-pickLabel"></div>
+        <p class="player-note hint-only" id="p5-pickNote"></p>
       </div>
 
       <div class="card">
@@ -228,6 +239,10 @@ ${T.SHAPE_LEGEND}
     const CENTRE = [300, 300];
 
     let pace = 'steps';
+    // The set to practise, remembered: IIA alone, IIB alone, or both in a row as the fight runs them.
+    const SETS = [{ id:'A', label:'IIA' }, { id:'B', label:'IIB' }, { id:'both', label:'Both' }];
+    let practise = 'both';
+    try{ const saved = localStorage.getItem('twelfth-p5-set'); if(SETS.some(x => x.id === saved)) practise = saved; }catch(e){}
     try{ if(localStorage.getItem('twelfth-p5-pace') === 'live') pace = 'live'; }catch(e){}
     const clock = { t: 0, running: false, timer: 0, last: 0 };
     const panel = document.getElementById('panel-superchain2');
@@ -318,8 +333,16 @@ ${T.SHAPE_LEGEND}
       return lanes;
     }
 
-    // A pull always runs IIA and then IIB, the order the fight uses.
-    function startRound(){ genA(); st.set = 'A'; st.step = 1; st.warned = []; resetLive(); render(); }
+    // A pull runs IIA and then IIB, the order the fight uses, unless you practise one of them alone.
+    function startRound(){
+      st.warned = []; st.step = 1;
+      if(practise === 'B'){ genB(); st.set = 'B'; }
+      else { genA(); st.set = 'A'; }
+      resetLive();
+      render();
+    }
+    // after IIA: on to IIB, or a new pull when IIA is practised alone
+    const afterA = () => practise === 'A' ? { label: 'New pull ↻', fn: () => newRound() } : { label: 'Continue → Superchain IIB', fn: toB };
     function toB(){ genB(); st.set = 'B'; st.step = 1; resetLive(); render(); }
 
     /* ---------- drawing ---------- */
@@ -598,7 +621,15 @@ ${T.SHAPE_LEGEND}
       });
     }
 
+    function renderPick(){
+      document.getElementById('p5-setPick').innerHTML = SETS.map(x =>
+        `<button type="button" class="role-btn" data-set="${x.id}" aria-pressed="${x.id === practise}"><span>${x.label}</span></button>`).join('');
+      document.getElementById('p5-pickNote').textContent = practise === 'both'
+        ? 'Each pull runs IIA, then IIB, as the fight does.'
+        : `Each pull runs Superchain Theory II${practise} alone.`;
+    }
     function render(){
+      renderPick();
       renderWings();
       ['p5-tiles', 'p5-adds', 'p5-chains', 'p5-hits', 'p5-zones', 'p5-players', 'p5-target'].forEach(layer);
       if(!st.live){ layer('p5-fx'); layer('p5-freeHits'); }
@@ -826,7 +857,7 @@ ${T.SHAPE_LEGEND}
       const ok = id === want;
       judge(ok, ok ? 'Superchain IIA cleared' : 'Wrong formation',
         `The long chain there is the <b>${SHAPE[st.finalShape].label}</b>, so ${st.finalShape === 'orange' ? 'it cones every player and you take your <b>clock position</b> around the cluster' : 'it cones one role and you <b>pair up</b>, a DPS with a support'}. Watch the middle's long green orb at the same time and keep the melee out of it. Apodialogos or Peridialogos follows, then On the Soul, then IIB.`,
-        { label: 'Continue → Superchain IIB', fn: toB });
+        afterA());
     }
 
     function answerB1(k){
@@ -1249,7 +1280,7 @@ ${T.SHAPE_LEGEND}
           + `<li>First shapes at <b>${LIVE_A.first.toFixed(1)} s</b>: paired at the ${A_NAME[st.firstSide]} cluster, ${HALF_NAME[st.safeHalf[0]]} half</li>`
           + `<li>Donut at <b>${LIVE_A.donut.toFixed(1)} s</b>: in, ${HALF_NAME[st.safeHalf[1]]} half</li>`
           + `<li>Last shapes at <b>${LIVE_A.final.toFixed(1)} s</b>: ${st.finalShape === 'orange' ? 'spread' : 'paired'} at the ${A_NAME[st.finalSide]} cluster</li></ul>`,
-          'Continue → Superchain IIB', toB);
+          afterA().label, afterA().fn);
         return;
       }
       const items = [`Inner pair at <b>${LIVE_B.inner.toFixed(1)} s</b>: in the donut`,
@@ -1259,7 +1290,7 @@ ${T.SHAPE_LEGEND}
         `Last pair at <b>${LIVE_B.final.toFixed(1)} s</b>: out and spread`,
         `The floor at <b>${LIVE_B.enchain[1].toFixed(1)} s</b>: on ${tileWords(st.safeTile)}`];
       if(st.warned.length) return showFeedback(fb, 'warn', 'Cleared, off plan', `You survived every beat, but not the way the group plays it.<ul>${items.concat(st.warned.map(w => `Off plan: ${w}`)).map(i => `<li>${i}</li>`).join('')}</ul>`, 'New pull ↻', () => newRound());
-      showFeedback(fb, true, 'Superchain II cleared', `You were where you needed to be at every beat.<ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`, 'New pull ↻', () => newRound());
+      showFeedback(fb, true, practise === 'B' ? 'Superchain IIB cleared' : 'Superchain II cleared', `You were where you needed to be at every beat.<ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`, 'New pull ↻', () => newRound());
     }
 
     /* ---------- the casts running ---------- */
@@ -1422,6 +1453,13 @@ ${T.SHAPE_LEGEND}
       host.appendChild(ghost);
     }
 
+    document.getElementById('p5-setPick').addEventListener('click', e => {
+      const b = e.target.closest('[data-set]');
+      if(!b || b.dataset.set === practise) return;
+      practise = b.dataset.set;
+      try{ localStorage.setItem('twelfth-p5-set', practise); }catch(e){}
+      newRound();
+    });
     function setPace(p){
       pace = p;
       try{ localStorage.setItem('twelfth-p5-pace', p); }catch(e){}
