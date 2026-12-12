@@ -41,7 +41,7 @@ Probe.run('panel-superchain2', 'p5-clock', async ({ P, log, sleep, clockT, head,
     if(mode === 'strip'){
       await until(22.7);
       const warned = head();
-      if(!/only just/.test(warned)) return tag + ' -> no strip warning: ' + warned + ' FAIL';
+      if(!/far from the last cluster/.test(warned)) return tag + ' -> no strip warning: ' + warned + ' FAIL';
       await pressContinue();
       await sleep(60);
     }

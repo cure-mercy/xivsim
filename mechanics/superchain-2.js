@@ -311,7 +311,8 @@ ${T.SHAPE_LEGEND}
         if(b - a < 6) continue;
         const mid = (a + b) / 2;
         const danger = st.diveCols.some(c => Math.abs(mid - c) < DIVE_HALF);
-        // the 2 y strip a line leaves at the wall: outside the line, but too thin to stand in safely
+        // the 2 y strip a line leaves at the wall: outside the line (the game checks a single point per player), but
+        // the longest run to the last cluster
         lanes.push({ x:a, w:b - a, danger, strip: !danger && b - a <= 24 });
       }
       return lanes;
@@ -864,9 +865,9 @@ ${T.SHAPE_LEGEND}
         `Here they hang <b>2 y nearer the middle</b> than in Paradeigma II, so the lines sit off the floor's columns: one covers the middle, ` +
         `the other runs 2 y in from a wall. The safe ground is the <b>6 y gap</b> between the lines and the <b>12 y lane</b> on the far side of the middle one. ` +
         `Find them while you are still resolving the shape rather than after.`;
-      judge(ok, ln.danger ? 'Caught by a line' : ln.strip ? 'Safe, but only just' : 'Clear of the lines',
+      judge(ok, ln.danger ? 'Caught by a line' : ln.strip ? 'Safe, but far from the last cluster' : 'Clear of the lines',
         (ln.danger ? `The final clusters can wait: they resolve only after the adds have fired. ` :
-         ln.strip ? `The line stops 2 y short of the wall, so that strip is outside it, but with your hitbox and any lag it is too thin to count on. ` : '') + rule,
+         ln.strip ? `The line stops 2 y short of the wall, so that strip is outside it, but it is the farthest you can be from the last cluster: up to about 30 yalms to your spot there, more than 4 of the 6.6 seconds between Ray of Light and the last cluster. From the gap or the wide lane you have 2 to 3 seconds to spare. ` : '') + rule,
         step(5));
     }
 
@@ -919,7 +920,7 @@ ${T.SHAPE_LEGEND}
       st.fxTimers = [];
       st.me = shared.slot;
       st.live = pace === 'live';
-      st.fired = {}; st.over = false; st.paused = false;
+      st.fired = {}; st.over = false; st.paused = false; st.rayStrip = false;
       // against the clock the wings only light as Athena starts Trinity of Souls
       st.wingsLit = st.set === 'A' && !st.live;
       clock.t = 0;
@@ -982,7 +983,8 @@ ${T.SHAPE_LEGEND}
       return [300 + sg * (120 + (k % 2) * 24), 300 + [-36, -12, 12, 36][k >> 1]];
     }
     const flankSpot = s => aroundSpot(B_POS[st.spikeSide], s, st.spikeShape, NEAR_R);
-    // the nearest real gap between the red adds' lines (the 6 yalm gap or the 12 yalm lane, never the wall strip)
+    // the nearest real gap between the red adds' lines (the 6 yalm gap or the 12 yalm lane, never the wall strip, the
+    // longest run to the last cluster)
     function laneSpot(p){
       let best = null;
       diveLanes().filter(l => !l.danger && !l.strip).forEach(l => {
@@ -1188,7 +1190,11 @@ ${T.SHAPE_LEGEND}
       layer('p5-adds');
       const ln = diveLanes().find(l => p[0] >= l.x && p[0] <= l.x + l.w);
       if(ln && ln.danger) return liveFail('Caught by a line', `Ray of Light went off at ${sec(when)} with you in a line. ${RAY_RULE}`, laneSpot(p));
-      if(ln && ln.strip) offPlan('Safe, but only just', `Ray of Light went off at ${sec(when)} with you in the 2 yalm strip the line leaves at the wall. It missed you, but with your hitbox and any lag it is too thin to count on, and it is the farthest spot from the last cluster. ${RAY_RULE}`, 'Ray of Light taken in the 2 yalm strip at the wall');
+      if(ln && ln.strip){
+        const run = dist(p, finalSpotB(st.me)), left = LIVE_B.final - when;
+        st.rayStrip = true;
+        offPlan('Safe, but far from the last cluster', `Ray of Light went off at ${sec(when)} with you in the 2 yalm strip the line leaves at the wall. It missed you, but from there your spot at the last cluster is ${yalms(run)} yalms away: ${(run / SPEED).toFixed(1)} s of running of the ${left.toFixed(1)} s before it goes off, with no room for a late start or a detour. From the gap or the wide lane you have seconds to spare. ${RAY_RULE}`, `Ray of Light taken in the 2 yalm strip at the wall, ${yalms(run)} yalms from your last spot`);
+      }
     }
     function finalRuleB(){
       return `The ${B_NAME['o' + st.finalSide]} cluster carries both the green orb and the orange spiked ball: <b>out and spread</b>, beyond 7 yalms, relative to Athena: yours is ${AROUND_WORD[st.me[0]]}, on the <b>${SIDE_WORD(st.me)}</b>.`;
@@ -1249,7 +1255,7 @@ ${T.SHAPE_LEGEND}
       const items = [`Inner pair at <b>${LIVE_B.inner.toFixed(1)} s</b>: in the donut`,
         `Parthenos at <b>${LIVE_B.parthenos[1].toFixed(1)} s</b>: clear of it`,
         `Flank at <b>${LIVE_B.flank.toFixed(1)} s</b>: ${st.spikeShape === 'orange' ? 'spread' : 'paired'} on the ${HALF_NAME[st.spikeSide]}`,
-        `Ray of Light at <b>${LIVE_B.ray[1].toFixed(1)} s</b>: between the lines`,
+        `Ray of Light at <b>${LIVE_B.ray[1].toFixed(1)} s</b>: ${st.rayStrip ? 'in the strip at the wall' : 'between the lines'}`,
         `Last pair at <b>${LIVE_B.final.toFixed(1)} s</b>: out and spread`,
         `The floor at <b>${LIVE_B.enchain[1].toFixed(1)} s</b>: on ${tileWords(st.safeTile)}`];
       if(st.warned.length) return showFeedback(fb, 'warn', 'Cleared, off plan', `You survived every beat, but not the way the group plays it.<ul>${items.concat(st.warned.map(w => `Off plan: ${w}`)).map(i => `<li>${i}</li>`).join('')}</ul>`, 'New pull ↻', () => newRound());
@@ -1307,7 +1313,7 @@ ${T.SHAPE_LEGEND}
         ['Step 1 · Inner pair', `Get <span class="hl">inside the donut</span>, on its side away from the green orb.<span class="hint"> The donut leaves a gap of about 6 yalms; the orb reaches 7.</span>`],
         ['Step 2 · Clear Parthenos', `Leave for the flank with the <span class="hl">spiked shape</span> and get <span class="hl">out of Athena's line</span> before Parthenos lands.<span class="hint"> It is a 16 yalm band down the middle, out to the flank clusters, so stand past them.</span>`],
         ['Step 3 · The flank', `Take your spot at the spiked flank: <b>orange spreads, purple pairs</b>, relative to Athena.<span class="hint"> Facing her from the cluster: tanks in front, then melee, healers and ranged behind, 1s on the right and 2s on the left.</span>`],
-        ['Step 4 · Ray of Light', `Step into a gap between the red adds' lines.<span class="hint"> Each is 10 yalms wide, straight down from its add: take the 6 yalm gap between them or the 12 yalm lane beyond the middle one. The 2 yalm strip at the wall is too thin to count on.</span>`],
+        ['Step 4 · Ray of Light', `Step into a gap between the red adds' lines.<span class="hint"> Each is 10 yalms wide, straight down from its add: take the 6 yalm gap between them or the 12 yalm lane beyond the middle one. The 2 yalm strip at the wall is safe too, but it is the longest run to the last cluster.</span>`],
         ['Step 5 · Last pair', `Go to the cluster with <span class="hl">both a green orb and an orange spiked ball</span>: <b>out and spread</b>.<span class="hint"> Out beyond 7 yalms, spots relative to Athena as before. Read the chained tiles meanwhile: the one left is beside this cluster.</span>`],
         ['Step 6 · The last tile', `Get onto the <span class="hl">tile that survives</span> before Unnatural Enchainment ends at ${LIVE_B.enchain[1].toFixed(1)} s.<span class="hint"> It is the one tile not chained, beside the last cluster.</span>`]
       ][i];
