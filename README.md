@@ -47,7 +47,7 @@ list as a locked "Mechanic N", so their titles give nothing away. To open one:
 
 ## Real-time drills
 
-Paradeigma I, Paradeigma II, Superchain I, Paradeigma III and Palladion can be played step by step or against the
+Paradeigma I, Paradeigma II, Superchain I, Paradeigma III, Palladion and Superchain II can be played step by step or against the
 fight's clock. A new real-time mode follows `mechanics/superchain-1.js`:
 
 - a `LIVE` timeline from the logs (next section);
@@ -77,7 +77,13 @@ stacked party is drawn without numbers, in a shuffled order).
 cast; each drill's `LIVE` comment names its pulls. Paradeigma III (Oct 2026) takes the median of six clean pulls,
 none more than 0.1 s off, and new real-time drills should do the same. Paradeigma I and II and Superchain I still
 use a single pull. Palladion (Nov 2026) takes the median of the 17 cached pulls that reached dash 6 or later, counted
-from Athena's Palladion begincast (`scratch/palladion/live.py`, with `casts.py` for the enemy casts).
+from Athena's Palladion begincast (`scratch/palladion/live.py`, with `casts.py` for the enemy casts). Superchain II
+(Dec 2026) takes the median of every cached pull that reached each beat (37 for IIA; 10 to 21 for IIB), none more
+than 0.1 s off, counted from the Superchain Theory IIA / IIB cast (`scratch/sc2live/live.py`). Its clusters stand
+where the logs put them (IIA and IIB's last pair 10 yalms north and south, IIB's inner pair 5, its flanks 8 east and
+west); Parthenos is the game's 16 yalms wide, always north to south through Athena (it is not aimed at the tank);
+the floor drops as Unnatural Enchainment ends (the logs'
+deaths of players off the last tile); IIB's three waves appear in the brief's order, which the logs do not time.
 
 **Palladion's scale.** The drill draws the game's proportions (Nov 2026; `scratch/palladion/radii.py`, `spots.py`,
 `puddle.py`): the octagon Ultima Blade leaves is about 13.5 yalms to its corners and 12.5 to its sides (the farthest
