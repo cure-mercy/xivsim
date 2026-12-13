@@ -534,8 +534,11 @@ These are P1's, under the pages' P1 · Athena heading; P2 has its own (next sect
   screen too narrow for every raid day shows the latest that fit at a readable size, and the table has them all.
 - **Pull pacing** (overview, and an In combat tile on day and group pages): time in combat against the raid time (a
   group's first pull to the end of its last; a day adds its groups up), the median reset between pulls (one pull's end to
-  the next one's start; breaks of 5 minutes or more, `BREAK_S`, left out of it and counted apart) and pulls per hour,
-  from the pulls' start times (`at`). Our share went from 23-46% on the first raid day to 52-61% by 28 Oct.
+  the next one's start), pulls per hour and how many breaks ran 5 minutes or more (`BREAK_S`), from the pulls' start
+  times (`at`). Only the night's one planned break is left out of the reset (`plannedBreak`): the 5+ min break nearest
+  halfway through the three hours, counted from the full hour before the first pull, if one is within 20 minutes of it.
+  Every other break counts as a reset; raid time includes them all, the planned one too. Our share went from
+  23-46% on the first raid day to 52-61% by 28 Oct.
 - **Through the night** (overview): each group's pulls of a night in thirds by pull order, all nights together:
   mistakes per player per minute in pulls (counted as the trend charts count them), with the average pull and mistakes
   per pull. Over the first nine raid days the first third had the most (0.23 against 0.13 in the last), in the early
