@@ -528,7 +528,7 @@ These are P1's, under the pages' P1 · Athena heading; P2 has its own (next sect
 
 - **Burndown** (overview): every pull's boss HP at its end, all groups together in the order they were played (groups
   mix players, so there is one burndown), the best so far (steps) and dotted lines at the first pull that reached each
-  mechanic, as on tomestone.gg; above it the pull count, hours in combat and best pull. Pulls with The Echo are drawn
+  mechanic, as on tomestone.gg, and a gold dot on every clear (P2's too, once there is one); above it the pull count, hours in combat and best pull. Pulls with The Echo are drawn
   but not counted for the best.
 - **How far pulls get** (overview): the share of each day's pulls that reached each mechanic. P1's takes the whole row; a
   screen too narrow for every raid day shows the latest that fit at a readable size, and the table has them all.
