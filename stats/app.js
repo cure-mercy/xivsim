@@ -136,17 +136,27 @@ const budgetTile = rs => { const b = budget(rs);
   return ["Mistake budget", `${b.hp.toFixed(1)}% HP`, `per kill ≈ ${b.deaths != null ? b.deaths.toFixed(1) : "–"} deaths or ${b.dds != null ? Math.floor(b.dds) : "–"} Damage Downs (party DPS ${kfmt(b.party)} vs ${kfmt(b.min)} needed)`]; };
 
 // pacing over one or more nights: time in combat against the raid time (each group's first pull to its last pull's
-// end), the reset between pulls (one pull's end to the next one's start), pulls per hour and breaks of 5 minutes or more
-const BREAK_S = 300;
+// end), the reset between pulls (one pull's end to the next one's start, all but the night's planned break), pulls per
+// hour and breaks of 5 minutes or more
+const BREAK_S = 300, HALFWAY_MS = 90 * 60e3, PLANNED_OFF_MS = 20 * 60e3;
+// the one break a raid plans, halfway through its three hours: of the breaks of 5+ min, the one nearest the halfway mark
+// (0 off when it spans it), if any is within 20 min of it. Raids start on the hour and the first pull comes a little
+// later, so the hour before it is the start (5 min of grace for an early pull). gaps: [{ from, to (ms), s }]
+function plannedBreak(first, gaps) {
+  const half = Math.floor((first + 5 * 60e3) / 3600e3) * 3600e3 + HALFWAY_MS, off = g => Math.max(0, g.from - half, half - g.to);
+  return gaps.filter(g => g.s >= BREAK_S && off(g) <= PLANNED_OFF_MS).sort((a, c) => off(a) - off(c))[0] || null;
+}
 function pacing(rs) {
-  let span = 0, combat = 0, pulls = 0; const gaps = [];
+  let span = 0, combat = 0, pulls = 0, breaks = 0; const resets = [];
   for (const r of rs) {
     const ps = r.pulls.filter(p => p.at != null).sort((a, c) => a.at - c.at);
     if (ps.length < 2) continue;
     span += (ps[ps.length - 1].at + ps[ps.length - 1].dur * 1000 - ps[0].at) / 1000; combat += sum(ps.map(p => p.dur)); pulls += ps.length;
-    for (let i = 1; i < ps.length; i++) gaps.push((ps[i].at - ps[i - 1].at) / 1000 - ps[i - 1].dur);
+    const gaps = ps.slice(1).map((p, i) => { const from = ps[i].at + ps[i].dur * 1000; return { from, to: p.at, s: (p.at - from) / 1000 }; });
+    const planned = plannedBreak(ps[0].at, gaps);
+    resets.push(...gaps.filter(g => g !== planned).map(g => g.s)); breaks += gaps.filter(g => g.s >= BREAK_S).length;
   }
-  return span ? { span, combat, share: combat / span, reset: median(gaps.filter(g => g < BREAK_S)), perHour: pulls / (span / 3600), breaks: gaps.filter(g => g >= BREAK_S).length } : null;
+  return span ? { span, combat, share: combat / span, reset: median(resets), perHour: pulls / (span / 3600), breaks } : null;
 }
 const pacingTile = rs => { const x = pacing(rs);
   return ["In combat", x ? pct(x.share) : "–", x ? `of ${(x.span / 3600).toFixed(1)} h raid time${rs.length > 1 ? ` (${rs.length} groups)` : ""} · reset ${Math.round(x.reset)} s · ${x.perHour.toFixed(1)} pulls/h · ${x.breaks} break${x.breaks === 1 ? "" : "s"} of 5+ min` : "needs pull times"]; };
@@ -1007,7 +1017,7 @@ function p1Home(app) {
     card("Party DPS 0:00–2:00", info(`Clean pulls. Clears ~${kfmt(DATA.benchmark.pools.clears.party_dps_median)}. Minimum to clear ~${kfmt(DATA.benchmark.pools.clears.party_dps_min)}: the 0:00–2:00 party DPS that is on pace to kill just before enrage (7:38), if the rest of the fight goes like a clear's (clears do about 11% more in their first two minutes than their fight average).`),
       lineChart(series(s => s.party), { yFmt: v => kfmt(v), yMin: 60000, yMax: 100000,
         refs: [{ value: DATA.benchmark.pools.clears.party_dps_median, label: "clears" }, { value: DATA.benchmark.pools.clears.party_dps_min, label: "min to clear", cls: "ref-min" }] }), () => tableOf(["Day", "Party DPS"], ds.map(d => [dayName(d.day), kfmt(stats(d.groups).party)]))),
-    card("Pull pacing", info(`Time in combat against the raid time (each group's first pull to the end of its last), all groups of the day together. The table view adds the median reset between pulls (breaks of 5 minutes or more left out), pulls per hour and those breaks; group and day pages have them as a tile.`),
+    card("Pull pacing", info(`Time in combat against the raid time (each group's first pull to the end of its last), all groups of the day together. The table view adds the median reset between pulls (longer breaks included, only the planned one halfway through the three hours left out), pulls per hour and all breaks of 5 minutes or more; group and day pages have them as a tile.`),
       lineChart(ds.map(d => { const x = pacing(d.groups); return { x: dayName(d.day), y: x ? x.share : null, day: d.day }; }).filter(p => p.y != null), { yFmt: v => pct(v), yMax: 1, name: "in combat" }),
       () => tableOf(["Day", "In combat", "Raid time", "Median reset", "Pulls per hour", "Breaks of 5+ min"], ds.map(d => { const x = pacing(d.groups);
         return x ? [dayName(d.day), pct(x.share), `${(x.span / 3600).toFixed(1)} h`, `${Math.round(x.reset)} s`, x.perHour.toFixed(1), String(x.breaks)] : [dayName(d.day), "–", "–", "–", "–", "–"]; }))),
