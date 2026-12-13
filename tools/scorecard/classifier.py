@@ -3041,6 +3041,8 @@ def classify(p, lp, day=None):
     from it), not a new mistake of their own; jump=True is a death without a hit (jumping off the arena). A mistake that
     counts though no death or Damage Down followed is an entry of kind "hit"."""
     rules = rules_on(day)
+    # Parthenos is judged from Superchain II's start date with the rest of it; a raid before it keeps the verdicts it had
+    avoidable = {k: v for k, v in AVOIDABLE.items() if k != "Parthenos" or callable(rules.get("Superchain IIB"))}
     faults = sorted((f for rule in rules.values() if callable(rule) for f in rule(p, lp)), key=lambda f: f["t"])
     res, used = [], set()       # used: faults already counted at an incident
 
@@ -3108,16 +3110,16 @@ def classify(p, lp, day=None):
         # the earliest fault that hit them
         near = [f for f in faults if i["victim"] in f["victims"] and -1.5 <= i["t"] - f["t"] <= 4.5]
         about = [f for f in near if f.get("ability") == i["ability"]]
-        f = merged(about) if about else None if i["ability"] in AVOIDABLE else near[0] if near else None
+        f = merged(about) if about else None if i["ability"] in avoidable else near[0] if near else None
         # an avoidable hit just before a death blamed on others (or no one) makes it the victim's own mistake (fallout
         # of that hit's incident, if it had one)
-        stung = i["kind"] == "death" and i["ability"] not in AVOIDABLE and not (f and not f["chain"] and f["culprits"] == [i["victim"]]) and next(
-            (e for e in reversed(p.dmg) if e["who"] == i["victim"] and e["name"] in AVOIDABLE and 0 <= i["t"] - e["t"] <= STUNG_S
+        stung = i["kind"] == "death" and i["ability"] not in avoidable and not (f and not f["chain"] and f["culprits"] == [i["victim"]]) and next(
+            (e for e in reversed(p.dmg) if e["who"] == i["victim"] and e["name"] in avoidable and 0 <= i["t"] - e["t"] <= STUNG_S
              and not any(g["ability"] == e["name"] and e["who"] in g["victims"] - set(g["culprits"]) and abs(g["t"] - e["t"]) <= 0.1 for g in faults)), None)   # (one a rule gives to someone else is not)
         if stung:
             hit = next((r for r in reversed(res) if r["victim"] == i["victim"] and r["ability"] == stung["name"] and i["victim"] in r["culprits"]
                         and abs(r["t"] - stung["t"]) <= 0.5), None)
-            cause = AVOIDABLE[stung["name"]]
+            cause = avoidable[stung["name"]]
             add(dict(i, mechanic=mech, culprits=[i["victim"]], confidence="high", own_hit=True, tag=f"avoid.{stung['name']}",
                      **(dict(cause=f"after their earlier {hit['kind']}: {cause}", derived=True) if hit else dict(cause=f"{cause}, then {i['ability']} killed them"))))
             continue
@@ -3129,13 +3131,13 @@ def classify(p, lp, day=None):
         # failures at once, either enough to kill them, told together as one cause (two towers exploding together)
         wave = next((e for e in p.dmg if e["name"] in WIPE_HITS and 0 < e["t"] - i["t"] <= AT_ONCE_S), None) if about and i["kind"] == "death" and i["ability"] not in WIPE_HITS else None
         if wave: about += [g for g in faults if g.get("ability") == wave["name"] and abs(wave["t"] - g["t"]) <= 4.5 and g not in about]
-        f = merged(about) if about else None if i["ability"] in AVOIDABLE else near[0] if near else None
+        f = merged(about) if about else None if i["ability"] in avoidable else near[0] if near else None
         if f is None and i["ability"] == "Unmitigated Explosion":   # an explosion that reached someone no tower fault names
             tw = [f for f in faults if f.get("ability") == i["ability"] and abs(i["t"] - f["t"]) <= 4.5] \
                  or [f for f in faults if f["tag"].split(".")[1] in ("tower", "support_tower") and abs(i["t"] - f["t"]) <= 4.5][:1]
             f = merged(tw) if tw else None
         own = None
-        if f is None and i["ability"] not in AVOIDABLE:   # later fallout of a mistake that hurt them earlier in the same mechanic
+        if f is None and i["ability"] not in avoidable:   # later fallout of a mistake that hurt them earlier in the same mechanic
             hurt = [g for g in reversed(faults) if g["mechanic"] == mech and 0 < i["t"] - g["t"] <= 15 and i["victim"] in g["victims"]]
             # their own first, then one about them alone (the laser they took) before one about a group (a laser short)
             own = next((g for g in hurt if i["victim"] in g["culprits"]), next((g for g in hurt if g["victims"] == {i["victim"]}), hurt[0] if hurt else None))
@@ -3155,7 +3157,7 @@ def classify(p, lp, day=None):
             add(dict(i, mechanic=f["mechanic"], cause=f["rule"], culprits=f["culprits"], shares=f["shares"], confidence=f["confidence"], tag=f["tag"], **saved,
                      **({"by_culprit": f["by_culprit"]} if f.get("by_culprit") else {}),
                      **({"trace": dict(parts=[dict(rule=r) for r in sides])} if len(sides) > 1 else {}), **({"derived": True} if f["fallout"] or again else {})))
-        elif prev and i["ability"] not in AVOIDABLE:
+        elif prev and i["ability"] not in avoidable:
             add(dict(i, mechanic=mech, cause=f"after their earlier {prev['kind']}: {prev['cause']}", culprits=prev["culprits"], shares=prev["shares"], confidence="medium", derived=True, tag=prev["tag"]))
         elif own and own["chain"]:
             used.add(id(own))
@@ -3165,8 +3167,8 @@ def classify(p, lp, day=None):
         elif own:   # the mistake's first incident: it counts here
             used.add(id(own))
             add(dict(i, mechanic=own["mechanic"], cause=own["rule"], culprits=own["culprits"], shares=own["shares"], confidence=own["confidence"], tag=own["tag"]))
-        elif i["ability"] in AVOIDABLE:
-            add(dict(i, mechanic=mech, cause=AVOIDABLE[i["ability"]], culprits=[i["victim"]], confidence="high", own_hit=True, tag=f"avoid.{i['ability']}"))
+        elif i["ability"] in avoidable:
+            add(dict(i, mechanic=mech, cause=avoidable[i["ability"]], culprits=[i["victim"]], confidence="high", own_hit=True, tag=f"avoid.{i['ability']}"))
         elif (i["kind"] == "death" and puller and i["t"] < untanked and p.job.get(i["victim"]) not in TANK_JOBS   # killed by an auto
               and any(e["who"] == i["victim"] and e["name"] == "attack" and (e.get("targetResources") or {}).get("hitPoints") == 0
                       and i["t"] - 4 <= e["t"] <= i["t"] + 2 for e in p.dmg)):
