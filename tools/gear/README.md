@@ -150,25 +150,31 @@ so Monk's and Ninja's sets carry that GCD too (`base_gcd`) for the Rotations pag
 
 DPS over the whole phase without raid buffs, the job's own constant multipliers left out (Black Mage's Enochian), so
 compare tiers within a job, not across jobs. Logs in `.cache/<job>_combined.log`, sets in `.cache/bis_<job>.json`
-(2026-10-25). The rest of each set is 660 savage and
+(2026-12-13, with the movement after Palladion from our raidplans). The rest of each set is 660 savage and
 tomestone gear melded to the tier. Pictomancer and Viper have no Mandervillous weapon (Dawntrail jobs): their
 relic is the synced Phantom Occultum. The site ceiling (`ceiling.py`) is in each job's potency unit (Black Mage x1.22).
 
 | Job | Best tier (searched) | Tied within 0.4% | Weapon (relic substats) | Armour and accessories | Food | Site ceiling 0:00-2:00, nDPS +- luck (with procs: p16 / p84) |
 |---|---|---|---|---|---|---|
-| BLM | 2.13/1.81 | 2.12/1.80, 2.17/1.85, 2.15/1.83, 2.21/1.88, 2.20/1.87 | Mandervillous Rod (det/sps +dh) | 2 synced (780, 790) | Rroneek au Gratin | 15,608 +-280 (1.8%) |
+| BLM | 2.13/1.81 | 2.12/1.80, 2.17/1.85, 2.21/1.88 | Mandervillous Rod (det/sps +dh) | 2 synced (780, 790) | Rroneek au Gratin | 15,608 +-280 (1.8%) |
 | BRD | 2.47 | 2.50 | Mandervillous Compound Bow (crit/dh +sks) | 2 synced (780, 780) | Caramel Popcorn | 10,053 +-280 (2.8%); with procs -3.8% / +2.8% |
-| DNC | 2.50 | - | Mandervillous Chakrams (crit/dh +det) | 2 synced (780, 780) | Caramel Popcorn | 10,354 +-373 (3.6%); with procs -4.3% / +4.7% |
-| DRG | 2.50 | 2.49 | Mandervillous Trident (crit/det +dh) | 2 synced (780, 790) | Caramel Popcorn | 12,923 +-383 (3.0%) |
+| DNC | 2.50 | - | Mandervillous Chakrams (crit/dh +det) | 2 synced (780, 780) | Caramel Popcorn | 10,354 +-373 (3.6%); with procs -4.2% / +4.7% |
+| DRG | 2.49 | 2.50 | Mandervillous Trident (crit/dh +det) | 2 synced (780, 780) | Caramel Popcorn | 12,928 +-384 (3.0%) |
 | MCH | 2.49 | 2.47 | Mandervillous Revolver (crit/dh +det) | 2 synced (780, 780) | Caramel Popcorn | 13,230 +-309 (2.3%) |
-| MNK | 1.94 | - | Mandervillous Fists (crit/dh +sks) | 2 synced (780, 780) | Caramel Popcorn | 14,141 +-386 (2.7%); with procs -3.3% / +3.1% |
-| NIN | 2.12 | - | Mandervillous Knives (crit/dh +det) | 2 synced (780, 780) | Caramel Popcorn | 13,364 +-431 (3.2%) |
-| PCT | 2.49 | 2.47, 2.50 | Phantom Round Brush Occultum (crit/det +dh) | 4 synced (780, 780, 790, 795) | Caramel Popcorn | 14,335 +-483 (3.4%) |
-| RDM | 2.50 | 2.49 | Mandervillous Rapier (crit/det +dh) | 3 synced (780, 780, 790) | Caramel Popcorn | 12,622 +-424 (3.4%); with procs -3.4% / +3.4% |
-| RPR | 2.47 | 2.44, 2.49 | Mandervillous Zaghnal (crit/dh +sks) | 2 synced (780, 780) | Caramel Popcorn | 13,579 +-427 (3.1%) |
-| SAM | 2.50/2.17 | 2.49/2.16, 2.48/2.15 | Mandervillous Samurai Blade (crit/dh +det) | 2 synced (780, 780) | Caramel Popcorn | 14,374 +-306 (2.1%) |
-| SMN | 2.12 | 2.14, 2.11, 2.10 | Mandervillous Index (det/sps +dh) | 2 synced (780, 790) | Rroneek au Gratin | 12,837 +-217 (1.7%) |
-| VPR | 2.48/2.10 | 2.50/2.12, 2.47/2.09 | Phantom Twinfangs Occultum (crit/det +dh) | 3 synced (780, 780, 795) | Caramel Popcorn | 14,523 +-432 (3.0%) |
+| MNK | 1.94 | 1.88, 2.00 | Mandervillous Fists (crit/dh +sks) | 2 synced (780, 780) | Caramel Popcorn | 14,141 +-386 (2.7%); with procs -3.3% / +3.1% |
+| NIN | 2.12 | 2.11 | Mandervillous Knives (crit/dh +det) | 2 synced (780, 780) | Caramel Popcorn | 13,364 +-431 (3.2%) |
+| PCT | 2.47 | 2.49, 2.50 | Phantom Round Brush Occultum (crit/dh +det) | 2 synced (780, 780) | Caramel Popcorn | 14,396 +-479 (3.3%) |
+| RDM | 2.50 | 2.48 | Mandervillous Rapier (crit/det +dh) | 3 synced (780, 780, 790) | Caramel Popcorn | 12,622 +-424 (3.4%); with procs -3.4% / +3.4% |
+| RPR | 2.44 | 2.47, 2.49 | Mandervillous Zaghnal (crit/dh +sks) | 2 synced (780, 780) | Nachos | 13,434 +-427 (3.2%) |
+| SAM | 2.49/2.16 | 2.50/2.17, 2.48/2.15 | Mandervillous Samurai Blade (crit/det +dh) | 2 synced (780, 790) | Caramel Popcorn | 14,713 +-303 (2.1%) |
+| SMN | 2.12 | 2.11, 2.14, 2.10 | Mandervillous Index (det/sps +dh) | 2 synced (780, 790) | Rroneek au Gratin | 12,837 +-217 (1.7%) |
+| VPR | 2.48/2.10 | 2.36/2.00, 2.50/2.12, 2.47/2.09 | Phantom Twinfangs Occultum (crit/det +dh) | 2 synced (780, 780) | Caramel Popcorn | 14,523 +-432 (3.0%) |
+
+Against the sets of 2026-10-25 only ties changed places: Dragoon (2.50), Pictomancer (2.49), Reaper (2.47) and Samurai
+(2.50) had the other end of their tie as the best tier, and Red Mage's best set is worth 1.3% less (more running in
+Superchain II). The site ceiling is searched at the best tier, so those four jobs' moved with it (+0.0%, +0.4%, -1.1%,
++2.4%: over two minutes a GCD's 0.01 s can gain or lose a whole cast); at the old sets every job's 0:00-2:00 rotation
+came out the same step for step.
 
 Black Mage's fast sets carry no critical hit beyond the base 400 (direct hit, determination and Spell Speed instead):
 crit's gain is convex, so its first points are worth less than direct hit's. Summoner's best tiers are fast (2.10-2.14 s

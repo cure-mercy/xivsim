@@ -463,8 +463,8 @@ role (melee, physical ranged, magical ranged) with job icons and ordered by expe
   to the kill; `given_ratio_full_all` for a job without clears). Its 0:00-2:00 ceiling column is the best of the job's
   rotations' own 0:00-2:00 searches (`ceiling_2min`, at the median conversion) plus our players' median 0:00-2:00
   credit, no scaling needed. The whole-phase rotation is not the 0:00-2:00 one: Athena can't be hit for 44 of its 449 s,
-  which counts in its DPS, so it reads WHOLE_VS_2MIN the 0:00-2:00 ceiling. Until 2026-12-13 these pages cut the
-  rotations at Palladion (4:41), when no group got further; their DPS read CUT_VS_WHOLE higher for it.
+  which counts in its DPS, so it reads 8-15% under the 0:00-2:00 ceiling. Until 2026-12-13 these pages cut the
+  rotations at Palladion (4:41), when no group got further; their DPS read 7-13% higher for it.
 - **A job's page**: nDPS and rDPS over the whole of P1 and of the 0:00-2:00 search for each of its GCDs (every GCD it was searched at: our players' and any extra),
   under what P1 asks of the job with our strategy (`ROT_CHALLENGES` in `site/app.js`, from the optimizer's findings:
   update it when a job's rotation or our strategy changes), the fight timeline without a rotation (hovering or tapping a
@@ -493,7 +493,7 @@ role (melee, physical ranged, magical ranged) with job icons and ordered by expe
 median of them, each player moved to the rotation's GCD first: Spell or Skill Speed comes out of the same gear budget as
 critical hit, direct hit and determination, so a faster GCD costs about 0.4% damage per potency per 0.01 s (level-90
 formulas; our Black Mages' gear falls 0.38% per 0.01 s). The range is the same over those players. A job none of our
-players plays (Ninja) gets its rotations too, at the GCDs of the benchmark clears' players on it since the job's
+players plays (as Ninja until 2026-10-28) gets its rotations too, at the GCDs of the benchmark clears' players on it since the job's
 `CONVERT_SINCE`, and expected DPS converts at theirs; the pages say so, and no player page links there.
 
 **Refreshing them**: the worker refreshes a built report's ceilings itself (see The admin page and the worker); by hand, `python tools/rotation/dps.py --job auto --ceilings-only --reports <code>,<code>` redoes only what those reports touch (their players' nights in them and those players' pooled ceilings, every job of theirs in its own process), and `build_site.py --ceilings` puts `ceilings.json` on the site without analysing again; `--job blm --ceilings-only` alone redoes a whole job; `python tools/rotation/dps.py --job blm --site` (and `--job rpr`, `--job drg`, ...; `--offline`

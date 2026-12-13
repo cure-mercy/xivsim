@@ -1572,83 +1572,102 @@ const rotClock = t => t < 0 ? `−${Math.abs(t).toFixed(1)} s` : `${Math.floor(t
 // a lane's bands ("away", "pinned") or [from, to] in seconds. "Cost" figures are the best rotation over the whole phase
 // against standing still
 const ROT_CHALLENGES = {
-  BlackMage: ["The most running of the hard casters: 36 s of Movement before Palladion (26 s from our raidplan), each run out of Ley Lines.", [
-    ["Paradeigma I", "R1 runs to the wall end of the bait line (3.1 s from 0:27), then swaps 28 y through the middle (4.7 s in the 5.3 s band from 0:37). Save instants for the swap: Paradox, with Xenoglossy or a Firestarter Fire III.", [[27.3, 42.9]]],
-    ["Ley Lines", "Nearly every Movement band takes you out of it: run as late as the band allows, then Between the Lines back."],
+  BlackMage: ["The most running of the hard casters: 58 s of Movement while Athena is there (42 s from our raidplans), each run out of Ley Lines.", [
+    ["Paradeigma I", "R1 runs to the wall end of the bait line (3.1 s from 0:27), then swaps 28 y through the middle (4.7 s in the 5.3 s band from 0:37). Save instants for the swap: Paradox, with Xenoglossy, Thunder III or a Firestarter Fire III.", [[27.3, 42.9]]],
+    ["Ley Lines", "Five: at the pull, 0:22–0:27, 2:39–2:42, 4:04–4:09 and, between the two Superchain II sets, 6:24–6:32. Nearly every Movement band takes you out of them.", [[384, 405.4]]],
     ["Superchain I", "Five 7–15 y runs in 28 s from 1:58: slidecasts and instants cover them.", [[118.3, 146.6]]],
-    ["Cost", "~1% against standing still (R1; 0.9% in R2)."]]],
-  Reaper: ["Few casts to protect: the cost is positionals and reach.", [
-    ["Spot fixed", "Paradeigma I–III and Superchain I fix your spot (orange bands, 77 s): both True North charges go here, for Gibbet and Gallows.", ["pinned"]],
-    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, and 1.2 s before Palladion: Harpe, Harvest Moon or Communio fill them.", ["away"]],
-    ["Cost", "~1.3% against standing still, mostly the order bending around the fixed spots."]]],
+    ["Palladion", "Leave fire for ice with Transpose as Athena goes and keep it up with Umbral Soul for the 44 s (every GCD but 2.45 s plays it so). On her return mostly Thunder III, then Despair on a Triplecast or Swiftcast into Manafont (5:27–5:43).", [[278, 345]]],
+    ["Superchain II", "15.7 s of runs in 52 s, the last 18.6 y out to the spread at IIB's last sphere: only three to five GCDs in ten there are hard casts. Both Xenoglossys around Amplifier (6:03–6:09), Paradox and Triplecast go into IIA.", [[355.1, 375.9], [405.4, 436.3]]],
+    ["GCD", "Over the phase, all eleven GCDs from 2.12 to 2.45 s come out within 0.6% of each other."],
+    ["Cost", "~0.6% against standing still in R1, ~1.0% in R2."]]],
+  Reaper: ["Few casts to protect: the cost is positionals and reach, and both are small.", [
+    ["Spot fixed", "Paradeigma I–III and Superchain I, IIA and IIB fix your spot (orange bands, 129 s): seven or eight True Norths, for Gibbet and Gallows.", ["pinned"]],
+    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, 1.2 s in the Dialogos after Superchain IIA and 3.3 s in On the Soul before IIB: Communio, Plentiful Harvest or a Harpe fill them.", ["away"]],
+    ["Burst", "Arcane Circle at 0:01, 2:01, 4:01–4:03 and 6:02–6:06, with 11 Enshrouds in all; the last one, 7:14–7:24, still ends in Communio before 7:29.", [[361.5, 383], [434, 449]]],
+    ["Palladion", "Cast Soulsow (5 s) right after Athena leaves; its Harvest Moon goes out at 5:47–6:05. On her return Soul Slice and Shadow of Death, then Enshroud by 5:29–5:39.", [[281.6, 290], [325.9, 345]]],
+    ["GCD", "Over the phase, 2.44–2.49 s come out within 0.7%, 2.41 s ~1.1% below 2.49 s."],
+    ["Cost", "~0.2% against standing still, within the search's noise."]]],
   Monk: ["Nothing reaches past melee range, so fixed spots and time out of reach are the cost.", [
-    ["Spot fixed", "Paradeigma I–III and Superchain I fix your spot (orange bands, 77 s): six True Norths keep Snap Punch's flank and Demolish's rear.", ["pinned"]],
-    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, and 1.2 s before Palladion: step out right after Phantom Rush and meditate twice.", ["away"]],
-    ["Burst", "Brotherhood at 0:01, 2:02 and 4:03; eight Perfect Balances by Palladion."],
-    ["Crit rate", "Each GCD is searched at our players' crit rates: 5 points more crit is ~0.5–0.8% more potency through The Forbidden Chakra."],
-    ["Six-Sided Star", "Only as Athena leaves (4:40); anywhere else it about ties.", [[278.4, 281.6]]],
-    ["GCD", "Over the phase, 2.40–2.45 s at 23–25% crit come out within 0.5% of each other; crit decides: the best-in-slot 2.43 s at its 28% comes out best, 2.45 s at 30% ~0.4% below (within the search's noise), 2.40–2.45 s at 23–25% ~1.5–1.7% below."],
-    ["Cost", "~1.3% (M1) to 1.8% (M2) against standing still, within noise of each other."]]],
+    ["Spot fixed", "Paradeigma I–III and Superchain I, IIA and IIB fix your spot (orange bands, 129 s): nine True Norths keep Snap Punch's flank and Demolish's rear.", ["pinned"]],
+    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, 1.2 s in the Dialogos after Superchain IIA and 3.3 s in On the Soul before IIB: meditate one to three times.", ["away"]],
+    ["Burst", "Brotherhood at 0:01–0:03, 2:01–2:04, 4:02–4:04 and 6:02–6:07; 12 or 13 Perfect Balances.", [[362, 382]]],
+    ["Palladion", "Six-Sided Star as Athena leaves (4:40), then meditate to full chakra. Form Shift just before her return and press Riddle of Fire or Perfect Balance then (5:24–5:28): the second Perfect Balance follows by 5:39, around a Phantom Rush.", [[278.4, 287], [320, 340]]],
+    ["The end", "A second Six-Sided Star is the last hit (7:27); anywhere else it about ties.", [[446, 449]]],
+    ["Crit rate", "Each GCD is searched at our players' crit rates: 5 points more crit is ~0.8–1.3% more potency through The Forbidden Chakra."],
+    ["GCD", "Crit decides: 2.43 and 2.50 s at the best-in-slot 28% tie for best; 2.36–2.45 s come out 0.5–1.2% below at 27–30% crit and 1.3–2.1% below at 19–26%."],
+    ["Cost", "~1.1% (M1) to 1.4% (M2) against standing still."]]],
   Bard: ["All instant at 25 y: R1, R2 and standing still play the same rotation.", [
-    ["Songs", "The Minuet every two minutes (0:01, 2:01–2:06, 4:01–4:06) with Raging Strikes, Battle Voice and Barrage. Ballad and Paeon fill the minute between in either order, a near-tie.", [[0, 18.0], [120.8, 143.9], [241.1, 264.2]]],
-    ["Radiant Finale", "Barely moves your own damage, so the searches place it anywhere; its party share isn't in the optimizer, so in a party put it with Battle Voice (as at 2.45 s)."],
-    ["Palladion", "The third Minuet burst (4:01–4:06) ends before Athena leaves (4:41).", [[241.1, 281.6]]],
-    ["GCD", "Over the phase, 2.50 s comes out ~0.9–1.5% above 2.45, 2.47 and 2.49 s."]]],
+    ["Songs", "The Minuet every two minutes (0:01, 2:01–2:03, 4:01–4:03, 6:02–6:04) with Raging Strikes, Battle Voice and Barrage; at 2.50 s it drifts behind them (2:09, 4:21, 6:44), a near-tie. Ballad and Paeon fill the rest in either order.", [[0, 18.0], [120.8, 143.9], [241.1, 264.2], [361.5, 385]]],
+    ["Radiant Finale", "Barely moves your own damage, so the searches place it anywhere; its party share isn't in the optimizer, so in a party put it with Battle Voice (as at 2.41 s)."],
+    ["Palladion", "Both bites run out while Athena is away: Stormbite and Caustic Bite are the first two GCDs on her return, with a Ballad or a Paeon (5:27–5:29). Songs go on ticking without her, so Soul Voice builds for an early Apex Arrow.", [[325.9, 340]]],
+    ["Superchain II", "The fourth burst (6:02–6:12) falls inside IIA: every action reaches 25 y, so the runs cost it nothing.", [[361.5, 372.5]]],
+    ["GCD", "Over the phase, 2.50 s comes out ~0.9% above 2.49, ~1.3–1.5% above 2.45 and 2.47 and ~1.8% above 2.41 s."]]],
   Dragoon: ["Positionals are what the mechanics squeeze.", [
-    ["Spot fixed", "Paradeigma I–III and Superchain I fix your spot (orange bands, 77 s): five or six True Norths (by GCD) keep the combo's positionals, with Chaotic Spring and Power Surge kept up through them.", ["pinned"]],
-    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, and 1.2 s before Palladion: Elusive Jump into an Enhanced Piercing Talon fills them.", ["away"]],
-    ["Cost", "~0.6% against standing still."]]],
-  RedMage: ["Paradeigma I is the hard part: a far spot and a long run while the opener's cooldowns are still away.", [
-    ["Paradeigma I", "R1 runs to the wall end, 18.3 y from Athena's centre and out of melee reach (red, 0:37), then swaps 28 y (4.7 s in the 5.3 s band from 0:37.6). Swiftcast, Acceleration and Manafication are all on cooldown: run on Enchanted Reprise (two at 2.45 and 2.49 s) or Corps-a-corps.", [[27.3, 42.9]]],
-    ["Corps-a-corps", "From the wall right after the bait (0:37.6) it saves ~1.3 s of the swap, room for a hard cast, if a charge is back: at 2.23 s one is, just in time (0:37.7); at 2.45–2.49 s the opener's two uses come out ahead.", [[37.6, 42.9]]],
-    ["R2", "Crosses the middle first, and Displacement can't save a hard cast on the way (a backstep has to land on the platform: the edge is a drop): ~0.6% against standing still; R1 is within noise of it (the timeline shows R1)."],
-    ["Superchain I", "The spread's Heavensflame corner is 21.5 y out (red, 2:25): finish the melee combo first and land Verholy, Scorch and Resolution on the way.", [[143.5, 147.9]]]]],
-  Viper: ["The melee job the fight costs least: ~0.4% against standing still.", [
-    ["Spot fixed", "Paradeigma I–III and Superchain I fix your spot (orange bands, 77 s): five or six True Norths cover the finishers' positionals.", ["pinned"]],
-    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, and 1.2 s before Palladion: Uncoiled Fury and the twinblades fill them, so keep a Rattling Coil for leaving.", ["away"]],
-    ["Reawaken", "Keep it out of the red bands: its Generations need you within 5 y.", ["away"]]]],
+    ["Spot fixed", "Paradeigma I–III and Superchain I, IIA and IIB fix your spot (orange bands, 129 s): seven to nine True Norths (by GCD) keep the combo's positionals, with Chaotic Spring and Power Surge kept up through them.", ["pinned"]],
+    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, 1.2 s in the Dialogos after Superchain IIA and 3.3 s in On the Soul before IIB: Elusive Jump into an Enhanced Piercing Talon fills On the Soul at every GCD (6:23), and 2:54 at all but 2.50 s.", ["away"]],
+    ["Palladion", "Power Surge and Chaotic Spring's DoT lapse while she is away. On her return Lance Charge and Geirskogul on the first two GCDs, and Disembowel into Chaotic Spring at once to bring both back.", [[325.9, 340]]],
+    ["Burst", "Battle Litany at 0:03–0:06, 2:06–2:10, 4:06–4:15 and, held for the end of Superchain IIA, 6:15–6:27, with the seventh Lance Charge (6:27).", [[375, 395]]],
+    ["GCD", "Over the phase, 2.49 and 2.50 s tie; 2.44–2.45 s come out ~1% below."],
+    ["Cost", "~0.2% against standing still, within the search's noise."]]],
+  RedMage: ["The caster our runs cost most: Paradeigma I while the opener's cooldowns are away, and Superchain II.", [
+    ["Paradeigma I", "R1 runs to the wall end, 18.3 y from Athena's centre and out of melee reach (red, 0:37), then swaps 28 y (4.7 s in the 5.3 s band from 0:37.6). Swiftcast, Acceleration and Manafication are all on cooldown: run on Dualcast's instants, with Enchanted Reprise (2.37, 2.45 and 2.48 s) or Corps-a-corps (2.23, 2.49 and 2.50 s).", [[27.3, 42.9]]],
+    ["Corps-a-corps", "From the wall right after the bait (0:37.6) it saves ~1.3 s of the swap, room for a hard cast, if a charge is back by then.", [[37.6, 42.9]]],
+    ["Superchain I", "The spread's Heavensflame corner is 21.5 y out (red, 2:25): finish the melee combo first and land Verholy, Scorch and Resolution on the way, or stay on spells.", [[143.5, 147.9]]],
+    ["Palladion", "On Athena's return Fleche and Contre Sixte, then Manafication and a melee combo within ~20 s (5:26–5:47), with both charges of Corps-a-corps and Engagement.", [[325.9, 350]]],
+    ["Superchain II", "15.7 s of runs in 52 s, and only five to nine of ~22 GCDs can be hard casts. Embolden goes into IIA (6:08–6:15), a combo into it or right after it (6:05–6:18). IIB is all spells: the combo before it starts by 6:43, and the spread at its last sphere is 17.5 y out (red, 7:13).", [[355.1, 375.9], [405.4, 436.3]]],
+    ["GCD", "Over the phase, 2.48–2.50 s come out within 0.6%, 2.45 s ~1.1%, 2.37 s ~2.4% and 2.23 s ~3.4% below 2.50 s."],
+    ["Cost", "~1.6% against standing still in R1, ~2.1% in R2 (the timeline shows R1)."]]],
+  Viper: ["The fight costs it next to nothing: ~0.2% against standing still, within the search's noise.", [
+    ["Spot fixed", "Paradeigma I–III and Superchain I, IIA and IIB fix your spot (orange bands, 129 s): eight or nine True Norths cover the finishers' positionals.", ["pinned"]],
+    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, 1.2 s in the Dialogos after Superchain IIA and 3.3 s in On the Soul before IIB: Uncoiled Fury and the twinblades fill them, so keep a Rattling Coil for leaving.", ["away"]],
+    ["Reawaken", "12 or 13 over the phase. Keep it out of the red bands: its Generations need you within 5 y.", ["away"]],
+    ["Palladion", "Uncoiled Fury is the last GCD before Athena leaves (4:41). Hunter's Instinct and Swiftscaled lapse while she is away: Vicewinder and both Coils bring them back the moment she returns, its second charge by 5:35–5:50.", [[276, 281.6], [325.9, 350]]],
+    ["The end", "Spend every Rattling Coil: the last Uncoiled Fury lands at 7:27–7:28.", [[440, 449]]]]],
   Samurai: ["Runs and fixed spots cost little; plan the time out of reach and Palladion.", [
-    ["Spot fixed", "Paradeigma I–III and Superchain I fix your spot (orange bands, 77 s): True North takes Gekko's and Kasha's positionals.", ["pinned"]],
-    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, and 1.2 s before Palladion, worth ~0.5%: Enpi under Yaten fills them; Iaijutsu, Ogi Namikiri and Shoha may still land a little farther out.", ["away"]],
-    ["Palladion", "Let Higanbana run out before Athena leaves (4:41) rather than refresh it into the 44 s downtime.", [[261.4, 281.6]]],
-    ["Cost", "~0.8% against standing still."]]],
+    ["Spot fixed", "Paradeigma I–III and Superchain I, IIA and IIB fix your spot (orange bands, 129 s): seven or eight True Norths take Gekko's and Kasha's positionals.", ["pinned"]],
+    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, 1.2 s in the Dialogos after Superchain IIA and 3.3 s in On the Soul before IIB: Enpi under Yaten fills the two longer ones (2:54–2:58, 6:24–6:30); Iaijutsu, Ogi Namikiri and Shoha may still land a little farther out.", ["away"]],
+    ["Burst", "Ikishoten, Senei and Ogi Namikiri at the pull, 2:01–2:09, 4:02–4:08 and, inside Superchain IIA, 6:03–6:08.", [[363, 369]]],
+    ["Palladion", "Higanbana is no reason to hold or hurry: the last one before 4:41 goes wherever a spare Sen falls (3:15–4:38 by GCD). Tengentsu at 4:51, Meditate from 5:11 for five stacks, then Meikyo Shisui on her return (5:27) and a new Higanbana by 5:40.", [[281.6, 340]]],
+    ["GCD", "Over the phase, 2.48–2.50 s come out within 0.4%, 2.41–2.45 s ~1% and 2.36 s ~1.9% below 2.50 s."],
+    ["Cost", "~0.6% against standing still."]]],
   Pictomancer: ["Short casts and many instants make our runs cheap; P1 costs Inspiration in Superchain I and motif time.", [
-    ["Paradeigma I", "R1 runs to the wall end (3.1 s from 0:27), then swaps 28 y (4.7 s in the 5.3 s band from 0:37.6). Use the second Striking Muse's hammers and Holy in White: paint the hammer just before (Swiftcast on Hammer Motif at 2.31 and 2.49 s) so all three land in the bands.", [[27.3, 42.9]]],
-    ["Smudge", "In the swap (0:38–0:39): it covers 15 y, room for a hard cast before the band ends.", [[37.6, 42.9]]],
-    ["Starry Muse in Superchain I", "The second one (2:02–2:09) meets Superchain I: the 15 y run into the second doughnut (from 2:09.6) leaves its ~8 y landscape, so only one or two colour spells get Inspiration, against four at 0:02 and 4:05–4:10. Spend the stacks before that run.", [[122.3, 136.8]]],
-    ["Motifs", "Spell Speed doesn't shorten them. Swiftcast goes on a motif (or a hard cast in a run); repaint pom or wings as soon as a Living Muse charge is back."],
-    ["GCD", "Over the phase, 2.49 s comes out ~2.5% above 2.31 s: motifs don't speed up."],
-    ["Palladion", "Spend White Paint on Holy and Comet before Athena leaves (4:41).", [[261.4, 281.6]]],
-    ["Cost", "~0.5% in R1 (~1% in R2), half of it Inspiration lost in Superchain I."]]],
+    ["Paradeigma I", "R1 runs to the wall end (3.1 s from 0:27), then swaps 28 y (4.7 s in the 5.3 s band from 0:37.6). Use the second Striking Muse's hammers: paint the hammer at 0:23–0:34 (with Swiftcast at 2.31, 2.47 and 2.49 s) so they land in the bands.", [[27.3, 42.9]]],
+    ["Smudge", "In the swap (0:38–0:39) at every GCD but 2.50 s: it covers 15 y, room for a hard cast before the band ends.", [[37.6, 42.9]]],
+    ["Starry Muse", "0:02, 2:02–2:09, 4:05–4:10 and 6:12–6:15. The second meets Superchain I: the 15 y run into the second doughnut (from 2:09.6) leaves its ~8 y landscape, so two to four spells get Inspiration, against five at 0:02 and 4:05–4:10. The fourth comes as Superchain IIA's last runs end: three to five.", [[122.3, 136.8], [372.5, 395]]],
+    ["Palladion", "Paint Starry Sky, Hammer and Pom as soon as Athena leaves (4:42–4:54), and keep a Holy in White for her return. Pom Muse and Striking Muse follow it; Wing is painted next, once its canvas is free.", [[281.6, 294.2], [325.9, 345]]],
+    ["Superchain II", "Hammer Motif between two runs, its three hammers through them: at 6:00–6:04 in IIA (but at 2.31 s) and again before IIB's last sphere (7:05–7:10).", [[355.1, 375.9], [405.4, 436.3]]],
+    ["Motifs", "Spell Speed doesn't shorten them. Swiftcast goes on a motif (or a hard cast in a run)."],
+    ["GCD", "Over the phase, 2.49 and 2.50 s come out ~0.6% above 2.47, ~1.3% above 2.41 and ~2.5% above 2.31 s: motifs don't speed up."],
+    ["Cost", "~0.5% against standing still in R1, ~0.9% in R2."]]],
   Machinist: ["All instant at 25 y: R1, R2 and standing still play the same rotation. Fit the burst and the Queen around Palladion.", [
-    ["Wildfire", "With a Hypercharge every two minutes: 0:08 (on Barrel Stabilizer's), ~2:10 and 4:11–4:14.", [[8.0, 18.7], [130.9, 141.6], [254.1, 264.8]]],
-    ["Queen", "~24 potency per battery point, whenever she goes: send her at 50+ before overcapping, but not in the last 17 s before Palladion. The last one goes ~4:00–4:08; hold the 50 that builds after it for Athena's return.", [[264.2, 281.6]]],
-    ["Palladion", "The last Reassemble goes on a tool just before Athena leaves (4:41).", [[261.4, 281.6]]],
-    ["GCD", "Over the phase, 2.49 s comes out ~0.8% above 2.45 s and ~1.8% above 2.41 s."]]],
-  Ninja: ["Nothing is a hard cast and ninjutsu reach 20 y: our runs cost ~0.4%, about the optimizer's noise. Keep the mudras turning and the burst inside Trick Attack.", [
+    ["Wildfire", "With a Hypercharge every two minutes: 0:08 (on Barrel Stabilizer's), ~2:10, 4:11–4:14 and 6:11–6:18.", [[8.0, 18.7], [129.2, 141.6], [250.8, 264.8], [371.1, 388.9]]],
+    ["Queen", "~24 potency per battery point, whenever she goes (eight or eleven in all, a near-tie): send her at 50+ before overcapping, but not in the last 17 s before Palladion or the kill: 4:21 and 7:11 at the latest.", [[264.2, 281.6], [432, 449]]],
+    ["Palladion", "A Reassembled tool just before Athena leaves (4:31–4:36). All three are back on her return: Air Anchor and Chain Saw first, the second one Reassembled, then Drill, and the Queen at 5:27 where the battery allows.", [[271, 281.6], [325.9, 335]]],
+    ["GCD", "Over the phase, 2.49 s comes out ~0.4% above 2.47, ~0.8% above 2.45 and ~1.8% above 2.41 s."]]],
+  Ninja: ["Nothing is a hard cast and ninjutsu reach 20 y: our runs cost ~0.5%, about the optimizer's noise. Keep the mudras turning and the burst inside Trick Attack.", [
     ["Opener", "Suiton at the pull, Trick Attack and Dokumori; Ten Chi Jin, Bunshin and Kassatsu into Hyosho Ranryu follow in an order that varies by GCD (near-ties), all inside Trick Attack.", [[0, 16.5]]],
-    ["Spot fixed", "Paradeigma I–III and Superchain I fix your spot (orange bands, 77 s): five or six True Norths (by GCD) for Aeolian Edge, Armor Crush and Trick Attack.", ["pinned"]],
-    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, and 1.2 s before Palladion: mudras and their ninjutsu, or Phantom Kamaitachi, fill them.", ["away"]],
-    ["Palladion", "The last burst (4:03–4:15) lands well before Athena leaves (4:41); end on a Raiton, and its Raiju where it fits.", [[243.0, 281.6]]],
-    ["GCD", "Over the phase, 2.50 s comes out ~3% above 2.41 s."],
-    ["Expected DPS", "None of ours plays Ninja: converted at the four clear Ninjas since 7.3 (three within 2%, one 13% lower, likely gear; one Echo kill divided by 1.2)."]]],
-  Summoner: ["Ruin III slidecasts and the rest is instant: our runs cost next to nothing (0.05%, noise). Spend every Arcanum between demi-summons and fit the last cycle before Palladion.", [
-    ["Demi-summons", "Spell Speed shortens their 60 s (58.8 s at 2.45, 55.4 s at 2.31): five by Palladion."],
+    ["Spot fixed", "Paradeigma I–III and Superchain I, IIA and IIB fix your spot (orange bands, 129 s): eight or nine True Norths (by GCD) for Aeolian Edge, Armor Crush and Trick Attack.", ["pinned"]],
+    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, 1.2 s in the Dialogos after Superchain IIA and 3.3 s in On the Soul before IIB: mudras and their ninjutsu, or Phantom Kamaitachi, fill them.", ["away"]],
+    ["Palladion", "End on a Raiton and its Raiju. Bunshin at 5:23 and the mudras just before Athena is back, so that a Raiton or Suiton lands as she returns; Kassatsu into Hyosho Ranryu follows at once (5:27–5:31).", [[272, 281.6], [322, 333]]],
+    ["Burst", "Dokumori and Ten Chi Jin every two minutes: the fourth pair meets Superchain IIA (6:05–6:21).", [[365, 381]]],
+    ["GCD", "Over the phase, 2.50 s comes out ~2.5% above 2.41 s."]]],
+  Summoner: ["Ruin III slidecasts and the rest is instant: our runs cost next to nothing (0.05%, noise). Spend every Arcanum between demi-summons and fit the cycles around Palladion.", [
+    ["Demi-summons", "Spell Speed shortens their 60 s, which decides the count: nine at 2.10–2.14 s (six of them before Palladion), eight at 2.31–2.49 s (five)."],
     ["Primals", "Titan, Ifrit and Garuda in any order (a near-tie); summon the next only once the last one's Rites and Favor are spent."],
-    ["Crimson Cyclone", "It rushes you to Athena: keep Ifrit's Favor out of Paradeigma I–III and Superchain I, where our raidplan fixes your spot.", [[27.3, 42.9], [67.6, 82.7], [118.3, 146.6], [207.2, 225.3]]],
+    ["Crimson Cyclone", "It rushes you to Athena: keep Ifrit's Favor out of Paradeigma I–III and Superchain I, IIA and IIB, where our raidplans fix your spot.", [[27.3, 42.9], [67.6, 82.7], [118.3, 146.6], [207.2, 225.3], [355.1, 375.9], [405.4, 436.3]]],
     ["Swiftcast", "On a Ruby Rite, Slipstream or Ruin III: no Movement band needs it."],
-    ["Searing Light", "On cooldown: 0:02–0:05, 2:02–2:06 and 4:04–4:07.", [[2.1, 24.7], [122.5, 146.2], [243.8, 267.0]]],
-    ["Out of reach", "Crimson Strike reaches only 3 y past Athena's hitbox: not at the red bands' far spots (0:37 in R1, 2:25 in Superchain I's spread).", ["away"]],
-    ["Palladion", "After the ~4:00 trance, Titan and Ifrit fit before Athena leaves (4:41) but Garuda doesn't, or only just starts (2.41 s); with its earlier demi, 2.31 s fits all three.", [[239.1, 281.6]]],
-    ["GCD", "Over the phase, the best-in-slot 2.10–2.14 s come out ~0.5% above 2.49 s and ~1.7% above 2.31 s."]]],
+    ["Searing Light", "Every two minutes: 0:01–0:05, 2:01–2:06, 4:05–4:10 and 6:13–6:22.", [[0.5, 24.7], [120.6, 146.2], [244.9, 270], [373.2, 402]]],
+    ["Out of reach", "Crimson Strike reaches only 3 y past Athena's hitbox: not at the red bands' far spots (0:37 in R1, 2:25 in Superchain I's spread, 7:13 in IIB's).", ["away"]],
+    ["Palladion", "A trance must not run into it. At 2.31–2.49 s Titan and Ifrit (Garuda too at 2.31 and 2.41 s) follow the ~4:00 Bahamut, and Phoenix is ready the moment Athena returns. At 2.10–2.14 s the sixth trance (~4:20) ends just before 4:41 and Bahamut comes at 5:26–5:31.", [[239.1, 281.6], [325.9, 347]]],
+    ["GCD", "Over the phase, the best-in-slot 2.10–2.14 s tie; 2.41–2.49 s come out ~0.6–0.9% and 2.31 s ~1.5% below."]]],
   Dancer: ["All instant at 15–25 y: our runs cost nothing. Keep the dances turning and pour Esprit and feathers into the two-minute windows.", [
-    ["Opener", "Standard Step ~14 s before the pull, the finish at the pull, then Flourish, Devilment and Technical Step; the next Standard Step goes inside the window at 0:18.", [[0, 24.5]]],
-    ["Technical Step", "On cooldown: 0:04, 2:04–2:07 and 4:06–4:07. Its window brings the whole party's Esprit: Saber Dances almost back to back.", [[3.9, 30.5], [124.0, 147.0], [246.6, 268.5]]],
+    ["Opener", "Standard Step ~14 s before the pull, the finish at the pull, then Flourish, Devilment and Technical Step; the next Standard Finish lands inside the window at ~0:20.", [[0, 24.5]]],
+    ["Technical Step", "On cooldown: 0:02–0:04, 2:03–2:06, 4:04–4:07 and 6:06–6:07 (6:57 at 2.48 s). Its window brings the whole party's Esprit: Saber Dances almost back to back.", [[1.5, 30.5], [122.7, 147.0], [243.9, 268.5], [366, 392]]],
     ["Devilment", "Just before the Step or right after the finish ties for your own damage; after the finish is better for the party, since your partner gets it too."],
-    ["Standard Step", "Every ~32 s, not quite on cooldown: eight or nine by Palladion. Each dance beats the two GCDs it takes."],
+    ["Standard Step", "Every 30–47 s, not quite on cooldown: 13 to 15 finishes. Each dance beats the two GCDs it takes."],
     ["Esprit", "The party's share is random; the optimizer counts its average (~0.7 a second from your partner, six times that from everyone under Technical Finish), so spend Saber Dance by your gauge, not its schedule."],
-    ["Palladion", "Tillana and the last Saber Dances go before Athena leaves (4:41); in the downtime, dance the next Standard Step so its finish lands as she returns.", [[259.0, 281.6]]],
-    ["GCD", "2.40, 2.45 and 2.49 s come out within 1.5%."],
+    ["Palladion", "Dance Standard Step while Athena is away so that its finish lands as she returns (5:26), then Flourish at once.", [[320, 335]]],
+    ["GCD", "Over the phase, 2.50 s comes out best; 2.45–2.49 s are within 1.1% of it, 2.40 s ~2.2% below."],
     ["Raid buffs", "Technical Finish, and Standard Finish and Devilment on your partner, add to others' damage: rDPS credits that to you (the rDPS column); the rotation optimizes your own."]]],
 };
 // the job's points against its fight: [[key, from, to]] for the timeline to draw hidden, one key per point
@@ -1686,7 +1705,7 @@ const ROT_ABOUT = "The best rotation the optimizer finds for the whole of P12S P
 const awayOf = f => f && f.untargetable.length ? f.untargetable[0] : null;
 function fullNote(f) {
   const a = awayOf(f);
-  return a ? el("p", { class: "note" }, `Athena can't be hit for ${Math.round(a[1] - a[0])} of these ${Math.round(f.window)} seconds (Palladion, ${mmss(a[0])}–${mmss(Math.round(a[1]))}), and the time counts: DPS over the whole of P1 reads lower than over 0:00–2:00, and 7–12% lower than the figures to 4:41 these pages showed until December 2026. The rotations did not get worse.`) : "";
+  return a ? el("p", { class: "note" }, `Athena can't be hit for ${Math.round(a[1] - a[0])} of these ${Math.round(f.window)} seconds (Palladion, ${mmss(a[0])}–${mmss(Math.round(a[1]))}), and the time counts: DPS over the whole of P1 reads lower than over 0:00–2:00, and 6–12% lower than the figures to 4:41 these pages showed until December 2026. The rotations did not get worse.`) : "";
 }
 
 // the fight under a rotation: major mechanics' starts, the windows in which our strategy needs a run (for the seconds
@@ -1701,7 +1720,7 @@ function fightTimeline(f, rot, focus = []) {
   return width => {
     const narrow = width < 520, L = narrow ? 52 : 92, R = 10, w = width - L - R;
     const n = Math.max(1, Math.ceil((t1 - t0) * PX_S / w)), step = [15, 30, 60].find(x => x * n * w / (t1 - t0) >= 44) || 60;
-    const span = Math.ceil((t1 - t0) / n / step) * step;   // a row ends on a tick
+    const span = Math.ceil(t1 / n / step) * step;   // a row ends on a tick; the first also holds what comes before the pull
     const rows = Array.from({ length: n }, (_, k) => [k ? k * span : t0, Math.min(t1, (k + 1) * span)]).filter(([a, b]) => b > a);
     return el("div", { class: "fight-rows" }, rows.map(([a, b]) => fightRow(f, rot, focus, width, a, b, span, step)));
   };
@@ -1722,14 +1741,14 @@ function fightRow(f, rot, focus, width, x0, x1, span, step) {
       return { x, label, left, row };
     });
     const T = 12 + Math.max(2, ends.length) * 13, gone = f.untargetable.filter(([a, b]) => inRow(a, b));
-    const foot = gone.length && !rot ? 16 : 0, H = T + lanes.length * (lh + gap) + foot + B, Y = k => T + lanes.indexOf(k) * (lh + gap);
+    const foot = gone.length ? 16 : 0, H = T + lanes.length * (lh + gap) + foot + B, Y = k => T + lanes.indexOf(k) * (lh + gap);
     const svg = sv("svg", { viewBox: `0 0 ${width} ${H}`, role: "img", "aria-label": `Fight timeline ${mmss(Math.max(0, x0))}–${mmss(x1)}` });
     for (let t = Math.max(0, x0); t <= x1; t += step)
       svg.append(sv("line", { class: "gridline", x1: X(t), x2: X(t), y1: T - 4, y2: H - B }), sv("text", { x: X(t), y: H - 6, "text-anchor": "middle" }, mmss(t)));
-    for (const [a, b] of gone) {   // Athena away: shaded, named among the rotation's GCDs (few then) or under the lanes
+    for (const [a, b] of gone) {   // Athena away: shaded, named under the lanes
       const x = X(a), bw = X(b) - x, text = [`Athena away ${mmss(a)}–${mmss(Math.round(b))}`, "Athena away", "away"].find(q => q.length * 6.2 + 8 < bw);
       svg.append(sv("rect", { class: "away-zone", x, y: T - 4, width: bw, height: H - B - T + 4 }));
-      if (text) svg.append(sv("text", { class: "lbl", x: x + bw / 2, y: rot ? Y("gcds") + lh / 2 + 4 : H - B - 5, "text-anchor": "middle" }, text));
+      if (text) svg.append(sv("text", { class: "lbl", x: x + bw / 2, y: H - B - 5, "text-anchor": "middle" }, text));
     }
     for (const k of lanes) svg.append(sv("text", { class: "lbl", x: L - 8, y: Y(k) + lh / 2 + 4, "text-anchor": "end" },
       k === "gcds" ? (narrow ? "GCDs" : "Rotation") : narrow ? RUN_KINDS[k][0].replace("Out of reach", "Reach").replace("Spot fixed", "Fixed") : RUN_KINDS[k][0]));

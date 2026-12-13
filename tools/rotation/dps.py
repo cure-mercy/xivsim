@@ -241,8 +241,8 @@ def site_fight(job, until=WINDOW):
 
 def timeline(job, until=FULL):
     """The site's timeline of the fight its rotations are searched in: major mechanics' starts, the runs (lo, hi,
-    seconds needed, yalms, mechanic, what, source), a melee's stretches out of reach and spots fixed by the plan, boss
-    away."""
+    seconds needed, yalms, mechanic, what, source), a melee's stretches out of reach and spots fixed by the plan (not
+    Palladion's: nobody hits Athena then), boss away."""
     slot, f = site_fight(job, until)
     data, r = p12s.load(), lambda v: round(v, 1)
     return dict(slot=slot, window=until,
@@ -251,7 +251,7 @@ def timeline(job, until=FULL):
                       for lo, hi, y, mech, what, src in p12s.windows(slot, None, data) if lo < until],
                 away=[[r(lo), r(hi), need, mech, src] for lo, hi, need, mech, src in
                       p12s.out_of_reach(slot, None, data, getattr(job, "FAR", False)) if lo < until],
-                pinned=[[r(lo), r(hi), mech] for lo, hi, mech in p12s.plan_spans(slot, None, data) if lo < until] if f.pinned else [],
+                pinned=[[r(lo), r(hi), mech] for lo, hi, mech in p12s.plan_spans(slot, None, data) if lo < until and f.targetable(lo)] if f.pinned else [],
                 untargetable=[[r(a), r(b)] for a, b in f.untargetable if a < until])
 
 
@@ -372,15 +372,17 @@ def night_rows(job, pulls, width, more=()):
 
 
 CAST_NOTE = re.compile(r"(\d+(?:\.\d+)?)s cast")     # a hard cast in the history's note: "2.00s cast"
+STAND_NOTE = re.compile(r"stand (\d+(?:\.\d+)?)s")     # time that must be stood still without a cast bar (Samurai's Meditate)
 DASH_NOTE = re.compile(r"dash (\d+(?:\.\d+)?)s")        # running a dash saved (Red Mage): "dash 1.30s"
 
 
 def placed_runs(hist, fight):
     """[(start, end)]: where a rotation does its runs. The search only checks that each move window has the seconds it
-    needs outside cast bars (a cast's last SLIDE counts), so this places them: in the window's longest stretches outside
+    needs outside cast bars (a cast's last SLIDE counts) and channels, so this places them: in the window's longest stretches outside
     cast bars first (instant GCDs, not slidecast slivers), as late as each stretch allows. A dash's saved running comes
     off its window's."""
-    busy = sorted((t, t + float(m.group(1)) - engine.SLIDE) for t, _, note in hist if (m := CAST_NOTE.search(note or "")))
+    busy = sorted([(t, t + float(m.group(1)) - engine.SLIDE) for t, _, note in hist if (m := CAST_NOTE.search(note or ""))] +
+                  [(t, t + float(m.group(1))) for t, _, note in hist if (m := STAND_NOTE.search(note or ""))])
     dashed = [(t, float(m.group(1))) for t, _, note in hist if (m := DASH_NOTE.search(note or ""))]
     out = []
     for w in fight.moves:

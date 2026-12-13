@@ -29,24 +29,25 @@ python tools/rotation/dps.py --job auto --ceilings-only --reports CODE   # ...on
 
 | `--job` | Job | Default GCD | Slot | Best over the phase | Standing still | Search |
 |---|---|---|---|---|---|---|
-| `blm` | Black Mage | 2.32 s | R1 / R2 | 100,021 / 99,881 | 100,358 | ~70 s |
-| `rpr` | Reaper | 2.49 s | M1 = M2 | 132,687 | 133,165 | |
-| `mnk` | Monk | 1.94 s (2.43 s before Greased Lightning) | M1 / M2 | 135,217 / 134,833 | 137,203 | ~2.5 min |
-| `brd` | Bard | 2.49 s | R1 = R2 = still | 84,780 | | ~2 min |
-| `drg` | Dragoon | 2.49 s | M1 = M2 | 127,315 | 127,909 | ~70 s |
-| `rdm` | Red Mage | 2.50 s | R1 / R2 | 93,948 / 92,856 | 93,376 | ~35 s |
-| `vpr` | Viper | 2.49 s (2.12 s under Swiftscaled) | M1 = M2 | 145,194 | 145,736 | ~55 s |
-| `sam` | Samurai | 2.40 s (2.09 s under Fuka) | M1 = M2 | 130,980 | 132,418 | ~2 min |
-| `pct` | Pictomancer | 2.45 s | R1 / R2 | 93,782 / 93,146 (103,194 / 102,558 \*) | 94,243 (103,725 \*) | ~30 s |
+| `blm` | Black Mage | 2.32 s | R1 / R2 | 99,869 / 99,465 | 100,440 | ~70 s |
+| `rpr` | Reaper | 2.49 s | M1 = M2 | 132,814 | 133,100 | |
+| `mnk` | Monk | 1.94 s (2.43 s before Greased Lightning) | M1 / M2 | 135,172 / 134,768 | 136,712 | ~2.5 min |
+| `brd` | Bard | 2.49 s | R1 = R2 = still | 84,539 | | ~2 min |
+| `drg` | Dragoon | 2.49 s | M1 = M2 | 127,450 | 127,694 | ~70 s |
+| `rdm` | Red Mage | 2.50 s | R1 / R2 | 92,454 / 92,042 | 94,002 | ~35 s |
+| `vpr` | Viper | 2.49 s (2.12 s under Swiftscaled) | M1 = M2 | 145,306 | 145,540 | ~55 s |
+| `sam` | Samurai | 2.40 s (2.09 s under Fuka) | M1 = M2 | 131,063 (145,620 \*) | 131,913 (146,438 \*) | ~2 min |
+| `pct` | Pictomancer | 2.45 s | R1 / R2 | 93,782 / 93,309 (103,194 / 102,808 \*) | 94,243 (103,725 \*) | ~30 s |
 | `mch` | Machinist | 2.45 s | R1 = R2 = still | 107,858 (111,688 \*) | | ~30 s |
-| `nin` | Ninja | 2.09 s (2.46 s before Increase Attack Speed) | M1 = M2 | 131,531 | 131,976 | ~50 s |
+| `nin` | Ninja | 2.09 s (2.46 s before Increase Attack Speed) | M1 = M2 | 131,179 | 131,773 | ~50 s |
 | `smn` | Summoner | 2.45 s | R1 / R2 | 94,559 / 94,556 | 94,602 | ~20 s |
-| `dnc` | Dancer | 2.49 s | R1 = R2 = still | 84,431 (86,750 \*) | | ~40 s |
+| `dnc` | Dancer | 2.49 s | R1 = R2 = still | 83,960 (86,279 \*) | | ~40 s |
 
-Potency without raid buffs, over 0:00-449 s, as each job's section last recorded it. \* with sure critical (direct)
-hits at their expected worth, which is what the search ranks by (the melee jobs' second slot and standing still:
-2026-10-26, with restarts). The runs behind the table and the sections' costs log to
-`.cache/cost_runs/<job>_slot<R1|R2|M1|M2>.log` and `<job>_still.log` (git-ignored).
+Potency without raid buffs, over 0:00-449 s, all searched on 2026-12-13 with the movement after Palladion from our
+raidplans (`solve.py --no-restarts`, so restarts may still add up to ~1%). \* with sure critical (direct)
+hits at their expected worth, which is what the search ranks by. Until then that movement came from the clears and the
+table from restarted searches: the figures then were within 0.6% of these except Red Mage's (93,948 / 92,856: -1.6% / -0.9%),
+whose hard casts Superchain II's runs cost most.
 
 | Option | Meaning |
 |---|---|
@@ -131,8 +132,8 @@ cast short of Kenki. So check a job's status timings before fitting a larger gai
 - from the logs alone: a hard-cast Fire III from Umbral Ice III costs no MP (4 of 4 casts), and the Polyglot timer
   starts when the first fire or ice spell lands (Fire III's 1.29 s flight), not when it resolves.
 
-Over the whole phase the best rotation deals 100,021 potency in R1 and 99,881 in R2 (2026-10-25); standing still
-100,358, so our strategy's ~59 s of running costs 0.4-0.5%, about the search's noise: instants, slidecasts and weaves
+Over the whole phase the best rotation deals 99,869 potency in R1 and 99,465 in R2; standing still 100,440, so our
+strategy's ~58 s of running while Athena is there costs 0.6-1.0%: instants, slidecasts and weaves
 cover most of it (at speed factor 0.930, `calibrate.speed_for`'s pick for 2.32 s, 2.0 s casts take 1.86 s as logged;
 a factor one step off moves the figures by ~1%). The best clear's own rotation, replayed with its own movement
 (`--compare`), deals 99,731 at the same 2.32 s GCD, 99.4% of the standing-still optimum; the other clears replay at
@@ -155,7 +156,7 @@ enhanced), Lemure's Slice 240, Unveiled 400, Harvest Moon 600, Gluttony 560 (7.5
 Every cast in the 15 benchmark logs and our 79 clean pulls replays legal. The search needs width 3,000 (at 1,000 the
 settings spread 3%); its ranking gives no credit for running banked toward a run (`move_credit`), which made it burn
 Enshroud early. Under raid buffs (`--party`) the settings still spread 3.4% at that width (2026-10-22), so a buffed
-Reaper result needs the whole `HEURISTICS` portfolio. Over the phase 132,687 in M1 and M2 (2026-10-25); standing still 133,165 (-0.4%): five True Norths for
+Reaper result needs the whole `HEURISTICS` portfolio. Over the phase 132,814 in M1 and M2; standing still 133,100 (-0.2%): seven or eight True Norths for
 the fixed spots, ranged GCDs in the stretches out of reach. Over 0:00-380 s standing still the clears' own rotations replay at
 79-93% of the best (they hold Soul Slice and Enshroud for raid buffs, lose uptime, some die).
 
@@ -182,7 +183,7 @@ Forbidden Chakra 400 (the reference); from the logs Phantom Rush 1,400, Six-Side
   each player's ceiling at their crit rate.
 
 Six-Sided Star about ties the rotation per second, so it is only offered before Palladion and at the window's end.
-Over the phase 135,217 in M1 and 134,833 in M2 (2026-10-25 / 26); standing still 137,203 (-1.4% / -1.7%): the fixed
+Over the phase 135,172 in M1 and 134,768 in M2; standing still 136,712 (-1.1% / -1.4%): the fixed
 spots' positionals take True Norths and the away stretches can't be filled (out of reach a Monk can only meditate,
 Form Shift or use Enlightenment).
 
@@ -214,8 +215,7 @@ Radiant Finale's damage status is 2964.
 - DoTs snapshot, tick on the server tick and count when applied; Iron Jaws refreshes late, or early under fresh buffs.
 - Every action is instant and reaches 25 y, so R1, R2 and standing still give the same rotation.
 
-Over the phase 84,780 (2026-10-25; 84,504 without the downtime ticks, 84,651 on the server tick: within the
-search's noise of each other): Raging Strikes and Battle Voice on the Minuet, Ballad and Paeon in either order,
+Over the phase 84,539 (84,780 with restarts; without the downtime ticks or on the server tick within the search's noise): Raging Strikes and Battle Voice on the Minuet, Ballad and Paeon in either order,
 Blast Arrow after every Apex Arrow at 80+; Radiant Finale goes anywhere, since its worth to the party isn't counted.
 These are near-ties at personal potency: the searches at 2.45, 2.49 and 2.50 s each pick a different song order and
 Radiant Finale spot, so the site's Bard notes (`ROT_CHALLENGES` in `tools/scorecard/site/app.js`) say so and put
@@ -244,8 +244,8 @@ Every cast in our pulls replays legal, and in the clears all but second tincture
   for it (-1.3% over the phase): Disembowel is offered only when the DoT would be nearly out by its Chaotic Spring, or Power Surge is low.
 - Out of reach, Elusive Jump buys an Enhanced Piercing Talon (350).
 
-Over the phase 127,315 in M1 and M2 (2026-10-25); standing still 127,909: six True Norths, three Piercing Talons.
-Life Surge goes on seven Drakesbanes and five Heavens' Thrusts.
+Over the phase 127,450 in M1 and M2; standing still 127,694: seven to nine True Norths, one or two Piercing Talons,
+twelve Life Surges.
 
 ## Red Mage
 
@@ -280,9 +280,10 @@ Every cast (24,041, ours and the clears) replays legal but one Verraise after a 
   swap (+0.8%); R2's Displacement comes after the GCD it could have freed, so it gains nothing. P12S's arena edge is a
   drop (a 40 y square), so a backstep may only overshoot its stretch as far as the floor goes (`p12s.ARENA_HALF`).
 
-Over the phase 93,948 in R1 and 92,856 in R2 (2026-10-25; MP costs nothing: three Lucid Dreamings go in free weave
-slots); standing still 93,376 (R1 over standing still is search noise). What is left is Paradeigma I's swap through
-the middle while the opener's cooldowns recharge, filled with Enchanted Reprise. The clears' rotations, replayed
+Over the phase 92,454 in R1 and 92,042 in R2 (MP costs nothing: three Lucid Dreamings go in free weave slots); standing
+still 94,002 (-1.6% / -2.1%, the most of any job). What costs is Paradeigma I's swap through the middle while the
+opener's cooldowns recharge, filled with Enchanted Reprise or crossed with Corps-a-corps, and Superchain II: 15.7 s of
+runs in 52 s leave room for five to nine hard casts, and no melee combo fits inside IIB. The clears' rotations, replayed
 standing still over 0:00-380 s, deal 93-97% of the best.
 
 ## Viper
@@ -313,8 +314,7 @@ Every cast replays legal. Swiftscaled is up nearly all fight, so `calibrate.gcd_
   Coils and Offerings (-5%). Held values fade over the window's last 15 s. Rates below the filler's own (~275 a second)
   made time look cheap (-1.5%).
 
-Over the phase 145,194 in M1 and M2 (2026-10-25); standing still 145,736 (-0.4%, the least of the melee jobs): six
-True Norths cover ten positionals, Uncoiled Fury and the 3 s twinblade gaps cover the stretches out of reach.
+Over the phase 145,306 in M1 and M2; standing still 145,540 (-0.2%): eight or nine True Norths cover the positionals, Uncoiled Fury and the 3 s twinblade gaps cover the stretches out of reach.
 
 ## Samurai
 
@@ -353,7 +353,7 @@ Every cast in our pulls replays legal, and in the clears all but a second tinctu
 - Held Tsubame-gaeshi Ready is valued at its Kaeshi less a 2.09 s GCD (valued whole, the beam held it 16 s and
   overwrote Sen).
 
-Over the phase 130,980 in M1 and M2 (2026-10-25); standing still 132,418 (-1.1%), nearly all of it the stretches out of
+Over the phase 131,063 in M1 and M2; standing still 131,913 (-0.6%), nearly all of it the stretches out of
 reach, where Enpi fills in (the 6-10 y Iaijutsu and Shoha are assumed not to reach there; +0.3% if they do).
 
 ## Pictomancer
@@ -381,7 +381,7 @@ Every cast replays legal (a replay has no movement, so the 8 early GCDs all foll
 - Smudge dashes 15 y along an open run, the way the player faces; `smudge_gain` banks the running it saves into the
   state's `acc` from inside the job, with no change to `engine.py`. It ties with no Smudge.
 
-Over the phase 93,782 in R1 (103,194 weighted) and 93,146 in R2; standing still 94,243, about half the gap
+Over the phase 93,782 in R1 (103,194 weighted) and 93,309 in R2; standing still 94,243, about half the gap
 Inspiration lost in Superchain I. Living Muse renders 13 times; Palladion repaints the canvases. Settings from
 `tune.py` (values at 0.45-0.65 of the guesses).
 
@@ -418,8 +418,8 @@ still over 0:00-370 s deal 96-98% of the best. FFLogs' full logs hold the player
 
 ## Ninja
 
-`jobs/nin.py`. Our groups have no Ninja pulls, so the nine benchmark clears with one (Feb 2025 - Sep 2026, seven
-players) are the only check: full logs for the player's own hits, the acts caches for the shadow's (pet hits). Melee
+`jobs/nin.py`, built when our groups had no Ninja pulls, so on the nine benchmark clears with one (Feb 2025 - Sep 2026,
+seven players; our first Ninja's 11 clean pulls of 2026-10-28 replay without an illegal or early cast): full logs for the player's own hits, the acts caches for the shadow's (pet hits). Melee
 Mastery III (94) raises the combo, Fuma Shuriken, Raiton, Suiton, Bhavacakra and the Raijus in the guide, and Kunai's
 Bane (92), Higi (96) and Tenri Jindo (100) lie above P12S. At level 90, scaled to Dream Within a Dream (180 a hit):
 
@@ -460,20 +460,19 @@ Ready, slower mudras, ninjutsu or Ten Chi Jin, no haste trait) shows each as ill
   is left to replays. `check.py`'s melee control (a standing-still rotation must break an away window) can't fail a
   Ninja, whose ninjutsu leave 2.5-4 s without a melee action anyway, so it uses the windows at twice their length.
 
-Over the phase 131,531 potency in M1 and M2 (2026-10-25); standing still 131,976, so our strategy costs a Ninja
-about the search's noise: five True Norths cover the fixed spots and ninjutsu fill the stretches out of reach. It opens on
+Over the phase 131,179 potency in M1 and M2; standing still 131,773, so our strategy costs a Ninja
+about the search's noise (-0.5%): eight or nine True Norths cover the fixed spots and ninjutsu fill the stretches out of reach. It opens on
 the pre-pull Suiton with Trick Attack, Dokumori and Ten Chi Jin (Meisui into Bhavacakra), then Raiton, Bunshin,
-Kassatsu -> Hyosho Ranryu and the Raijus inside Trick Attack, and over the phase makes 22 Raitons, 10 Suitons, seven
+Kassatsu -> Hyosho Ranryu and the Raijus inside Trick Attack, and over the phase makes 21-23 Raitons, 9-11 Suitons, seven
 Hyosho Ranryus, four Ten Chi Jins, five Bunshins and 27 Bhavacakras. Settings from `tune.py` (rates 300-340 at
 values x1.0 tie, x0.5 is 0.4% lower); the sweep holds within 0.5% from width 1,000 to 8,000 and beats the beam by
 1.5-3%. The clears' rotations, replayed standing still over 0:00-365 s, deal 94-98% of the best (a pull with a death
-79%). A search takes ~50 s. With no Ninja in our groups, `dps.py --site` puts the rotations on the scorecard site at the
-clears' Ninjas' GCDs since 7.3 (`CONVERT_SINCE`), converted to DPS at those four players (damage per potency: three
-within 2%, one 13% lower, likely gear: the benchmark checks only the logging player's); no player page links there.
-`logs.clears` divides an Echo kill's damage by 1.2: one of the four played with The Echo, which had shown as a 40% spread
-and put the site's ceiling band for Ninja far above every other job's. `rotations.json` marks such a job
-`converted_from: "clears"` with its `converted_since`, which the site's pages quote. If one of our players takes up
-Ninja, `calibrate.py --job nin --ours` and `dps.py --job nin --site` make it a job of ours like the others.
+79%). A search takes ~50 s. One of our players has Ninja pulls since 2026-10-28, so since 2026-12-13 the site's rotations
+convert at that one player, as any other job's at ours: ~5.6% more DPS than at the four clears' Ninjas since 7.3 they
+converted at before (one of those 13% lower than the rest, likely gear). For a job none of ours plays, `dps.py --site`
+still takes the clears' players since its `CONVERT_SINCE`, marks it `converted_from: "clears"` with its
+`converted_since`, which the site's pages quote, and no player page links there; `logs.clears` divides an Echo kill's
+damage by 1.2 (one of the four had shown as a 40% spread).
 
 ## Summoner
 
@@ -516,7 +515,7 @@ Further Ruin, slower Rites or Slipstream) shows each as illegal or early casts (
 
 Our runs cost a Summoner next to nothing: 94,559 potency over the phase in R1 and 94,556 in R2, against 94,602
 standing still (Ruin III slidecasts, and all but Ruby Rite and Slipstream is instant); keeping Crimson Cyclone out of the
-plan's mechanics only moves it to the stretches between them. Eight demi-summons, Searing
+plan's mechanics only moves it to the stretches between them. Eight demi-summons (nine at 2.10-2.14 s), Searing
 Light with each Summon Bahamut, Swiftcast on Slipstream, a Ruby Rite or Ruin III, and only eight Ruin IIIs: every Arcanum is
 spent but Garuda's before Palladion (the 27 s after the 4:00 trance fit Titan and Ifrit). The primals' order changes
 from cycle to cycle, a near-tie. Settings from `tune.py`; a search takes ~20 s and polish adds 0.2%. The clears'
@@ -568,8 +567,8 @@ Finish, half the Esprit or feathers) shows each as illegal or early casts (`scra
   banking filler damage outranked it and the search danced Standard Step once a minute, just keeping its buff (-3%).
 - While Athena is away the steps are danced so that the finish comes as she returns.
 
-Every action is instant and reaches the plan's spots, so R1, R2 and standing still find the same 84,431 potency over the
-phase (86,750 weighted; 2026-10-25): Technical Step every two minutes with Devilment, Starfall Dance and Tillana in
+Every action is instant and reaches the plan's spots, so R1, R2 and standing still find the same 83,960 potency over the
+phase (86,279 weighted): Technical Step every two minutes with Devilment, Starfall Dance and Tillana in
 its window,
 Standard Step every ~32 s (13 finishes), seven Flourishes, 29 Saber Dances. Devilment lands just before Technical Step
 rather than after its finish, a near-tie for the Dancer's own damage (what it gives the partner isn't counted).
