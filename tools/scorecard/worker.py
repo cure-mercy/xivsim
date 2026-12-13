@@ -22,7 +22,7 @@ import argparse, datetime, json, subprocess, sys, time, traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import build_site, fflogs, supa
+import build_site, fflogs, pallas, supa
 import scorecard as S
 
 POLL = 30            # s between reads of the list
@@ -91,8 +91,9 @@ def step(bench):
                 patch(code, state="building", message="Analysed: uploading to the site." if live else "Analysed: goes on the site once its rotation ceilings are done (a few minutes).",
                       group_name=e["group"], day=e["day"], pulls=e["pulls_total"], segments=log["segments"], built_at=iso(datetime.datetime.now(UTC)))
                 done.append(code); built.append(code)
-                supa.audit("report built", code, dict(why=why, group=e["group"], day=e["day"], pulls=e["pulls_total"]), by="worker")
-            except (Exception, SystemExit) as ex:   # S.fetch raises SystemExit for a report without P12S pulls (yet)
+                supa.audit("report built", code, dict(why=why, group=e["group"], day=e["day"], pulls=e["pulls_total"],
+                                                      **({"phase 2 pulls": e["pallas"]["pulls_total"]} if e.get("pallas") else {})), by="worker")
+            except (Exception, SystemExit) as ex:   # SystemExit: a report without P12S pulls (yet)
                 plain = isinstance(ex, (ValueError, SystemExit, RuntimeError))   # RuntimeError: FFLogs' own answer ("This report does not exist.")
                 patch(code, state="error", message=(str(ex) if plain else f"{type(ex).__name__}: {ex}")[:500], **({"segments": log["segments"]} if log else {}))
                 supa.audit("build failed", code, dict(why=why, message=str(ex)[:300]), by="worker")
@@ -142,7 +143,7 @@ def search(day, names):
     d0 = datetime.datetime.combine(datetime.date.fromisoformat(day), datetime.time())   # local midnight, as the site dates reports
     start, end = d0.timestamp() * 1000, (d0 + datetime.timedelta(days=1)).timestamp() * 1000
     users = {u for u in fflogs.report_owners(sorted(site["reports"])).values() if u}
-    found = fflogs.find_reports(start, end, S.P1, S.SAVAGE, ZONE, users)
+    found = fflogs.find_reports(start, end, (pallas.P1, pallas.P2), S.SAVAGE, ZONE, users)
     ours = {(x["name"], x["world"]) for r in site["reports"].values() for x in r.get("roster", [])}
     asked = [(n.strip(), w.strip() or None) for n, _, w in (x.partition("@") for x in names.split(",")) if n.strip()]
     def is_asked(name, server, a): return name.lower() == a[0].lower() and (not a[1] or (server or "").lower() == a[1].lower())
@@ -151,10 +152,7 @@ def search(day, names):
     # within a few seconds of a report's on the site, or of one found before it
     seen = []
     for c, r in site["reports"].items():
-        cf = fflogs.CACHE / f"report_{c}.json"
-        if r["day"] == day and cf.exists():
-            d = json.loads(cf.read_text())
-            seen.append((dict(code=c, group=r["group"]), [round((d["startTime"] + f["startTime"]) / 1000) for f in d["fights"]]))
+        if r["day"] == day: seen.append((dict(code=c, group=r["group"]), [round(p["at"] / 1000) for p in r["pulls"] + r.get("pallas", {}).get("pulls", [])]))
     def same(at):
         return next((who for who, t in seen if sum(any(abs(x - y) <= 5 for y in t) for x in at) * 2 >= len(at)), None)
     out = []
@@ -162,7 +160,7 @@ def search(day, names):
         on = site["reports"].get(r["code"])
         dup = None if on else same(r["at"])
         seen.append((dict(code=r["code"], group=None), r["at"]))
-        out.append(dict({k: r[k] for k in ("code", "title", "start", "end", "owner", "visibility", "pulls", "kills")}, players=len(r["players"]), same=dup,
+        out.append(dict({k: r[k] for k in ("code", "title", "start", "end", "owner", "visibility", "pulls", "kills", "pulls2")}, players=len(r["players"]), same=dup,
                         ours=[n for n, w in r["players"] if (n, w or None) in ours], asked=[n for n, w in r["players"] if any(is_asked(n, w, a) for a in asked)],
                         site=dict(group=on["group"], day=on["day"]) if on else None, listed=(rows.get(r["code"]) or {}).get("state")))
     hit = {a for r in found for a in asked for n, w in r["players"] if is_asked(n, w, a)}

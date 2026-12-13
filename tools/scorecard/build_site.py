@@ -31,6 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import classifier as C
 import fflogs
+import pallas
 import scorecard as S
 
 HERE = Path(__file__).resolve().parent
@@ -42,7 +43,8 @@ PAGE_FILES = ["index.html", "style.css", "app.js"]
 # players' figures on those pages (`ours`) stay locked
 PUBLIC_KEYS = {"generated": None, "rotations": None, "gear": None, "job_icons": None, "benchmark": ["pools"]}
 # what the staff's pages load first for every report (Supabase's progress table), a small part of the full record:
-# group-level figures, mistakes by mechanic and pulls; the full record (report_full) follows when a page needs it
+# group-level figures, mistakes by mechanic and pulls; the full record (report_full) follows when a page needs it. Its
+# phase 2 pulls (`pallas`), when it has some, are in both
 PROGRESS_KEYS = ["code", "group", "day", "start", "pulls_total", "kills", "best", "longest", "clean2", "party", "hp", "lost_total", "lost_dd", "echo",
                  "causes", "wipe_causes", "lost_causes", "lost_unattributed"]
 PROGRESS_PULL_KEYS = ["n", "at", "dur", "boss", "kill", "first", "deaths", "hp", "echo"]
@@ -74,6 +76,19 @@ def report_entry(code, group, data, bench):
                       hp=g["hp"], causes=dict(g["causes"]), wipe_causes=dict(g["wipe_causes"]), coverage=dict(g["coverage"]),
                       light_parties=[sorted(g["lp"][0]), sorted(g["lp"][1])], players=g["players"], pulls=g["pull_rows"],
                       lost_total=g["lost_total"], lost_dd=g.get("lost_dd"), cost_each=g.get("cost_each"), lost_causes=g["lost_causes"], lost_unattributed=g["lost_unattributed"], burst=g.get("burst"), echo=g.get("echo")))
+
+
+def pallas_only_entry(code, group, p2):
+    """A report with phase 2 pulls but none of phase 1 (a group that started the night from its phase 1 clear): the fields
+    of report_entry with nothing in them, so that everything that adds up phase 1 finds none, and its `pallas`."""
+    start = datetime.datetime.fromtimestamp(p2["startTime"] / 1000)
+    inpulls = {i for f in p2["fights"] for i in f["friendlyPlayers"] or []}
+    actors = {a["name"]: a["id"] for a in p2["actors"] if a["subType"] in S.ROLE}
+    roster = [dict(name=n, world=p2["servers"].get(n), id=fflogs.character_id(n, p2["servers"].get(n), p2["region"], lookup=not S.CACHED_ONLY))
+              for n in sorted({a["name"] for a in p2["actors"] if a["id"] in inpulls and a["subType"] in S.ROLE})]
+    return plain(dict(code=code, group=group, roster=roster, day=start.date().isoformat(), start=start, start_ms=p2["startTime"], actors=actors, title=p2["title"],
+                      pulls_total=0, kills=0, best=None, longest=0, clean2=0, party=None, hp={}, causes={}, wipe_causes={}, coverage={}, light_parties=[],
+                      players=[], pulls=[], lost_total=0, lost_dd=0, cost_each={}, lost_causes={}, lost_unattributed=0, burst=None, echo=None))
 
 
 def mistake_times(codes):
@@ -159,6 +174,7 @@ def progress_of(r):
     """A report's progress fragment: PROGRESS_KEYS, its players' names (which reports a player page needs), and per pull
     PROGRESS_PULL_KEYS, how many players were in it, its mistakes and their shares added up, and how it ended."""
     out = {k: r.get(k) for k in PROGRESS_KEYS}
+    if r.get("pallas"): out["pallas"] = r["pallas"]
     out["names"] = sorted({p["name"] for p in r["players"]})
     first = {p["name"]: p for p in reversed(r["players"])}   # as app.js stats(): each name once, its first entry
     out["player_pulls"] = sum(p["pulls"] for p in first.values())
@@ -257,9 +273,15 @@ def load_site():
 
 def add_report(site, code, group, refresh, bench):
     """Analyse one report into the site data, under group (None: its existing name, or the day's next free G1, G2, ...).
-    Returns its entry. A name another report of that day already has is refused (ValueError)."""
+    Returns its entry. A name another report of that day already has is refused (ValueError). Its phase 2 pulls
+    (pallas.py) are kept apart, under the entry's `pallas`; a report may have pulls of either phase, or of both."""
     import checks
-    data = S.fetch(code, refresh, bench)
+    p2 = pallas.fetch(code, refresh, S.CACHED_ONLY)
+    only2 = bool(p2 and p2["fights"] and not p2["p1_pulls"])
+    if p2 and not p2["fights"] and not p2["p1_pulls"]:
+        pallas.cache_file(code).unlink()   # ask again next time: the log may still be growing
+        raise SystemExit(f"{code}: no Savage P12S pulls in this report")
+    data = dict(startTime=p2["startTime"]) if only2 else S.fetch(code, refresh, bench)
     codes = sorted(set(site["reports"]) | {code})   # for references from our own groups
     if codes != checks.OUR_CODES or refresh:   # their openers are cached per job, from these reports' downloads: not in a
         checks.OUR_CODES = codes               # long run (the worker) after a report came, went or was downloaded again
@@ -269,7 +291,8 @@ def add_report(site, code, group, refresh, bench):
     if not group: group = site["reports"][code]["group"] if code in site["reports"] else next(f"G{n}" for n in range(1, 99) if f"G{n}" not in taken)
     if group in taken: raise ValueError(f"{group} is taken on {day} by {taken[group]}")
     print(f"{day} {group}: {code}", file=sys.stderr)
-    site["reports"][code] = report_entry(code, group, data, bench)
+    site["reports"][code] = pallas_only_entry(code, group, p2) if only2 else report_entry(code, group, data, bench)
+    if e2 := pallas.entry(p2): site["reports"][code]["pallas"] = plain(e2)
     return site["reports"][code]
 
 
@@ -295,6 +318,7 @@ def finish(site, bench):
     # FFLogs' "Unknown" job (a player it could not tell the job of): the game's "Any" icon with a question mark
     # (job_unknown.png, drawn by scratch/icons/draw_unknown.py)
     site["job_icons"]["Unknown"] = "data:image/png;base64," + base64.b64encode((HERE / "job_unknown.png").read_bytes()).decode()
+    site["pallas"] = dict(mechanics=pallas.site_table())   # when phase 2's mechanics start, for its charts
     site["strategies"] = C.strategy_dates()   # when each mechanic's strategy began to be blamed, for the charts
     site["ours"] = ours_by_job(site["reports"], site["rotations"])   # our players' figures on the rotation pages, without names
     site["generated"] = datetime.datetime.now().isoformat(timespec="minutes")
