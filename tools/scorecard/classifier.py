@@ -2,7 +2,8 @@
 
 Finds every Damage Down and lethal hit in a pull, then attributes it using the party strategy
 from xivsim's briefs.html (Paradeigma I light-party baits, Paradeigma II quadrant sweep,
-Superchain I laser groups / pairs / towers, Paradeigma III platforms) and the tank swap and shares
+Superchain I laser groups / pairs / towers, Paradeigma III platforms), the groups' raidplans (Palladion, Superchain IIA
+and IIB) and the tank swap and shares
 the logs show (Glaukopis, Dialogos). Which rules judge a mechanic depends on the raid day (RULEBOOK).
 Anything the rules cannot explain falls back to "avoidable AoE -> victim" or stays unattributed.
 """
@@ -20,6 +21,7 @@ AVOIDABLE = {  # standing in it is the victim's own mistake
     "Unnatural Enchainment": "stood on a destroyed tile",
     "Sample": "stood on a destroyed tile as its platform fell (Sample)",
     "Palladian Ray": "stood in a Palladion puddle",
+    "Parthenos": "stood in Athena's Parthenos line",   # 16 y wide, north to south through her: all 34 hits within 8.1 y of it
 }
 STUNG_S = 1.0   # a death this soon after an avoidable hit on them is the victim's own, whatever the HP (one mechanic's
                 # step: across the caches these gaps run 0-1.0 s; the next step's hits come 1.3 s or more later)
@@ -98,6 +100,7 @@ class Pull:
         self.sc1 = (ev.get("sc1") or {}).get(str(self.fid))   # Superchain I's towers, last cluster and positions (scorecard.sc1_compact)
         self.p2 = (ev.get("p2") or {}).get(str(self.fid))   # Paradeigma II's tethers, casts and positions (scorecard.p2_compact)
         self.pall = (ev.get("pall") or {}).get(str(self.fid))   # Palladion's casts and positions (scorecard.pall_compact)
+        self.sc2 = (ev.get("sc2") or {}).get(str(self.fid))   # Superchain IIA's and IIB's casts and positions (scorecard.sc2_compact)
 
     # helpers
     def white_flame(self, lo, hi):
@@ -2070,14 +2073,15 @@ def superchain1(p, lp):
 CENTRE_R = {"Peridialogos": 6.6, "Apodialogos": 9.1}
 
 
-def dialogos(p):
-    """Apodialogos or Peridialogos is one hit the two tanks share (alone, one takes twice the damage: 265k unmitigated
+def dialogos(p, lo=165, hi=180, mech="Dialogos"):
+    """The hits between lo and hi s: Superchain I's end, and Superchain IIA's (379-388 s; its clean resolutions, 66
+    party and 22 tank positions, keep to the same bands but for three of the party: scratch/sc2rules/tanks.py). Apodialogos or Peridialogos is one hit the two tanks share (alone, one takes twice the damage: 265k unmitigated
     for Apodialogos, 490k for Peridialogos, against 135k each for two), aimed at one player and hitting those in line
     with them; Dialogos, about 0.6 s later, is a stack the rest of the party shares (78k each for six, 448k alone).
     Concussion, the tank hit's damage over time, follows. A player's place is read from their position at either hit;
     one hit by neither has no position, and is only blamed as missing from a hit that needed them."""
     out = []
-    tb = p.hits(("Apodialogos", "Peridialogos"), 165, 180)
+    tb = p.hits(("Apodialogos", "Peridialogos"), lo, hi)
     if not tb: return out
     t, nm = tb[0]["t"], tb[0]["name"]
     st = p.hits("Dialogos", t - 1, t + 2.5)
@@ -2104,39 +2108,39 @@ def dialogos(p):
     if extra and target and not is_tank(target) and not misplaced(target):
         cul = sorted(w for w in tanks if w not in in_tb or misplaced(w))
         if cul:
-            out.append(fault(t, "Dialogos", cul, in_tb, f"not {where(peri)} for {nm} (the tanks' hit goes to the {'closest' if peri else 'farthest'} "
+            out.append(fault(t, mech, cul, in_tb, f"not {where(peri)} for {nm} (the tanks' hit goes to the {'closest' if peri else 'farthest'} "
                              f"player); it went to {target} and hit {', '.join(extra)}", least_sure([placed(w) for w in cul]), ability=nm, tag="dlg.tank_share"))
             blamed |= set(cul)
     else:
         for x in extra:
             how = f"stood {where(peri)} with the tanks" if misplaced(x) else "stood in line with the tanks"
-            out.append(fault(t, "Dialogos", [x], [x], f"{how} for {nm} (a hit the two tanks share)", placed(x), ability=nm, tag="dlg.tank_share"))
+            out.append(fault(t, mech, [x], [x], f"{how} for {nm} (a hit the two tanks share)", placed(x), ability=nm, tag="dlg.tank_share"))
             blamed.add(x)
         if out_t and target and is_tank(target):
-            out.append(fault(t, "Dialogos", out_t, in_tb, f"left {nm} to {', '.join(sorted(in_tb & tanks))} (the two tanks share it)", "high", ability=nm, tag="dlg.tank_share"))
+            out.append(fault(t, mech, out_t, in_tb, f"left {nm} to {', '.join(sorted(in_tb & tanks))} (the two tanks share it)", "high", ability=nm, tag="dlg.tank_share"))
             blamed |= set(out_t)
     gone = sorted({w for w in p.job if is_tank(w)} & dead)
     if gone and not out_t and not extra and in_tb:
-        out.append(fault(t, "Dialogos", gone, in_tb, f"{', '.join(sorted(in_tb))} took {nm} alone because {', '.join(gone)} was already dead (the two tanks share it)", "consequence", chain=gone, ability=nm, tag="dlg.tank_share"))
+        out.append(fault(t, mech, gone, in_tb, f"{', '.join(sorted(in_tb))} took {nm} alone because {', '.join(gone)} was already dead (the two tanks share it)", "consequence", chain=gone, ability=nm, tag="dlg.tank_share"))
     # the stack: aimed at a tank, that tank stood where the party belongs; aimed at the party, whoever of the party
     # is not in it left it (one in the tanks' hit counts once: a culprit's faults within 2 s are one mistake)
     s_target = pick(in_st, not peri)
-    if s_target and is_tank(s_target):
+    if s_target and is_tank(s_target) and party:   # (no one of the party left alive: it had no one else to go to)
         cul = sorted(w for w in in_st if is_tank(w) and w not in blamed)
-        if cul: out.append(fault(st[0]["t"], "Dialogos", cul, in_st, f"stood {where(not peri)} where the party stacks for {nm}; the Dialogos stack went to them", "high", ability="Dialogos", tag="dlg.stack"))
-    elif s_target:   # one the tanks' hit had just killed could not be in it: the stack's shortfall is that death's
+        if cul: out.append(fault(st[0]["t"], mech, cul, in_st, f"stood {where(not peri)} where the party stacks for {nm}; the Dialogos stack went to them", "high", ability="Dialogos", tag="dlg.stack"))
+    elif s_target and not is_tank(s_target):   # one the tanks' hit had just killed could not be in it: the stack's shortfall is that death's
         killed = sorted(w for w in party & in_tb if any(e["who"] == w and (e.get("targetResources") or {}).get("hitPoints") == 0 for e in tb))
         miss = sorted(party - in_st - set(killed))
-        if miss: out.append(fault(st[0]["t"], "Dialogos", miss, in_st, f"not in the Dialogos stack: {len(in_st & party)} of the party's {len(party)} shared it", "high", ability="Dialogos", tag="dlg.stack"))
+        if miss: out.append(fault(st[0]["t"], mech, miss, in_st, f"not in the Dialogos stack: {len(in_st & party)} of the party's {len(party)} shared it", "high", ability="Dialogos", tag="dlg.stack"))
         if killed and not killed[0] in in_st:
-            out.append(fault(st[0]["t"], "Dialogos", killed, in_st, f"the Dialogos stack was short: {', '.join(killed)} died to {nm} just before", "consequence",
+            out.append(fault(st[0]["t"], mech, killed, in_st, f"the Dialogos stack was short: {', '.join(killed)} died to {nm} just before", "consequence",
                              chain=killed, ability="Dialogos", tag="dlg.stack"))
         # the rest of the party already dead: a death a full stack would have spared follows from theirs
         gone = sorted(w for w in dead if not is_tank(w))
         for e in st if gone else []:
             if (e.get("targetResources") or {}).get("hitPoints") == 0:
                 base = len(in_st) + len(miss) + len(killed)   # the living who left it, and the tanks' hit's dead, first
-                if f := share_short(e["t"], "Dialogos", e, len(in_st), base + len(gone), gone, "Dialogos stack", base, tags=("dlg.stack", "dlg.stack")): out.append(f)
+                if f := share_short(e["t"], mech, e, len(in_st), base + len(gone), gone, "Dialogos stack", base, tags=("dlg.stack", "dlg.stack")): out.append(f)
     return out
 
 
@@ -2728,6 +2732,154 @@ def pall_ray(target, q):
     return abs(-q[0] * uy + q[1] * ux)
 
 
+# ---------- Superchain IIA and IIB: pairs and clock spots around each cluster ----------
+# Four times the party resolves purple jacks (Superchain Emission, four cones, each on a DPS or each on a support, shared
+# with their partner) or an orange ball (Superchain Radiation, a cone on each player) around a cluster: IIA's first, always
+# purple, its last, IIB's flank and its last, always orange. A dead player's cone goes to a living one (always 4 and 8
+# casts). The groups stand as their raidplan has it (raidplan.io/plan/qjkkyuus6ku9yurk): at IIA's first in a line of pairs
+# on the half Trinity of Souls spares, from the middle outwards T1/M1, T2/M2, H1/R1, H2/R2 (51 of 54 clean ones), at the rest
+# Superchain I's clock spots: the 1s on the right facing Athena, tanks in front, then melee, healers and ranged (at least 6
+# of the 8 on their side in all 31 clean ones; scratch/sc2rules/claims.py).
+# SC2_SPOTS: degrees around the cluster off the line to the arena's middle, and how far off it players whose own cone went
+# right stood 9 times in 10 (2026-11-01 to 12-09; scratch/sc2rules/tol.py): past it, off their spot.
+SC2_STEPS = (("Superchain IIA", 366, 369.5, "line"), ("Superchain IIA", 374.5, 378.5, "last"),
+             ("Superchain IIB", 423, 427, "flank"), ("Superchain IIB", 432, 436, "last_orb"))
+SC2_SPOTS = {"line": {"T1": (17, 10), "M1": (17, 10), "T2": (71, 17), "M2": (71, 17), "H1": (131, 12), "R1": (131, 12), "H2": (172, 5), "R2": (172, 5)},
+             "Emission": {"T": (54, 26), "M": (54, 21), "H": (143, 16), "R": (143, 17)},
+             "Radiation": {"T": (22, 26), "M": (69, 29), "H": (121, 24), "R": (158, 20)}}
+
+
+def sc2_frame(p, lo, hi, step):
+    """One resolution as the log has it, or None without its casts and positions (scorecard.fetch_sc2): dict(t, kind
+    ("Emission" or "Radiation"), step, cones {instance: who it hit}, ang {player: degrees around the cluster off the line to
+    the middle, + = right of someone facing it from there}, r {player: y from the cluster}, gap {player: s to their nearest
+    position sample}, side: the half of the line of pairs the party stood on, + = right). The cluster is opposite the one
+    whose lone green orb goes off with it, whose cast logs its own spot (the cones' is sometimes another cluster's); IIB's
+    last pair both have one, so there the cones' spot when at least three agree, else the side most of the party is on."""
+    casts = [c for c in (p.sc2 or {}).get("casts", ()) if lo <= c[0] <= hi]
+    cones = [c for c in casts if c[1] != "Burst"]
+    if not cones: return None
+    t, kind, ax = min(c[0] for c in cones), cones[0][1], 3 if step == "flank" else 4   # the axis its clusters lie on: x, or y
+    hit = collections.defaultdict(set)
+    for e in p.calc:
+        if e["name"] == f"Superchain {kind}" and lo <= e["t"] <= hi: hit[e.get("sourceInstance")].add(e["who"])
+    dead = p.dead_by(t - 0.3) - {w for ws in hit.values() for w in ws}
+    where = {w: q for w in p.job if w not in dead and (q := track_at(p, p.sc2["pos"], w, t))}
+    if not where: return None
+    far = 8 if step == "flank" else 10
+    spot = lambda c: abs(abs(c[ax]) - far) < 0.5 and abs(c[7 - ax]) < 0.5
+    orbs = [c for c in casts if c[1] == "Burst" and abs(c[0] - t) < 0.6 and spot(c)]
+    sides = [math.copysign(1, c[ax]) for c in cones if spot(c)]
+    if step != "last_orb" and orbs: s = -math.copysign(1, orbs[0][ax])
+    elif len(sides) >= 3 and len(set(sides)) == 1: s = sides[0]
+    else: s = 1 if sorted(q[0][ax - 3] for q in where.values())[len(where) // 2] > 0 else -1
+    cx, cy = (s * far, 0) if step == "flank" else (0, s * far)
+    to_mid = math.atan2(-cy, -cx)
+    ang = {w: (math.degrees(math.atan2(y - cy, x - cx) - to_mid) + 180) % 360 - 180 for w, ((x, y), _) in where.items()}   # y points south
+    rights = sorted(a > 0 for a in ang.values())
+    return dict(t=t, kind=kind, step=step, cones=dict(hit), dead=dead, ang=ang, r={w: math.dist(q[0], (cx, cy)) for w, q in where.items()},
+                gap={w: q[1] for w, q in where.items()}, side=1 if rights[len(rights) // 2] else -1)
+
+
+def sc2_want(F, seat):
+    """(degrees, tolerance) of a seat's spot in resolution F, or None."""
+    row, n = seat
+    if F["step"] == "line":
+        v = SC2_SPOTS["line"].get(f"{row}{n}")
+        return v and (v[0] * F["side"], v[1])
+    v = SC2_SPOTS[F["kind"]].get(row)
+    return v and (v[0] * (1 if n == 1 else -1), v[1])
+
+
+def sc2_seats(p, lp, frames):
+    """{player: (row, light party)} (seats_all), where a light party's two melee or two ranged share its M and R seats: the
+    one nearer the M seat's spots over the pull's resolutions has it."""
+    seat = seats_all(p, lp)
+    for n in (1, 2):
+        for row, ws in (("M", sorted(w for w, s in seat.items() if s == ("M", n))), ("R", sorted(w for w, s in seat.items() if s == ("R", n)))):
+            if len(ws) != 2: continue
+            off = lambda a, b: sum(turn(F["ang"][w], sc2_want(F, (r, n))[0]) for F in frames for w, r in ((a, "M"), (b, "R")) if w in F["ang"])
+            a, b = min((ws, ws[::-1]), key=lambda o: off(*o))
+            seat[a], seat[b] = ("M", n), ("R", n)
+    return seat
+
+
+turn = lambda a, b: abs((a - b + 180) % 360 - 180)   # degrees between two bearings
+
+
+def sc2_fix(F, seat, v, o, want):
+    """Whose move alone to their spot would have put v in o's cone (want), or out of it: v, or o, whom it is aimed at:
+    (culprits, confidence, why, undecided). A move that would by less than the log's error counts for both ways. Only one
+    would: theirs. Both would: the one surely off their spot (past its tolerance by more than that error), both when both
+    were; neither surely, it cannot be decided (both, low: the user's rule). Neither alone: whoever of them was off."""
+    spot = {w: sc2_want(F, seat[w]) for w in (v, o)}
+    u = lambda w: math.degrees(math.atan2(unc(F["gap"][w]), max(F["r"][w], 1)))     # the log's error as an angle there
+    off = {w: turn(F["ang"][w], spot[w][0]) for w in (v, o)}
+    past = {w: off[w] - spot[w][1] for w in (v, o)}
+    told = ", ".join(f"{w} ({seat[w][0]}{seat[w][1]}) {off[w]:.0f}" for w in sorted((v, o), key=off.get, reverse=True)) + " degrees off their spots around the cluster"
+    edge = {w: (CONE_HALF - turn(spot[w][0], F["ang"][x])) * (1 if want else -1) for w, x in ((v, o), (o, v))}    # > 0: w's move would do
+    can = [w for w, x in ((v, o), (o, v)) if edge[w] > -u(x)]
+    surely = [w for w in can or (v, o) if past[w] >= u(w)]
+    if len(surely) == 2: return [v, o], least_sure([certainty(past[w], u(w)) for w in surely]), f"both away from their spots ({told})", False
+    if surely: return surely, certainty(past[surely[0]], u(surely[0])), told, False
+    if len(can) == 1: return can, certainty(edge[can[0]], u(o if can[0] == v else v)), f"only {can[0]}'s move would have done ({told})", False
+    return [v, o], "low", f"neither surely off their spot ({told})", True
+
+
+def superchain2(p, lp, steps):
+    """Deaths to the cones around Superchain IIA's or IIB's clusters (steps: the resolutions judged). A purple jack taken
+    alone: whoever of the pair was away from their spot (sc2_fix), or the dead partner's death, when the shared half would
+    have spared them. Cones overlapping on one player (the second hits ten times as hard): for each living player whose
+    cone it was, whose move would have kept them apart; a cone more than the living explain was a dead player's."""
+    frames = [F for _, lo, hi, step in SC2_STEPS if (F := sc2_frame(p, lo, hi, step))]
+    seat, out = sc2_seats(p, lp, frames), []
+    for mech, lo, hi, step in steps:
+        F = next((F for F in frames if F["step"] == step), None)
+        if not F or not all(sc2_want(F, s) for s in seat.values()): continue
+        nm, purple = f"Superchain {F['kind']}", F["kind"] == "Emission"
+        at = {s: w for w, s in seat.items()}
+        mate = {w: at.get((PARTNER[s[0]], s[1])) for w, s in seat.items()}
+        hit_by = lambda w: [ws for ws in F["cones"].values() if w in ws]
+        # whom the purple jacks are on: the role group all of whose living members got one
+        roles = [[w for w in seat if (p.job[w] in SUPPORT_JOBS) == sup] for sup in (False, True)]
+        empty = lambda g: sum(1 for ws in F["cones"].values() if not ws & set(g)) - sum(1 for w in g if w in F["dead"])
+        aimed = set(min(roles, key=lambda g: sum(1 for w in g if w not in F["dead"] and not hit_by(w)) + max(0, empty(g)))) if purple else set(seat)
+        lost = sorted(w for w in aimed if w in F["dead"])
+        for e in p.hits(nm, lo, hi + 1):
+            v = e["who"]
+            if (e.get("targetResources") or {}).get("hitPoints") != 0 or v not in F["ang"] or v not in seat: continue
+            if not any(d["who"] == v and 0 <= d["t"] - e["t"] <= 4 for d in p.deaths): continue   # 0 HP, but alive: an invulnerability
+            on, m, put = hit_by(v), mate[v], lambda *a, **k: out.append(fault(e["t"], mech, *a, ability=nm, **k))
+            if purple and len(on) == 1 and on[0] == {v}:   # a purple jack taken alone
+                if v not in aimed or m is None:
+                    if lost: put(lost, [v], f"a dead player's purple jack went to {v} ({', '.join(lost)} already dead)", "consequence", chain=lost, tag="sc2.purple.dead")
+                elif m in F["dead"]:
+                    if f := share_short(e["t"], mech, e, 1, 2, [m], "purple pair", tags=("sc2.purple.dead", "sc2.purple.dead")): out.append(f)
+                elif m in F["ang"] and (kept := e["amount"] - (half := (e["amount"] + e.get("overkill", 0) + e.get("absorbed", 0)) / 2 - e.get("absorbed", 0))) > 0:
+                    # (when a shared half would have killed them too, already hurt, their partner could not have saved them)
+                    cul, conf, why, und = sc2_fix(F, seat, m, v, True)
+                    if kept <= SHARE_ROLL * half: conf = "low"   # spared by less than the hit's roll
+                    put(cul, [v], f"could not be decided whose spot left {v} alone with the purple jack: {why}" if und else f"{v} took the purple jack alone, {m} not in their pair: {why}",
+                        conf, tag="sc2.purple.undecided" if und else "sc2.purple")
+                continue
+            own = {v, m} if purple else {v}
+            others = sorted({w for ws in on for w in ws if w in aimed} - own)
+            for o in others if len(on) > 1 else ():   # two cones on them: the other one's aim
+                if o not in F["ang"]: continue
+                cul, conf, why, und = sc2_fix(F, seat, v, o, False)
+                what = "purple jacks" if purple else "orange cones"
+                put(cul, [v], f"could not be decided whose spot put {v} in {o}'s cone too: {why}" if und else f"{what} overlapped ({v} in {o}'s cone too): {why}", conf,
+                    tag=("sc2.purple" if purple else "sc2.orange") + (".undecided" if und else ""))
+            if lost and len(on) > 1 + len(others):
+                put(lost, [v], f"a dead player's {'purple jack' if purple else 'orange cone'} went to {v} too ({', '.join(lost)} already dead)", "consequence", chain=lost,
+                    tag="sc2.purple.dead" if purple else "sc2.orange.dead")
+    return out
+
+
+superchain2a = lambda p, lp: superchain2(p, lp, SC2_STEPS[:2]) + dialogos(p, 379, 388, "Superchain IIA")
+superchain2b = lambda p, lp: superchain2(p, lp, SC2_STEPS[2:])
+
+
 CONF_ORDER = {"high": 0, "medium": 1, "low": 2}   # surest first
 least_sure = lambda confs: max(confs, key=lambda c: CONF_ORDER.get(c, 1))
 
@@ -2760,6 +2912,7 @@ def merged(fs):
                 # each direct culprit's own failure (rule, tag), the earliest naming them (a tower missed before the laser that
                 # clipped them): their mistake is counted as that, not as the hit's label
                 by_culprit={c: (f["rule"], f["tag"]) for f in sorted(direct, key=lambda f: -f["t"]) for c in f["culprits"]})
+SC2_SINCE = "2026-12-09"
 RULEBOOK = {
     "Paradeigma I": [(None, AVOIDABLE_ONLY),   # before the group's strategy: only avoidable hits (Trinity of Souls)
                      ("2026-09-29", lambda p, lp: para1(p, lp) + para1_auto(p, lp))],   # the strategy took effect
@@ -2775,6 +2928,10 @@ RULEBOOK = {
     "Glaukopis / Ultima Blade": [(None, AVOIDABLE_ONLY), ("2026-09-29", lambda p, lp: glaukopis(p, 236, 280))],   # the same swap
     "Palladion": [(None, AVOIDABLE_ONLY),   # before the groups played the raidplan's Palladion
                   ("2026-11-11", palladion)],   # the user's start date (2026-11-12: "the 11.11. (included)")
+    # the raidplan's Superchain II (made 2026-12-07, last edited 12-10). PROVISIONAL: 2026-12-09 is a guess, the first raid
+    # day after it was made, until the user gives the date
+    "Superchain IIA": [(None, AVOIDABLE_ONLY), (SC2_SINCE, superchain2a)],
+    "Superchain IIB": [(None, AVOIDABLE_ONLY), (SC2_SINCE, superchain2b)],
 }
 
 

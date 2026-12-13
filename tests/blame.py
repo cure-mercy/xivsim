@@ -16,7 +16,7 @@ says the classifier gets it wrong expects the right answer and is counted as kno
 gets it right (FIXED: drop the `known`); `wipe_known` does the same for the wipe. A `note` explains a verdict that
 needed thought. After `add`, check every verdict against `show` before keeping the case. A `rules_day` judges the
 pull by the rule book of that day instead of its raid day's: the pulls checked from before a strategy was introduced
-(Superchain I, 2026-10-06; the last, Paradeigma III, 2026-10-25: RULES_DAY) still test them, while the scorecard does
+(Superchain I, 2026-10-06; the last, Superchain IIA and IIB, provisionally 2026-12-09: RULES_DAY) still test them, while the scorecard does
 not blame those days by them. A case with `own_day` is judged by its raid day instead, to test the dates themselves.
 An incident's `shares` are the culprits with less than all of a mistake (one of n undecided, a party's shortfall), every
 other culprit's share must be whole (`wipe_shares` the same for the wipe). An incident's `cause_has` is text its cause must contain (`cause_lacks`, text it must not), and a case's `wipe_label` the label
@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools" / "scorecard"))
 CASES = ROOT / "tests" / "blame_cases.json"
 TOL = 0.25            # seconds an incident's time may move and still be the same incident
-RULES_DAY = "2026-10-25"   # the last strategy's introduction: pulls checked from before it are judged by its rule book
+RULES_DAY = "2026-12-09"   # the last strategy's introduction (Superchain II): pulls checked from before it are judged by its rule book
 SKIP_DEBUFFS = {"Weakness", "Brink of Death", "Damage Down", "Magic Vulnerability Up", "Physical Vulnerability Up", "Concussion"}
 BUILT = {}   # report code -> its pulls, built once per process: a later run (scratch/blame/mutate.py's) reuses them
 
@@ -133,7 +133,8 @@ def run(known=False):
     # the rule book's dates: a strategy is blamed only from the day it was introduced
     for mech, day, want in [(m, d, w) for ms, since, before in ((("Paradeigma I", "Paradeigma II", "Glaukopis", "Glaukopis / Ultima Blade"), "2026-09-29", "2026-09-23"),
                                                                  (("Superchain I", "Dialogos"), "2026-10-06", "2026-09-30"),
-                                                                 (("Paradeigma III",), "2026-10-25", "2026-10-18"))
+                                                                 (("Paradeigma III",), "2026-10-25", "2026-10-18"),
+                                                                 (("Superchain IIA", "Superchain IIB"), C.SC2_SINCE, "2026-10-31"))
                             for m in ms for d, w in ((before, C.AVOIDABLE_ONLY), (since, callable))]:
         got = C.rules_on(day)[mech]
         if not (callable(got) if want is callable else got == want):

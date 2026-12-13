@@ -131,9 +131,11 @@ the clock, and standing in it fails the pull (Damage Down, which our logs show t
 The drills were first built on Icy Veins' Twelfth Circle (Savage) guides, cross-checked with the Console Games Wiki.
 Our raid groups (G1–G5 in `tools/logs.csv`) play their own plan, the raidplan
 [Syncademy P12S P1](https://raidplan.io/plan/qa834veq2fssd2yc): slide 1 assignments, 2–5 Paradeigma I, 6–11
-Paradeigma II, 12–22 Superchain Theory I, 23–28 Paradeigma III, 29–38 Palladion. **Where the two differ, the raidplan
-wins.** So far Paradeigma III and Palladion follow it; the other drills still follow Icy Veins. To adapt one, read its raidplan slides
-(below), compare them with the drill, then change the drill and its brief together, and cite the plan in the brief
+Paradeigma II, 12–22 Superchain Theory I, 23–28 Paradeigma III, 29–38 Palladion. Superchain Theory II has a plan of its
+own, [Syncademy P12S Superchain Theory II](https://raidplan.io/plan/qjkkyuus6ku9yurk) (made 2026-12-07): slides 1–5 IIA,
+6–12 IIB. **Where the two differ, the raidplan wins.** So far Paradeigma III and Palladion follow it, and Superchain II
+plays the same as its plan (compared below); the other drills still follow Icy Veins. To adapt one, read its raidplan
+slides (below), compare them with the drill, then change the drill and its brief together, and cite the plan in the brief
 footer. When the plan is unclear, the groups' logs show which variant they really play.
 
 ### Paradeigma III
@@ -170,6 +172,21 @@ of your dashes will land on it, its stack, path and puddle (for the five dashes 
 later puddles then pack from where it landed (`hazard`, `relayout`). Anything else fails with the reason. Repositioning
 where holding was right is a warning on the same terms. 5 and 7 stand in 282° and 312°, 6 and 8 wait at 109° and 128°,
 as the raidplan spreads them.
+
+### Superchain II
+
+Compared on 2026-12-13, the plan and the drill play the same: the first pairs on the half the cleave spares, through the
+middle's donut, then pairs or clock spots as in Superchain I around the last sphere; in IIB the donut, past Parthenos to
+the spiked side, between the angels' lines (the plan draws them where the logs have them) and out and spread at the last
+sphere. The scorecard's `classifier.SC2_SPOTS` encodes those spots as the groups stand on them. The differences:
+
+- **Pair order.** The plan draws tank and melee pairs nearest the middle and healer and ranged pairs outside, without
+  numbers. The drill's T1/M1, T2/M2, H1/R1, H2/R2 outwards is what the logs show (51 of 54 clean resolutions).
+- **Athena's facing.** The plan has the main tank keep her facing true north in IIA, so the wing cleaves are not tilted
+  into the party. Neither the drill nor the brief says so.
+- **Parthenos** is drawn about 12 y wide. It is 16 y (the game's data and the logs), as in the drill: of the 34 players it
+  hit up to 2026-12-09, 18 stood outside the width the plan draws.
+- **Sprint.** The plan suggests it to ranged for the run to the middle; the brief does not mention it.
 
 ### Reading the raidplan
 
