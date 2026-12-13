@@ -1,5 +1,5 @@
 {
- "built": "2026-10-21",
+ "built": "2026-12-13",
  "kills": [
   "wk7c14jF9ZxWrhCy#27",
   "Za342LyX8HgdFqNW#12",
@@ -930,8 +930,8 @@
    0.7,
    11
   ],
-  "[\"Parthenos#0\", \"Ray of Light#1\"]": [
-   7.6,
+  "[\"Parthenos#0\", [\"Parthenos#0\", 3.9]]": [
+   5.2,
    11
   ],
   "[\"Polarized Glow#0\", \"Astral Advance#0\"]": [
@@ -942,13 +942,9 @@
    7.4,
    11
   ],
-  "[\"Ray of Light#1\", \"Sample#1\"]": [
-   27.3,
+  "[\"Ray of Light#1\", [\"Unnatural Enchainment#1\", -2.8]]": [
+   18.6,
    11
-  ],
-  "[\"Sample#1\", \"On the Soul#6\"]": [
-   4.4,
-   6
   ],
   "[\"Searing Radiance#0\", \"Astral Advance#0\"]": [
    4.6,
@@ -956,14 +952,6 @@
   ],
   "[\"Searing Radiance#1\", \"Theos's Cross#0\"]": [
    3.4,
-   11
-  ],
-  "[\"Superchain Theory IIA#0\", \"Trinity of Souls#6\"]": [
-   18.0,
-   11
-  ],
-  "[\"Superchain Theory IIB#0\", \"Parthenos#0\"]": [
-   21.8,
    11
   ],
   "[\"Theos's Cross#0\", \"Astral Advance#2\"]": [
@@ -1002,13 +990,17 @@
    14.3,
    11
   ],
-  "[\"Trinity of Souls#8\", \"Dialogos#1\"]": [
-   20.5,
+  "[\"Trinity of Souls#8\", [\"Trinity of Souls#8\", 3.4]]": [
+   9.9,
    11
   ],
   "[\"Ultima Blade#1\", \"Palladion#0.begin\"]": [
    2.5,
    11
+  ],
+  "[\"Unnatural Enchainment#1\", \"On the Soul#6\"]": [
+   7.7,
+   6
   ],
   "[\"White Flame#0\", \"Trinity of Souls#2\"]": [
    22.8,
@@ -1018,8 +1010,56 @@
    22.0,
    11
   ],
+  "[[\"Palladion#0\", 0.6], \"Palladion#1\"]": [
+   2.5,
+   11
+  ],
+  "[[\"Palladion#0\", 0.6], \"Palladion#2\"]": [
+   4.1,
+   11
+  ],
+  "[[\"Palladion#0.begin\", 1.0], \"Palladion#0\"]": [
+   16.2,
+   11
+  ],
+  "[[\"Palladion#1\", 0.6], \"Palladion#3\"]": [
+   3.2,
+   11
+  ],
+  "[[\"Palladion#2\", 0.6], \"Palladion#3\"]": [
+   1.4,
+   11
+  ],
+  "[[\"Palladion#2\", 0.6], \"Palladion#4\"]": [
+   4.9,
+   11
+  ],
+  "[[\"Palladion#3\", 0.6], \"Palladion#5\"]": [
+   5.0,
+   11
+  ],
+  "[[\"Palladion#4\", 0.6], \"Palladion#6\"]": [
+   5.0,
+   11
+  ],
+  "[[\"Palladion#5\", 0.6], \"Palladion#7\"]": [
+   3.9,
+   11
+  ],
+  "[[\"Palladion#6\", 0.6], \"Palladion#8\"]": [
+   5.4,
+   11
+  ],
   "[[\"Paradeigma#0\", 5.2], \"White Flame#0\"]": [
    16.9,
+   11
+  ],
+  "[[\"Parthenos#0\", -3.1], \"Parthenos#0\"]": [
+   11.4,
+   11
+  ],
+  "[[\"Parthenos#0\", 3.9], \"Ray of Light#1\"]": [
+   0.5,
    11
   ],
   "[[\"Polarized Glow#1\", -0.3], \"Astral Advance#1\"]": [
@@ -1052,6 +1092,22 @@
   ],
   "[[\"Superchain Theory I#0\", 1.0], [\"Polarized Ray#0\", -6.1]]": [
    17.4,
+   11
+  ],
+  "[[\"Superchain Theory IIA#0\", 1.0], \"Trinity of Souls#6\"]": [
+   17.3,
+   11
+  ],
+  "[[\"Superchain Theory IIB#0\", 1.0], [\"Parthenos#0\", -3.1]]": [
+   7.4,
+   11
+  ],
+  "[[\"Trinity of Souls#8\", 3.4], \"Dialogos#1\"]": [
+   10.6,
+   11
+  ],
+  "[[\"Unnatural Enchainment#1\", -2.8], \"Unnatural Enchainment#1\"]": [
+   4.7,
    11
   ]
  },
@@ -1109,10 +1165,6 @@
     7.6,
     13
    ],
-   "[\"Superchain Theory IIA#0\", \"Trinity of Souls#6\"]": [
-    6.6,
-    13
-   ],
    "[\"Theos's Cross#0\", \"Astral Advance#2\"]": [
     2.2,
     13
@@ -1149,8 +1201,8 @@
     6.1,
     13
    ],
-   "[\"Trinity of Souls#8\", \"Dialogos#1\"]": [
-    11.3,
+   "[\"Trinity of Souls#8\", [\"Trinity of Souls#8\", 3.4]]": [
+    5.3,
     13
    ],
    "[\"Ultima Blade#1\", \"Palladion#0.begin\"]": [
@@ -1163,6 +1215,46 @@
    ],
    "[\"White Flame#0\", \"White Flame#1\"]": [
     1.5,
+    13
+   ],
+   "[[\"Palladion#0\", 0.6], \"Palladion#1\"]": [
+    1.6,
+    13
+   ],
+   "[[\"Palladion#0\", 0.6], \"Palladion#2\"]": [
+    3.4,
+    13
+   ],
+   "[[\"Palladion#0.begin\", 1.0], \"Palladion#0\"]": [
+    4.2,
+    13
+   ],
+   "[[\"Palladion#1\", 0.6], \"Palladion#3\"]": [
+    2.7,
+    13
+   ],
+   "[[\"Palladion#2\", 0.6], \"Palladion#3\"]": [
+    1.1,
+    13
+   ],
+   "[[\"Palladion#2\", 0.6], \"Palladion#4\"]": [
+    2.5,
+    13
+   ],
+   "[[\"Palladion#3\", 0.6], \"Palladion#5\"]": [
+    2.5,
+    13
+   ],
+   "[[\"Palladion#4\", 0.6], \"Palladion#6\"]": [
+    2.5,
+    13
+   ],
+   "[[\"Palladion#5\", 0.6], \"Palladion#7\"]": [
+    2.5,
+    13
+   ],
+   "[[\"Palladion#6\", 0.6], \"Palladion#8\"]": [
+    4.0,
     13
    ],
    "[[\"Paradeigma#0\", 5.2], \"White Flame#0\"]": [
@@ -1200,6 +1292,14 @@
    "[[\"Superchain Theory I#0\", 1.0], [\"Polarized Ray#0\", -6.1]]": [
     16.0,
     13
+   ],
+   "[[\"Superchain Theory IIA#0\", 1.0], \"Trinity of Souls#6\"]": [
+    6.0,
+    13
+   ],
+   "[[\"Trinity of Souls#8\", 3.4], \"Dialogos#1\"]": [
+    6.5,
+    13
    ]
   },
   "away": {
@@ -1228,7 +1328,7 @@
     13
    ],
    "[\"Palladion#9\", \"Theos's Ultima#0\"]": [
-    4.4,
+    3.0,
     13
    ],
    "[\"Paradeigma#0\", [\"Paradeigma#0\", 5.2]]": [
@@ -1253,10 +1353,6 @@
    ],
    "[\"Searing Radiance#1\", \"Theos's Cross#0\"]": [
     2.8,
-    13
-   ],
-   "[\"Superchain Theory IIA#0\", \"Trinity of Souls#6\"]": [
-    3.3,
     13
    ],
    "[\"Theos's Cross#0\", \"Astral Advance#2\"]": [
@@ -1295,12 +1391,12 @@
     2.2,
     13
    ],
-   "[\"Trinity of Souls#8\", \"Dialogos#1\"]": [
-    6.2,
+   "[\"Trinity of Souls#8\", [\"Trinity of Souls#8\", 3.4]]": [
+    3.3,
     13
    ],
    "[\"Ultima Blade#1\", \"Palladion#0.begin\"]": [
-    3.7,
+    2.5,
     13
    ],
    "[\"White Flame#0\", \"Trinity of Souls#2\"]": [
@@ -1345,6 +1441,14 @@
    ],
    "[[\"Superchain Theory I#0\", 1.0], [\"Polarized Ray#0\", -6.1]]": [
     2.5,
+    13
+   ],
+   "[[\"Superchain Theory IIA#0\", 1.0], \"Trinity of Souls#6\"]": [
+    3.3,
+    13
+   ],
+   "[[\"Trinity of Souls#8\", 3.4], \"Dialogos#1\"]": [
+    3.7,
     13
    ]
   }

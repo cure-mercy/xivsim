@@ -1,6 +1,6 @@
 """Turns the optimizer's potency into DPS for each of our players on a job, comparable with the scorecard's 0:00-2:00 rDPS.
 
-    python tools/rotation/dps.py [--job blm|rpr|mnk|brd|drg|rdm|vpr|sam|pct|mch|nin|smn|dnc] [--clears] [--site [--gcds 2.30,2.40] | --ceilings-only [--reports CODE,...]] [--offline]
+    python tools/rotation/dps.py [--job blm|rpr|mnk|brd|drg|rdm|vpr|sam|pct|mch|nin|smn|dnc] [--clears] [--site [--gcds 2.30,2.40] [--rotations-only] | --ceilings-only [--reports CODE,...]] [--offline]
                                  [--no-polish] [--restarts]
 
 Per player, from their clean pulls (alive through 2:00):
@@ -26,7 +26,7 @@ the job that gave it, so for a job without raid buffs rDPS is its damage with ot
 unbuffed rotation is the rDPS ceiling. A job with a raid buff (Reaper's Arcane Circle) also gets credit for what it
 added to the others' damage: the ceiling here leaves that out, and the scorecard site adds each pull's own credit to
 it. The rotation stays the one unbuffed optimum. 0:00-2:00 is played with our strategy's runs (p12s.py), at their worst:
-the Paradeigma I slot of the job's role with the most running before Palladion (R1 / R2, or M1 / M2) and each mechanic's
+the slot of the job's role with the most running (R1 / R2, or M1 / M2) and each mechanic's
 variant with the most, so the rotation holds whichever the player is given.
 
 --site writes each of our players' ceiling to .cache/ceilings.json (pooled over their nights, and per night from that
@@ -34,11 +34,10 @@ night's own pulls where it has NIGHT_PULLS or more: gear changes over the season
 and with --reports only what those reports touch: their players' nights in them and those players' pooled ceilings;
 --job auto runs each job those reports have, one process each, as the scorecard's worker does after a build), and the optimized rotations behind them, one per GCD
 (plus any --gcds), to .cache/rotations.json with the fight's timeline (mechanics, runs, out of reach), where the
-scorecard's build_site.py picks both up. The site's rotations are a second search per GCD, over the whole phase (to
-the clears' median kill, FULL), shown and scored up to where our groups' progress reaches, Palladion taking Athena away
-(ROT_UNTIL, ~4:41). Not a search for that window: a rotation that has to go on holds resources one that ends there
-spends, and as progress moves on the site shows more of the same rotation rather than a new one. Each also carries
-its 0:00-2:00 ceiling. A rotation's expected DPS
+scorecard's build_site.py picks both up; --rotations-only writes just the rotations, for when the saved ceilings are
+newer than this checkout's logs (the server's worker refreshes them every night). The site's rotations are a second
+search per GCD, over the whole phase (to the clears' median kill, FULL: 449 s), shown and scored over all of it. Each
+also carries its 0:00-2:00 ceiling, a search over that window alone. A rotation's expected DPS
 is the median of our players' conversions on the job, each moved to its GCD (the speed points that takes come out of
 their other substats), so GCDs compare with each other. For a job none of our players plays (Ninja), they convert at the
 benchmark clears' players on it since the job's CONVERT_SINCE instead, at the GCDs those play, and the site says so.
@@ -228,21 +227,19 @@ def convert(s, k, e, et, ec=None, window=WINDOW):
 _ceiling, _fight = {}, {}
 POLISH = True                                   # polish each search's best rotation (polish.py); --no-polish turns it off
 RESTARTS = False                                # ...with its restarts (--restarts: ~0-1% more, minutes a search)
-ROT_UNTIL = p12s.load()["untargetable"][0][0]   # the site's rotations: shown until Palladion takes Athena away (281.65 s)
-FULL = p12s.load()["kill_median"]               # ...and searched over the whole phase (449 s)
+FULL = p12s.load()["kill_median"]               # the site's rotations: the whole phase, to the clears' median kill (449 s)
 
 
 def site_fight(job, until=WINDOW):
     """(slot, Fight) the ceilings (and the site's rotations, over the whole phase) are searched in, with our strategy's
-    runs for the role's slot with the most running before Palladion, each mechanic's variant with the most (p12s's
-    default)."""
+    runs for the role's slot with the most running, each mechanic's variant with the most (p12s's default)."""
     if (job.__name__, until) not in _fight:
-        slot = p12s.worst_slot(getattr(job, "MELEE", False), ROT_UNTIL)
+        slot = p12s.worst_slot(getattr(job, "MELEE", False), FULL)
         _fight[job.__name__, until] = (slot, p12s.fight(slot, until=until, far_spots=getattr(job, "FAR", False)))
     return _fight[job.__name__, until]
 
 
-def timeline(job, until=ROT_UNTIL):
+def timeline(job, until=FULL):
     """The site's timeline of the fight its rotations are searched in: major mechanics' starts, the runs (lo, hi,
     seconds needed, yalms, mechanic, what, source), a melee's stretches out of reach and spots fixed by the plan, boss
     away."""
@@ -401,35 +398,18 @@ def placed_runs(hist, fight):
     return sorted(out)
 
 
-def upto(job, s, fight, gcd, crit=None, until=ROT_UNTIL, speed=None):
-    """A whole-phase rotation's state once its steps that start before `until` are done: its damage, DoT and sure-crit
-    potency and waste are the window's. Exact at Palladion: Athena is away from then, so nothing cast before lands
-    later and no DoT ticks on. Replayed at the GCD (and crit rate, speed factor) it was searched at."""
-    h = s.history()
-    keep = job.SPEED, getattr(job, "CRIT", None)
-    job.SPEED = speed or calibrate.speed_for(job, gcd)
-    if crit is not None: job.CRIT = crit
-    try:
-        steps, states = polish.split(job, fight, job.State.initial(fight), h)
-    finally:
-        job.SPEED = keep[0]
-        if crit is not None: job.CRIT = keep[1]
-    i = k = 0
-    while k < len(steps) and h[i][0] < until: i += len(steps[k]); k += 1
-    return states[k]
-
-
-def site_rotation(job, s, until=ROT_UNTIL):
-    """The site's rotation, a whole-phase one up to `until`: [time, action, "g" for a GCD / "o" for an oGCD, cast
-    time, seconds run], waits left out. A GCD's running is what placed_runs puts between its start and the next GCD's."""
-    hist = s.history()
+def site_rotation(job, s, until=FULL):
+    """The site's rotation, over the whole phase: [time, action, "g" for a GCD / "o" for an oGCD, cast
+    time, seconds run], waits left out. A GCD's running is what placed_runs puts between its start and the next GCD's
+    (or Athena leaving: Palladion's runs are no GCD's of before it)."""
+    hist, fight = s.history(), site_fight(job, FULL)[1]
     acts = [(t, n, note) for t, n, note in hist if t < until and not n.startswith("(")]
-    runs, gs = placed_runs(hist, site_fight(job, FULL)[1]), [t for t, n, _ in acts if n in job.GCDS]
+    runs, gs = placed_runs(hist, fight), [t for t, n, _ in acts if n in job.GCDS]
     out = []
     for t, n, note in acts:
         m, run = CAST_NOTE.search(note or ""), 0.0
         if n in job.GCDS:
-            nxt = next((g for g in gs if g > t), until)
+            nxt = min(next((g for g in gs if g > t), until), fight.next_down(t))
             run = sum(engine._overlap(a, b, t, nxt) for a, b in runs)
         out.append([t, n, "g" if n in job.GCDS else "o", float(m.group(1)) if m else 0.0, round(run, 1)])
     return out
@@ -454,8 +434,8 @@ def _parse_gcds(arg):
 def rotations(job, rows, width, extra=(), ours=None, bis=()):
     """The site's optimized rotations for a job, {fight: timeline, rotations: {key: ...}}: at every GCD (and crit rate)
     searched for our players' ceilings, plus the extra GCDs (at the job's default crit rate), the best whole-phase
-    rotation up to ROT_UNTIL, with its expected DPS there at the median of our players' conversions and their range, the
-    same over the whole phase (FULL: `dps_full`), and the 0:00-2:00 ceiling's at the median. Each player is moved to the rotation's GCD first (SPEED_PTS, STAT_PT): a faster GCD costs
+    rotation (to FULL), with its expected DPS at the median of our players' conversions and their range, and the 0:00-2:00
+    ceiling's at the median. Each player is moved to the rotation's GCD first (SPEED_PTS, STAT_PT): a faster GCD costs
     them damage per potency, so GCDs compare at what a player would have there. `ours`: the players counted as playing
     at each GCD, when `rows` (the conversions) are someone else's (the clears', for a job none of ours plays). `bis`:
     more GCDs, searched as the extra ones, that are there for the gear model's best-in-slot sets (tools/gear): their
@@ -467,7 +447,7 @@ def rotations(job, rows, width, extra=(), ours=None, bis=()):
         more.append(ceiling_key(job, g, crit, speed=calibrate.speed_for(job, round(g, 2), h) if h else None))
     short = [k for k in _ceiling if k[0] == job.__name__ and k[3] == WINDOW] + more
     ceilings(job, width, short + [ceiling_key(job, k[1], k[2], FULL, k[4]) for k in short])    # all in one go
-    def conv(s, r, gcd, w=ROT_UNTIL):
+    def conv(s, r, gcd, w=FULL):
         """The rotation in a player's DPS, the player moved to its GCD: the speed points that takes come out of their
         other substats (or go back into them). DoT ticks follow the speed through the rotation itself, searched at its
         GCD (the models' dot_tick)."""
@@ -476,16 +456,13 @@ def rotations(job, rows, width, extra=(), ours=None, bis=()):
     out = {}
     for (jn, gcd, crit, until, speed), s2 in sorted(_ceiling.items(), key=lambda x: (x[0][1], x[0][4], x[0][2] or 0)):
         if jn != job.__name__ or until != WINDOW: continue
-        whole = ceiling(job, gcd, width, crit, FULL, speed)
-        s = upto(job, whole, site_fight(job, FULL)[1], gcd, crit, speed=speed)
+        s = ceiling(job, gcd, width, crit, FULL, speed)
         hl = calibrate.hasted_label(job, speed)
         key, each = rot_key(gcd, crit, hl), [conv(s, r, gcd) for r in rows]
-        each_full = [conv(whole, r, gcd, FULL) for r in rows]           # the whole phase, to the clears' median kill
-        rot = site_rotation(job, whole)
-        out[key] = dict(gcd=gcd, **({"hasted": hl} if hl is not None else {}), crit=crit, window=ROT_UNTIL, potency=round(s.dmg), dps=round(st.median(each)), dps_lo=round(min(each)),
+        rot = site_rotation(job, s)
+        out[key] = dict(gcd=gcd, **({"hasted": hl} if hl is not None else {}), crit=crit, window=FULL, potency=round(s.dmg), dps=round(st.median(each)), dps_lo=round(min(each)),
                         ceiling_2min=round(st.median(conv(s2, r, gcd, WINDOW) for r in rows)),
-                        dps_hi=round(max(each)), window_full=FULL, dps_full=round(st.median(each_full)),
-                        dps_full_lo=round(min(each_full)), dps_full_hi=round(max(each_full)), players=sum(r["key"] == key for r in (rows if ours is None else ours)),
+                        dps_hi=round(max(each)), players=sum(r["key"] == key for r in (rows if ours is None else ours)),
                         conv_players=len(rows),
                         waste={w: round(n, 1) for w, n in zip(job.WASTE, s.waste) if n}, rotation=rot)
         at = lambda gs: any(abs(gcd - g) < 0.005 and (h is None or hl is None or abs(hl - h) < 0.005)
@@ -521,6 +498,8 @@ def main():
                     "(logs.ours_offline, flag_hits): for when FFLogs is down; 'logged' then misses the hits left out")
     ap.add_argument("--ceilings-only", action="store_true", help="save our players' ceilings (pooled and per night) for the "
                     "scorecard site without searching the site's rotations again (those stay as they are)")
+    ap.add_argument("--rotations-only", action="store_true", help="with --site: save the site's rotations without touching "
+                    "the saved ceilings (the server's worker keeps newer ones)")
     ap.add_argument("--reports", help="with --ceilings-only: only these reports (comma-separated codes): the nights of their players "
                     "on the job, and those players' pooled ceilings; everyone else's stay as saved")
     ap.add_argument("--no-polish", action="store_true", help="skip the local search on each search's best rotation (polish.py)")
@@ -528,6 +507,7 @@ def main():
                     "points along the rotation): ~0-1%% more, 2-15 minutes a whole-phase search")
     a = ap.parse_args()
     codes = set(a.reports.split(",")) if a.reports else None
+    if a.rotations_only and not a.site: ap.error("--rotations-only goes with --site")
     if codes and not a.ceilings_only: ap.error("--reports goes with --ceilings-only")
     if a.job == "auto":   # each job of the reports in a process of its own, as a run per job always was
         if not codes: ap.error("--job auto needs --reports")
@@ -554,7 +534,7 @@ def main():
           "  rDPS/best: scorecard median / best of the clean pulls; replay: their casts through the model, at gain;\n"
           "  logged: their damage with others' buffs divided out; ceiling: best unbuffed rotation at their GCD, at unbuf\n"
           "  (a raid buff's credit for the others' damage, which rDPS includes, is not in it: the scorecard site adds it).")
-    if a.site or a.ceilings_only:   # each player's pooled ceiling, and one per night (night_rows) the site prefers
+    if (a.site and not a.rotations_only) or a.ceilings_only:   # each player's pooled ceiling, and one per night (night_rows) the site prefers
         nights = night_rows(job, [p for p in pulls if not codes or p["code"] in codes], a.width,
                             [p for p in more if not codes or p["code"] in codes])
         for r in nights: print(f"  {r['name']:20} {r['code']}  {r['pulls']:3} pulls  {r['gcd']:.2f}  dmg/pot {r['k']:6.2f}  ceiling {r['ceiling']:8,.0f}")

@@ -40,7 +40,7 @@ def cd_of(name):
 @contextlib.contextmanager
 def prepared(p):
     """The job reads what a replay takes from log p (prepare) and forgets it afterwards (unprepare): a search or a
-    rebuilt rotation later in the same process (dps.upto) must not start from that log's opener or its hits."""
+    rebuilt rotation later in the same process (polish.split) must not start from that log's opener or its hits."""
     if hasattr(J, "prepare"): J.prepare(p)
     try: yield
     finally:

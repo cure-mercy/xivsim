@@ -25,6 +25,8 @@
 9. Dancer: the opening finish, dances (only steps while dancing, their recasts, Technical Finish's window), Tillana,
    the half-token procs, feathers and Threefold, Esprit (own and the partner's), Devilment and Starfall Dance, and a
    dance timed to Athena's return on hand-made states; then quick searches for R1 and R2 replayed as for the Bard.
+10. p12s.py's plan: for every slot and variant the windows follow one another and hold their runs, the default variant has
+   the most running, a far spot is a spread's, and no stretch out of reach lies in Athena's downtime.
 Exits non-zero on any failure.
 """
 import dataclasses, itertools, re, sys
@@ -59,6 +61,28 @@ def expect(ok, what):
 
 class S:
     def __init__(s): s.mvi, s.acc, s.free, s.spot = 0, 0.0, 0.0, 0
+
+
+def plan_cases():
+    print("p12s.PLAN")
+    data = p12s.load()
+    bad = []
+    for slot in p12s.SLOTS:
+        for mech, vs in p12s.PLAN.items():
+            for v in ([slot] if mech == "Paradeigma I" else vs):
+                f = p12s.fight(slot, {mech: v}, far_spots=True)             # (raises where windows overlap)
+                tight = [m.why for m, w in zip(f.moves, p12s.windows(slot, {mech: v}, data)) if w[2] / p12s.RUN > w[1] - w[0] + 0.05]
+                gone = [w for w in f.away if any(a < w.hi and w.lo < b for a, b in f.untargetable)]
+                bad += [f"{slot} {mech} {v}: {x}" for x in tight + gone]
+    expect(not bad, "every slot and variant: each run fits its window, nobody out of reach of an absent Athena" + "".join(f"\n          {x}" for x in bad))
+    run = lambda slot, mech, v: sum(y for _, _, y, _ in p12s.plan_runs(mech, v, slot))
+    worse = [f"{slot} {mech}: {v}" for slot in p12s.SLOTS for mech in p12s.DEFAULT_VAR for v in p12s.PLAN[mech]
+             if run(slot, mech, v) > run(slot, mech, p12s.default_var(mech, slot)) + 1e-6]
+    expect(not worse, "the default variant of every mechanic has the most running" + "".join(f"\n          {x}" for x in worse))
+    far = [f"{k}" for k in p12s.FAR if not any(w in p12s.plan_runs(k[0], k[1], "R1")[k[2]][3] for w in ("wall end", "spread"))]
+    expect(not far, f"the far spots are the wall end and the spreads {far or ''}")
+    expect(p12s.worst_slot(False) == "R1" and p12s.worst_slot(True) == "M2" and p12s.worst_slot(True, 120) == "M2",
+           "the worst slots are R1 and M2, over the phase as over 0:00-2:00")
 
 
 def stand_cases():
@@ -133,8 +157,7 @@ def gaps(state, fight, job=rpr):
 def melee_searches(job=rpr, gcd=2.49, width=200, control=True):
     print(f"\n{job.LOG_NAME} searches (width {width}) replayed")
     job.SPEED = gcd / engine.BASE_GCD
-    alt = {m: [v for v in vs if v != p12s.DEFAULT_VAR[m]] for m, vs in p12s.PLAN.items() if m in p12s.DEFAULT_VAR}
-    for slot, var in [("M1", {}), ("M2", {m: v[0] for m, v in alt.items()})]:
+    for slot, var in [("M1", {}), ("M2", p12s.other_vars("M2"))]:
         f = p12s.fight(slot, var)
         s = engine.beam(job, f, width=width)
         short, away, hard = replay(s, f)
@@ -151,8 +174,7 @@ def melee_searches(job=rpr, gcd=2.49, width=200, control=True):
 def searches(width=200):
     print(f"\nsearches (width {width}) replayed")
     blm.SPEED = 2.32 / engine.BASE_GCD
-    alt = {m: [v for v in vs if v != p12s.DEFAULT_VAR[m]] for m, vs in p12s.PLAN.items() if m in p12s.DEFAULT_VAR}
-    cases = [("R1", {}), ("R2", {m: v[0] for m, v in alt.items()})]
+    cases = [("R1", {}), ("R2", p12s.other_vars("R2"))]
     for slot, var in cases:
         f = p12s.fight(slot, var)
         s = engine.beam(blm, f, width=width)
@@ -196,9 +218,8 @@ def bard_cases():
 def bard_searches(width=200):
     print(f"\nBard searches (width {width}) replayed")
     brd.SPEED = 2.49 / engine.BASE_GCD
-    alt = {m: [v for v in vs if v != p12s.DEFAULT_VAR[m]] for m, vs in p12s.PLAN.items() if m in p12s.DEFAULT_VAR}
     still = engine.beam(brd, p12s.fight("R1", still=True), width=width)
-    for slot, var in [("R1", {}), ("R2", {m: v[0] for m, v in alt.items()})]:
+    for slot, var in [("R1", {}), ("R2", p12s.other_vars("R2"))]:
         f = p12s.fight(slot, var)
         s = engine.beam(brd, f, width=width)
         _, away, _ = replay(s, f)
@@ -318,8 +339,7 @@ def landscape_faults(state, fight):
 def pct_searches(width=200):
     print(f"\nPictomancer searches (width {width}) replayed")
     pct.SPEED = 0.98
-    alt = {m: [v for v in vs if v != p12s.DEFAULT_VAR[m]] for m, vs in p12s.PLAN.items() if m in p12s.DEFAULT_VAR}
-    for slot, var in [("R1", {}), ("R2", {m: v[0] for m, v in alt.items()})]:
+    for slot, var in [("R1", {}), ("R2", p12s.other_vars("R2"))]:
         f = p12s.fight(slot, var)
         s = engine.beam(pct, f, width=width)
         short, away, hard = replay(s, f)
@@ -366,8 +386,7 @@ def dash_faults(state, fight):
 def rdm_searches(width=200):
     print(f"\nRed Mage searches (width {width}) replayed")
     rdm.SPEED = 2.50 / engine.BASE_GCD
-    alt = {m: [v for v in vs if v != p12s.DEFAULT_VAR[m]] for m, vs in p12s.PLAN.items() if m in p12s.DEFAULT_VAR}
-    for slot, var in [("R1", {}), ("R2", {m: v[0] for m, v in alt.items()})]:
+    for slot, var in [("R1", {}), ("R2", p12s.other_vars("R2"))]:
         f = p12s.fight(slot, var, far_spots=True)
         s = engine.beam(rdm, f, width=width)
         short, away, hard = replay(s, f)
@@ -419,9 +438,8 @@ def mch_cases():
 def mch_searches(width=200):
     print(f"\nMachinist searches (width {width}) replayed")
     mch.SPEED = 0.98
-    alt = {m: [v for v in vs if v != p12s.DEFAULT_VAR[m]] for m, vs in p12s.PLAN.items() if m in p12s.DEFAULT_VAR}
     still = engine.sweep(mch, p12s.fight("R1", still=True), width)
-    for slot, var in [("R1", {}), ("R2", {m: v[0] for m, v in alt.items()})]:
+    for slot, var in [("R1", {}), ("R2", p12s.other_vars("R2"))]:
         f = p12s.fight(slot, var)
         s = engine.sweep(mch, f, width)
         _, away, _ = replay(s, f)
@@ -576,8 +594,7 @@ def smn_faults(state, fight, slot="R1", var=None):
 def smn_searches(width=200):
     print(f"\nSummoner searches (width {width}) replayed")
     smn.SPEED = 0.98
-    alt = {m: [v for v in vs if v != p12s.DEFAULT_VAR[m]] for m, vs in p12s.PLAN.items() if m in p12s.DEFAULT_VAR}
-    for slot, var in [("R1", {}), ("R2", {m: v[0] for m, v in alt.items()})]:
+    for slot, var in [("R1", {}), ("R2", p12s.other_vars("R2"))]:
         f = p12s.fight(slot, var, far_spots=True)
         s = engine.sweep(smn, f, width)
         short, away, hard = replay(s, f)
@@ -656,9 +673,8 @@ def dnc_cases():
 def dnc_searches(width=200):
     print(f"\nDancer searches (width {width}) replayed")
     dnc.SPEED = 0.99
-    alt = {m: [v for v in vs if v != p12s.DEFAULT_VAR[m]] for m, vs in p12s.PLAN.items() if m in p12s.DEFAULT_VAR}
     still = engine.sweep(dnc, p12s.fight("R1", still=True), width)
-    for slot, var in [("R1", {}), ("R2", {m: v[0] for m, v in alt.items()})]:
+    for slot, var in [("R1", {}), ("R2", p12s.other_vars("R2"))]:
         f = p12s.fight(slot, var)
         s = engine.sweep(dnc, f, width)
         _, away, _ = replay(s, f)
@@ -668,6 +684,7 @@ def dnc_searches(width=200):
 
 
 if __name__ == "__main__":
+    plan_cases()
     stand_cases()
     searches()
     reach_cases()
