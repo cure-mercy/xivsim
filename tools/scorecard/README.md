@@ -421,7 +421,7 @@ at the group's average player DPS (party DPS / 8). The scorecard also splits eac
 
 For every DPS job the rotation optimizer covers (`tools/rotation`), the player page's rDPS-on-clean-pulls chart marks
 each pull with a ceiling: the best rotation without raid buffs at the player's GCD over 0:00-2:00, with the runs our
-strategy needs at their worst for the role (the Paradeigma I slot with the most running, R1 or M2, and each mechanic's
+strategy needs at their worst for the role (the slot with the most running, R1 or M2, and each mechanic's
 variant with the most), converted to their DPS (their damage per potency and crit / direct-hit gain from their own hits
 that night, the same for every pull of it: gear changes between nights; a night with fewer than three clean pulls takes
 the conversion over all their nights, `night_rows` in `tools/rotation/dps.py`), plus what that pull's raid buffs added to the other players' damage (FFLogs' rDPS given: a
@@ -437,7 +437,7 @@ cards); cDPS = aDPS + the credit given. A player's own buffs on themselves count
 our players' pulls and the clears are rDPS, with tinctures taken out of both (ours: `fetch_pots` / `pot_gain`, the clears'
 way); the optimizer's ceiling and the rotation pages' expected DPS are nDPS (no one's buffs, no credit given), labelled so;
 the ceiling becomes rDPS on player pages by adding each pull's `given`, and the best rotation's expected rDPS (the
-Rotations table and chart) adds the job's credit up to Palladion. Opener damage and damage by phase are nDPS.
+Rotations table and chart) adds the job's credit over the whole phase. Opener damage and damage by phase are nDPS.
 
 **The Rotations pages** (`#/rotations`, the Rotations link in the header) list the jobs the optimizer covers, grouped by
 role (melee, physical ranged, magical ranged) with job icons and ordered by expected rDPS:
@@ -455,24 +455,25 @@ role (melee, physical ranged, magical ranged) with job icons and ordered by expe
   ceiling is an expected value (average crits, direct hits and procs), so single pulls beat it on luck: our best pulls
   reach 0.99-1.085 of their own ceiling, medians 0.87-0.98. Summoner's top clear sits ~3% over the band, whose top is our
   stronger Summoner's conversion (our two convert 21% apart): better gear than ours.
-- **The table**: each job's best rotation (by expected nDPS) with its expected nDPS to Palladion plus what the job's
-  raid buffs give the others over that stretch, which is our players' median 0:00-2:00 credit (the clears' `given` for a
-  job none of ours plays) times the job's `given_ratio` in `benchmark.json` (the clears' credit rate up to Palladion over
-  their 0:00-2:00 rate: three bursts against one and steady buffs like Dance Partner, from the clear players who used
-  their raid buff in each burst as the optimized rotations do; `given_ratio_all` for a job without clears). Its 0:00-2:00
-  ceiling column is the best of the job's rotations' own 0:00-2:00 searches (`ceiling_2min`, at the median conversion)
-  plus our players' median 0:00-2:00 credit, no scaling needed. The rotation to Palladion is not the 0:00-2:00 one: it
-  holds resources for after the downtime, and its stretch has three bursts against 0:00-2:00's one and pre-pull
-  preparation, so it sits 7% under (Pictomancer) to 3% over (Dragoon) the 0:00-2:00 ceiling.
-- **A job's page**: the same columns for each of its GCDs (every GCD it was searched at: our players' and any extra),
+- **The table**: each job's best rotation (by expected nDPS) over the whole of P1, 0:00 to the clears' median kill (7:29),
+  plus what the job's raid buffs give the others over it, which is our players' median 0:00-2:00 credit (the clears'
+  `given` for a job none of ours plays) times the job's `given_ratio_full` in `benchmark.json` (the clears' credit rate
+  over their whole kill against their 0:00-2:00 one: later bursts, steady buffs like Dance Partner, and nothing while
+  Athena is away, from the clear players who used their raid buff in each burst as the optimized rotations do and lived
+  to the kill; `given_ratio_full_all` for a job without clears). Its 0:00-2:00 ceiling column is the best of the job's
+  rotations' own 0:00-2:00 searches (`ceiling_2min`, at the median conversion) plus our players' median 0:00-2:00
+  credit, no scaling needed. The whole-phase rotation is not the 0:00-2:00 one: Athena can't be hit for 44 of its 449 s,
+  which counts in its DPS, so it reads WHOLE_VS_2MIN the 0:00-2:00 ceiling. Until 2026-12-13 these pages cut the
+  rotations at Palladion (4:41), when no group got further; their DPS read CUT_VS_WHOLE higher for it.
+- **A job's page**: nDPS and rDPS over the whole of P1 and of the 0:00-2:00 search for each of its GCDs (every GCD it was searched at: our players' and any extra),
   under what P1 asks of the job with our strategy (`ROT_CHALLENGES` in `site/app.js`, from the optimizer's findings:
   update it when a job's rotation or our strategy changes), the fight timeline without a rotation (hovering or tapping a
   point marks the stretches it is about), and the set card of Best-in-slot gear; the GCD that is the set's carries a BiS
   tag. Monk's rotations also depend on the crit rate (its chakra), so its are per GCD and crit rate. A `--site` rerun can
   move what `ROT_CHALLENGES` states (True North counts, timings and GCD gaps drift between searches, and near-ties flip
   from one GCD to the next), so after one each claim is checked against every GCD's rotation of the job, not just one.
-- **A GCD's page**: the rotation from the pull until Palladion takes Athena away (4:41) with its expected DPS over that
-  stretch, its own 0:00-2:00 ceiling (a search over the scorecard's window, which is what players' ceilings use), its
+- **A GCD's page**: the rotation over the whole of P1 with its expected DPS,
+  its own 0:00-2:00 ceiling (a search over the scorecard's window, which is what players' ceilings use), its
   potency, casts per skill and any resources wasted. It is drawn compactly in the game's action icons, a line for each
   stretch between major mechanics: every GCD on the line with the oGCDs woven after it smaller and raised beside it (the
   table view has every GCD's start time, cast and running). The icons come from XIVAPI by action name (`gamedata.icons`,
@@ -484,7 +485,9 @@ role (melee, physical ranged, magical ranged) with job icons and ordered by expe
   around: each major mechanic's start (its boss cast), the windows in which our strategy needs a run (the seconds needed;
   "movement" for the raidplan's mechanics, lighter "movement, pre-position" between them, where the clears' median path
   is used), a melee's stretches out of reach and spots the plan fixes (positionals need True North), and the rotation's
-  GCDs and oGCDs. The timeline comes with the rotations (`dps.py --site`, from `p12s.py`).
+  GCDs and oGCDs. It wraps into rows so that a second keeps a couple of pixels (`PX_S` in `site/app.js`), and the 44 s
+  without Athena (Palladion, 4:41-5:26) are shaded there and a stretch of their own in the rotation. The timeline comes
+  with the rotations (`dps.py --site`, from `p12s.py`).
 
 **Expected DPS** converts the potency at our players' damage per potency and crit / direct-hit gain on the job, the
 median of them, each player moved to the rotation's GCD first: Spell or Skill Speed comes out of the same gear budget as
@@ -867,7 +870,7 @@ out, tincture damage is removed, and players who died are skipped. Each job's va
 distinct players, over every clear without The Echo (29 clears; an earlier split into peer
 and fast clears was dropped: without The Echo the faster ones were only 6:54-7:08 and within 1% in party DPS). It covers 0:00–2:00 (rDPS,
 nDPS, the rDPS their buffs gave others, uptime, and each player's rDPS), the buffs' credit up to Palladion against
-0:00-2:00 per job (`given_ratio`, over every clear, The Echo included since it changes both alike, and only players who
+0:00-2:00 per job (`given_ratio`; `given_ratio_full` over the whole kill, which the Rotations pages use; over every clear, The Echo included since it changes both alike, and only players who
 used their raid buff in each 2-minute burst: about half the clears' Reapers hold the second Arcane Circle to 2:56-3:12,
 leaving two before Palladion) and every phase of the fight (nDPS, uptime; only phases a kill lived through, so Superchain IIB
 comes from the slower clears alone).

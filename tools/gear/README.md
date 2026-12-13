@@ -96,8 +96,10 @@ A tier's search repeats while its set's speed factor and rates move. Tiers close
 
 `bis.py` searches its own rotations rather than reusing `dps.py --site`'s: those save no whole-phase potency mix and
 run at the job's default rates. It caches them in `.cache/rot/<job>_<speed>_<rates>.json` (`_w120` for the 0:00-2:00
-window), keyed by speed factor and rates only, not by the job model: after a job model changes, move that job's files
-aside first, or the replay fails (`polish: can't replay the rotation at ...`). Black Mage's grid, every tier from
+window), keyed by speed factor and rates only, not by the job model or the fight: after a job model changes, move that job's
+files aside first, or the replay fails (`polish: can't replay the rotation at ...`); after the fight changes (`p12s.py`),
+every job's files of the windows it changed in (2026-12-13: all but the `_w120` ones), or they are taken for the new fight's
+without a word. Black Mage's grid, every tier from
 2.50 s to 2.10 s without a stop, takes ~40 min.
 
 ## The site's ceilings (`ceiling.py`)

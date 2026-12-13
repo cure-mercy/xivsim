@@ -1567,7 +1567,7 @@ const rotHref = (job, key) => `#/rotations${job ? `/${JOB[job] || job}` : ""}${k
 const speedStat = job => ["BlackMage", "Summoner", "RedMage", "Pictomancer", "WhiteMage", "Scholar", "Astrologian", "Sage"].includes(job) ? "Spell Speed" : "Skill Speed";
 const rotLabel = x => `${x.gcd.toFixed(2)} s GCD${x.crit != null ? ` · ${Math.round(100 * x.crit)}% crit` : ""}`;
 const rotClock = t => t < 0 ? `−${Math.abs(t).toFixed(1)} s` : `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, "0")}`;   // pre-cast before the pull
-// what P1 until Palladion asks of each job under our strategy, from the optimizer's findings (tools/rotation/README.md):
+// what P1 asks of each job under our strategy, from the optimizer's findings (tools/rotation/README.md):
 // a line, then [where, what, stretches] points; stretches are what the point marks on the fight timeline while hovered:
 // a lane's bands ("away", "pinned") or [from, to] in seconds. "Cost" figures are the best rotation over the whole phase
 // against standing still
@@ -1666,7 +1666,7 @@ function focusOn(li, k) {
 }
 function rotChallenges(job, f) {
   const c = ROT_CHALLENGES[job];
-  if (!c) return el("p", { class: "lede" }, "The optimizer's best rotation at each GCD it was searched at, from the pull until Palladion with our strategy's runs. Pick a GCD for its rotation.");
+  if (!c) return el("p", { class: "lede" }, "The optimizer's best rotation at each GCD it was searched at, over the whole of P1 with our strategy's runs. Pick a GCD for its rotation.");
   const marks = new Set(challengeFocus(job, f).map(x => x[0]));
   return el("div", { class: "lede challenges" }, el("p", {}, c[0], marks.size ? " Hover or tap a point to mark it on the timeline." : ""),
     el("ul", {}, c[1].map(([where, what], k) => {
@@ -1681,35 +1681,58 @@ function rotChallenges(job, f) {
 const convWho = (job, n, code) => { const r = (DATA.rotations || {})[job] || {}, s = n > 1 ? "s" : "";
   return r.converted_from === "clears" ? `the ${n} ${code} player${s} of the benchmark clears since ${r.converted_since} (none of ours plays ${jobName(job)})` : `our ${n} ${code} player${s}`; };
 const offlineNote = job => ((DATA.rotations || {})[job] || {}).offline ? " Converted from cached logs while FFLogs was down (no crit flags or buffs per hit): reads 0–3% high on Black Mage." : "";
-const ROT_ABOUT = "The best rotation the optimizer finds for P12S P1 from the pull until Palladion (4:41): no raid buffs, and our raidplan's movement at its worst for the role (the Paradeigma I slot with the most running, each mechanic's heaviest variant). Expected DPS converts its potency at our players' median damage per potency and crit / direct-hit gain, each moved to the rotation's GCD (the speed comes out of their other substats, so a faster GCD converts lower). That is nDPS: your own damage, without others' buffs and without credit for yours. rDPS adds what your raid buffs and debuffs add to others' damage. Players' own 0:00–2:00 ceilings are on their pages. It is the best for your own damage; a party's buff windows can make holding a resource a little longer worth it.";
+const ROT_ABOUT = "The best rotation the optimizer finds for the whole of P12S P1, from the pull to the benchmark clears' median kill (7:29): no raid buffs, and our raidplans' movement at its worst for the role (the slot with the most running, each mechanic's heaviest variant). Expected DPS converts its potency at our players' median damage per potency and crit / direct-hit gain, each moved to the rotation's GCD (the speed comes out of their other substats, so a faster GCD converts lower). That is nDPS: your own damage, without others' buffs and without credit for yours. rDPS adds what your raid buffs and debuffs add to others' damage. Players' own 0:00–2:00 ceilings are on their pages. It is the best for your own damage; a party's buff windows can make holding a resource a little longer worth it.";
+// why DPS over the whole phase reads lower than over 0:00-2:00, and than these pages' figures to 4:41 did
+const awayOf = f => f && f.untargetable.length ? f.untargetable[0] : null;
+function fullNote(f) {
+  const a = awayOf(f);
+  return a ? el("p", { class: "note" }, `Athena can't be hit for ${Math.round(a[1] - a[0])} of these ${Math.round(f.window)} seconds (Palladion, ${mmss(a[0])}–${mmss(Math.round(a[1]))}), and the time counts: DPS over the whole of P1 reads lower than over 0:00–2:00, and 7–12% lower than the figures to 4:41 these pages showed until December 2026. The rotations did not get worse.`) : "";
+}
 
 // the fight under a rotation: major mechanics' starts, the windows in which our strategy needs a run (for the seconds
 // shown, somewhere in the window: the optimizer places it), a melee's stretches out of reach and spots fixed by the
 // plan, the boss away, and the rotation's GCDs and oGCDs (no rotation: the fight alone, for a job's overview). `focus`,
 // [[key, from, to]]: stretches drawn hidden, which a note point marks while hovered (focusOn)
+// A long fight wraps into rows of the same length, so a second keeps PX_S pixels or more
+const PX_S = 2.4;
 const RUN_KINDS = { runs: ["Movement", "var(--series)"], away: ["Out of reach", "var(--div-neg)"], pinned: ["Spot fixed", "#e0a03a"] };
 function fightTimeline(f, rot, focus = []) {
+  const t0 = Math.min(0, Math.floor(rot && rot.length ? rot[0][0] : 0)), t1 = f.window;
   return width => {
+    const narrow = width < 520, L = narrow ? 52 : 92, R = 10, w = width - L - R;
+    const n = Math.max(1, Math.ceil((t1 - t0) * PX_S / w)), step = [15, 30, 60].find(x => x * n * w / (t1 - t0) >= 44) || 60;
+    const span = Math.ceil((t1 - t0) / n / step) * step;   // a row ends on a tick
+    const rows = Array.from({ length: n }, (_, k) => [k ? k * span : t0, Math.min(t1, (k + 1) * span)]).filter(([a, b]) => b > a);
+    return el("div", { class: "fight-rows" }, rows.map(([a, b]) => fightRow(f, rot, focus, width, a, b, span, step)));
+  };
+}
+// one row of it, from x0 to x1 seconds, drawn at `span` seconds to the width
+function fightRow(f, rot, focus, width, x0, x1, span, step) {
     const narrow = width < 520, L = narrow ? 52 : 92, R = 10, lh = 22, gap = 8, B = 24, w = width - L - R;
+    const inRow = (a, b) => a < x1 && b > x0;
     const lanes = ["runs", ...(f.away.length ? ["away"] : []), ...(f.pinned.length ? ["pinned"] : []), ...(rot ? ["gcds"] : [])];
-    const x0 = Math.min(0, Math.floor(rot && rot.length ? rot[0][0] : 0)), x1 = f.window;
-    const X = t => L + (Math.max(x0, Math.min(x1, t)) - x0) / (x1 - x0) * w;
+    const X = t => L + (Math.max(x0, Math.min(x1, t)) - x0) / (span + (x0 < 0 ? -x0 : 0)) * w;
     // mechanic names above their start lines, each on the first row where it clears the one before (left of its line at
     // the right edge); the lanes start below the rows used
-    const ends = [], marks = f.mechanics.map(([t, name]) => {
+    const ends = [], marks = f.mechanics.filter(([t]) => t >= x0 && t < x1).map(([t, name]) => {
       const x = X(t), label = shortMech(name), est = label.length * 6.2, left = x + 3 + est > width - 2;
       const a = left ? x - 3 - est : x, b = left ? x : x + 3 + est;
       let row = ends.findIndex(e => a > e + 6); if (row < 0) { row = ends.length; ends.push(0); }
       ends[row] = b;
       return { x, label, left, row };
     });
-    const T = 12 + Math.max(2, ends.length) * 13, H = T + lanes.length * (lh + gap) + B, Y = k => T + lanes.indexOf(k) * (lh + gap);
-    const svg = sv("svg", { viewBox: `0 0 ${width} ${H}`, role: "img", "aria-label": "Fight timeline" });
-    for (let t = 0, step = (x1 > 150 ? 2 : 1) * (narrow ? 30 : 15); t <= x1; t += step)
+    const T = 12 + Math.max(2, ends.length) * 13, gone = f.untargetable.filter(([a, b]) => inRow(a, b));
+    const foot = gone.length && !rot ? 16 : 0, H = T + lanes.length * (lh + gap) + foot + B, Y = k => T + lanes.indexOf(k) * (lh + gap);
+    const svg = sv("svg", { viewBox: `0 0 ${width} ${H}`, role: "img", "aria-label": `Fight timeline ${mmss(Math.max(0, x0))}–${mmss(x1)}` });
+    for (let t = Math.max(0, x0); t <= x1; t += step)
       svg.append(sv("line", { class: "gridline", x1: X(t), x2: X(t), y1: T - 4, y2: H - B }), sv("text", { x: X(t), y: H - 6, "text-anchor": "middle" }, mmss(t)));
-    for (const [a, b] of f.untargetable) svg.append(sv("rect", { x: X(a), y: T - 4, width: X(b) - X(a), height: H - B - T + 4, fill: "var(--zone)" }));
+    for (const [a, b] of gone) {   // Athena away: shaded, named among the rotation's GCDs (few then) or under the lanes
+      const x = X(a), bw = X(b) - x, text = [`Athena away ${mmss(a)}–${mmss(Math.round(b))}`, "Athena away", "away"].find(q => q.length * 6.2 + 8 < bw);
+      svg.append(sv("rect", { class: "away-zone", x, y: T - 4, width: bw, height: H - B - T + 4 }));
+      if (text) svg.append(sv("text", { class: "lbl", x: x + bw / 2, y: rot ? Y("gcds") + lh / 2 + 4 : H - B - 5, "text-anchor": "middle" }, text));
+    }
     for (const k of lanes) svg.append(sv("text", { class: "lbl", x: L - 8, y: Y(k) + lh / 2 + 4, "text-anchor": "end" },
-      k === "gcds" ? (narrow ? "GCDs" : "Rotation") : narrow ? RUN_KINDS[k][0].replace("Out of reach", "Away").replace("Spot fixed", "Fixed") : RUN_KINDS[k][0]));
+      k === "gcds" ? (narrow ? "GCDs" : "Rotation") : narrow ? RUN_KINDS[k][0].replace("Out of reach", "Reach").replace("Spot fixed", "Fixed") : RUN_KINDS[k][0]));
     for (const { x, label, left, row } of marks)   // mechanics: a dotted line from each start, its name above
       svg.append(sv("line", { class: "milestone", x1: x, x2: x, y1: 16 + row * 13, y2: H - B }),
         sv("text", { class: "lbl", x: left ? x - 3 : x + 3, y: 12 + row * 13, "text-anchor": left ? "end" : "start" }, label));
@@ -1720,48 +1743,56 @@ function fightTimeline(f, rot, focus = []) {
       if (text && bw > text.length * 6.5 + 6) svg.append(sv("text", { x: x + bw / 2, y: Y(k) + lh / 2 + 4, "text-anchor": "middle",
         style: `fill:${opacity > 0.6 ? "#ffffff" : "var(--ink)"};font-weight:600` }, text));
     };
-    const past = hi => hi > x1 ? ` (goes on to ${mmss(hi)})` : "";
-    for (const [lo, hi, need, y, mech, what, src] of f.runs)
+    const past = hi => hi > f.window ? ` (goes on to ${mmss(hi)})` : "";
+    for (const [lo, hi, need, y, mech, what, src] of f.runs.filter(r => inRow(r[0], r[1])))
       band("runs", lo, hi, src.startsWith("plan") ? 0.9 : 0.35, `${need.toFixed(1)} s`, `${mech}: ${what}`,
         [[`${need.toFixed(1)} s`, `of running (${y.toFixed(0)} y) somewhere in ${rotClock(lo)}–${rotClock(hi)}${past(hi)}`, true],
          [src.startsWith("plan") ? "movement" : "movement, pre-position", src.startsWith("plan") ? `our raidplan, ${src.replace("plan, ", "")}` : "between our plan's mechanics: the clears' median path"]]);
-    for (const [lo, hi, need, mech] of f.away)
+    for (const [lo, hi, need, mech] of f.away.filter(r => inRow(r[0], r[1])))
       band("away", lo, hi, 0.8, `${need.toFixed(1)} s`, `${mech}: out of reach`, [[`${need.toFixed(1)} s`, `on end out of melee reach, somewhere in ${rotClock(lo)}–${rotClock(hi)}`, true]]);
-    for (const [lo, hi, mech] of f.pinned)
+    for (const [lo, hi, mech] of f.pinned.filter(r => inRow(r[0], r[1])))
       band("pinned", lo, hi, 0.55, "", `${mech}: spot fixed`, [[`${rotClock(lo)}–${rotClock(hi)}${past(hi)}`, "positionals need True North", true]]);
-    for (const [k, a, b] of focus) svg.append(sv("rect", { class: "focus-band", "data-k": k, x: X(a), y: T - 4,
+    for (const [k, a, b] of focus.filter(q => inRow(q[1], q[2]))) svg.append(sv("rect", { class: "focus-band", "data-k": k, x: X(a), y: T - 4,
       width: Math.max(3, X(b) - X(a)), height: H - B - T + 4, rx: 2 }));
     if (!rot) return svg;
     // the rotation: a full-height tick per GCD, a short one per oGCD; hover a GCD for what is woven after it
-    const gs = rot.map((r, i) => [r, i]).filter(([r]) => r[2] === "g");
-    for (const [t, , kind, cast, run] of rot) svg.append(sv("rect", { x: X(t) - (run ? 1.25 : 0.75), y: Y("gcds") + (kind === "g" ? 0 : lh * 0.55), width: run ? 2.5 : 1.5,
+    const all = rot.map((r, i) => [r, i]).filter(([r]) => r[2] === "g"), gs = all.filter(([r]) => r[0] >= x0 && r[0] < x1);
+    const after = i => all.find(([, k]) => k > i);
+    for (const [t, , kind, cast, run] of rot.filter(r => r[0] >= x0 && r[0] < x1)) svg.append(sv("rect", { x: X(t) - (run ? 1.25 : 0.75), y: Y("gcds") + (kind === "g" ? 0 : lh * 0.55), width: run ? 2.5 : 1.5,
       height: kind === "g" ? lh : lh * 0.45, fill: kind !== "g" ? "var(--accent)" : !run ? "var(--ink-2)" : cast ? "var(--series)" : "var(--good)" }));
-    gs.forEach(([g, i], k) => {
-      const next = gs[k + 1] ? gs[k + 1][0][0] : x1, woven = rot.slice(i + 1, gs[k + 1] ? gs[k + 1][1] : rot.length).map(r => r[1]);
+    gs.forEach(([g, i]) => {
+      const nx = after(i), next = Math.min(nx ? nx[0][0] : x1, ...f.untargetable.map(([a]) => a).filter(a => a > g[0])), woven = rot.slice(i + 1, nx ? nx[1] : rot.length).map(r => r[1]);
       const hit = sv("rect", { class: "hit", x: X(g[0]), y: Y("gcds"), width: Math.max(1, X(next) - X(g[0])), height: lh });
       hover(hit, `${rotClock(g[0])} · ${g[1]}`, [...(g[4] ? [[`${g[4].toFixed(1)} s`, g[3] ? "running in its slidecast and after it" : "running through it (instant)", true]] : []),
         [woven.length ? woven.join(" · ") : "–", "woven after it"]]); svg.append(hit);
     });
     return svg;
-  };
 }
 // the compact rotation: each GCD's icon on the line with the oGCDs woven after it smaller and raised beside it, wrapped,
 // a line for each stretch between major mechanics; a bar under a GCD cast while running, as long as the share of the room
 // it leaves for running that the run takes (a dot for a sliver, the icon's width when it is all used)
 const SLIDE = 0.46;   // engine.py: a hard cast's last 0.46 s may be run in
 function rotationStrip(rows, f, icons) {
+  // Athena away is a stretch of its own (Palladion starts just after she leaves); the mechanic right after her return starts there
   const segs = [{ name: "Opener", t: -Infinity }, ...(f ? f.mechanics.map(([t, n]) => ({ name: shortMech(n), t })) : [])];
+  for (const [a, b] of f ? f.untargetable : []) {
+    const mine = segs.filter(q => q.t >= a && q.t < b), next = segs.find(q => q.t >= b && q.t < b + 5);
+    for (const q of mine) segs.splice(segs.indexOf(q), 1);
+    if (next) next.t = b; else segs.push({ name: "Athena back", t: b });
+    segs.push({ name: mine.map(q => q.name).join(", ") || "Athena away", t: a, away: [a, b] });
+  }
+  segs.sort((a, c) => a.t - c.t);
   // a GCD's room to run (dps.py placed_runs): until the next GCD starts, outside its cast bar up to the slide point
   const room = new Map(), gs = rows.filter(r => r.gcd);
-  gs.forEach((r, i) => room.set(r, (gs[i + 1] ? gs[i + 1].t : f ? f.window : r.t + 2.5) - r.t - Math.max(0, r.cast - SLIDE)));
+  gs.forEach((r, i) => room.set(r, Math.min(gs[i + 1] ? gs[i + 1].t : f ? f.window : r.t + 2.5, ...(f ? f.untargetable : []).map(([a]) => a).filter(a => a > r.t)) - r.t - Math.max(0, r.cast - SLIDE)));
   const share = r => Math.max(0, Math.min(1, r.run / (room.get(r) || r.run)));
   const icon = (name, cls) => icons[name] ? el("img", { class: cls, src: icons[name], alt: name, draggable: "false" })
     : el("span", { class: `${cls} noicon` }, name.split(/[\s']+/).map(w => w[0]).join("").slice(0, 3));   // no icon: initials
   return el("div", { class: "rot-strip" }, segs.map((sg, i) => {
     const end = i + 1 < segs.length ? segs[i + 1].t : Infinity, mine = rows.filter(r => r.t >= sg.t && r.t < end);
-    if (!mine.length) return null;
-    return el("div", { class: "rot-seg" }, el("div", { class: "rot-seg-label" }, sg.name, isFinite(sg.t) ? el("span", {}, rotClock(sg.t)) : null),
-      el("div", { class: "rot-icons" }, mine.map(r => {
+    if (!mine.length && !sg.away) return null;
+    return el("div", { class: `rot-seg${sg.away ? " away" : ""}` }, el("div", { class: "rot-seg-label" }, sg.name, isFinite(sg.t) ? el("span", {}, rotClock(sg.t)) : null),
+      el("div", { class: "rot-icons" }, sg.away ? el("div", { class: "rot-away" }, `Athena is away until ${rotClock(sg.away[1])}, ${Math.round(sg.away[1] - sg.away[0])} s${mine.length ? "" : ": nothing to cast"}`) : null, mine.map(r => {
         const g = el("div", { class: `rot-g${r.run ? r.cast ? " moving" : " moving instant" : ""}`, role: "img", "aria-label": [r.gcd, ...r.weaves].filter(Boolean).join(", "),
           style: r.run ? `--run:${share(r).toFixed(3)}` : null },
           r.gcd ? icon(r.gcd, "gcd") : null, ...r.weaves.map(w => icon(w, "ogcd")));
@@ -1784,13 +1815,14 @@ function fightCard(f, rot, focus) {
       el("span", {}, el("i", { style: "width:3px;height:12px;background:var(--good)" }), "instant GCD, run through"),
       el("span", {}, el("i", { style: "width:3px;height:12px;background:var(--series)" }), "hard cast, run after"),
       el("span", {}, el("i", { style: "width:2px;height:7px;background:var(--accent)" }), "oGCD")] : []),
+    ...(f.untargetable.length ? [el("span", {}, el("i", { class: "away-key", style: "width:14px;height:12px;border-radius:3px" }), "Athena away")] : []),
   ];
   const rows = [...f.mechanics.map(([t, n]) => [rotClock(t), "", "Mechanic", "", n]),
     ...f.runs.map(([lo, hi, need, y, mech, what, src]) => [rotClock(lo), rotClock(hi), src.startsWith("plan") ? "Movement" : "Movement, pre-position", `${need.toFixed(1)} s (${y.toFixed(0)} y)`, `${mech}: ${what}`]),
     ...f.away.map(([lo, hi, need, mech]) => [rotClock(lo), rotClock(hi), "Out of reach", `${need.toFixed(1)} s`, mech]),
     ...f.pinned.map(([lo, hi, mech]) => [rotClock(lo), rotClock(hi), "Spot fixed", "", `${mech}: positionals need True North`]),
-    ...f.untargetable.map(([lo, hi]) => [rotClock(lo), rotClock(hi), "Boss away", "", ""])].sort((a, c) => parseClock(a[0]) - parseClock(c[0]));
-  return card("Fight timeline", info(`What the rotation${rot ? "" : "s"} play${rot ? "s" : ""} around, slot ${f.slot}. Dotted lines: mechanic starts. Movement: seconds of running our strategy needs somewhere in the band; the optimizer picks when. Dark bands are our raidplan's mechanics; light ones (pre-position) are between them, run as the clears did.${f.away.length ? " Out of reach: that long on end away from the boss, as the clears' melee were." : ""}${f.pinned.length ? " Spot fixed: the plan fixes your spot, so positionals need True North." : ""}${rot ? " Ticks: GCDs (green: instant, run through it; blue: hard cast, run after it) and oGCDs (short); hover a GCD for its running and weaves." : " Each GCD's page draws its rotation here."}`),
+    ...f.untargetable.map(([lo, hi]) => [rotClock(lo), rotClock(hi), "Athena away", `${Math.round(hi - lo)} s`, "Palladion: she can't be hit"])].sort((a, c) => parseClock(a[0]) - parseClock(c[0]));
+  return card("Fight timeline", info(`What the rotation${rot ? "" : "s"} play${rot ? "s" : ""} around, slot ${f.slot}, in rows where one would be too tight. Dotted lines: mechanic starts. Shaded: Athena is away and can't be hit. Movement: seconds of running our strategy needs somewhere in the band; the optimizer picks when. Dark bands are our raidplans' mechanics; light ones (pre-position) are between them, run as the clears did.${f.away.length ? " Out of reach: that long on end away from the boss, as the clears' melee were." : ""}${f.pinned.length ? " Spot fixed: the plan fixes your spot, so positionals need True North." : ""}${rot ? " Ticks: GCDs (green: instant, run through it; blue: hard cast, run after it) and oGCDs (short); hover a GCD for its running and weaves." : " Each GCD's page draws its rotation here."}`),
     fightTimeline(f, rot, focus), () => tableOf(["From", "To", "What", "Needs", "Detail"], rows, [0, 1, 3]), legend);
 }
 const parseClock = c => c.startsWith("−") ? -parseFloat(c.slice(1)) : +c.split(":")[0] * 60 + +c.split(":")[1];
@@ -1803,7 +1835,7 @@ function rotationsPage() {
   for (const j of jobs) rdps[j] = expectedRdps(j).value;
   jobs.sort((a, c) => rdps[c] - rdps[a]);
   app.append(heading("h1", "Optimized rotations", ROT_ABOUT),
-    el("p", { class: "lede" }, "The optimizer's best rotation per job, at our players' GCDs and a few more, grouped by role, highest rDPS to Palladion first."));
+    el("p", { class: "lede" }, "The optimizer's best rotation per job, at our players' GCDs and a few more, grouped by role, highest rDPS over P1 first."));
   if (!jobs.length) return app.append(el("p", { class: "empty" }, "No optimized rotations yet: run tools/rotation/dps.py --job <job> --site, then build_site.py."));
   const w = `0:00–${mmss(bestRot(jobs[0]).window)}`;
   const head = ["Job", "GCDs", "Fastest", "Slowest", "Best-in-slot GCD", `Best nDPS ${w}`, `Best rDPS ${w}`, "Best rDPS 0:00–2:00"], rows = [];
@@ -1816,7 +1848,7 @@ function rotationsPage() {
         gearOf(j) ? `${gearOf(j).sets[0].stats.base_gcd.toFixed(2)} s` : "–", num(best(j)), num(rdps[j]), num(ceilingRdps(j).value)], rotHref(j))); }
   }
   app.append(...(LOCKED ? [] : [jobsCard(jobs)]), el("div", { class: "table-wrap" }, el("table", {},
-    el("thead", {}, el("tr", {}, head.map((h, i) => el("th", { class: i ? "num" : null }, h)))), el("tbody", {}, rows))));
+    el("thead", {}, el("tr", {}, head.map((h, i) => el("th", { class: i ? "num" : null }, h)))), el("tbody", {}, rows))), fullNote(fightOf(jobs[0])));
 }
 const ROT_ROLES = { Melee: "Melee DPS", Ranged: "Physical Ranged DPS", Caster: "Magical Ranged DPS" };
 const bestRot = job => Object.values(rotsOf(job)).reduce((a, x) => x.dps > a.dps ? x : a);   // by expected nDPS
@@ -1824,31 +1856,23 @@ const bestRot = job => Object.values(rotsOf(job)).reduce((a, x) => x.dps > a.dps
 // ceilings), without names; empty while the published data is locked, so the pages use the clears' instead
 const oursOf = job => (DATA.ours || {})[job] || { rdps: [], given: [], players: 0, own: [] };
 
-// the job's best rotation as rDPS: its expected nDPS (to Palladion) plus what the job's raid buffs give the others over
-// that stretch. That credit is our players' median over their clean 0:00-2:00 pulls (the clears' mean for a job none
-// of ours plays), scaled by how the clears' credit to Palladion compares with their 0:00-2:00 (given_ratio in the
-// benchmark: three bursts against one, steady buffs, a party spread at the later bursts; the median over every clear
-// player for a job without clears), all of it dealt before Athena leaves. `full`: over the whole phase instead, the
-// rotation's dps_full plus the credit scaled by the clears' whole-kill rate (given_ratio_full: Palladion's downtime
-// gives nothing)
-function expectedRdps(job, x = bestRot(job), full = false) {   // x: one of the job's rotations (the credit is the same at every GCD)
+// the job's best rotation as rDPS over the whole phase: its expected nDPS plus what the job's raid buffs give the others.
+// That credit is our players' median over their clean 0:00-2:00 pulls (the clears' mean for a job none of ours plays),
+// scaled by how the clears' credit over the whole kill compares with their 0:00-2:00 (given_ratio_full in the benchmark:
+// more bursts, steady buffs, a party spread at the later bursts, nothing while Athena is away; the median over every
+// clear player for a job without clears)
+function expectedRdps(job, x = bestRot(job)) {   // x: one of the job's rotations (the credit is the same at every GCD)
   const cl = DATA.benchmark.pools.clears, c = (cl.jobs || {})[job] || {}, given = oursOf(job).given;
   const from = given.length ? "ours" : c.given != null ? "clears" : null, g120 = given.length ? median(given) : c.given || 0;
-  if (full) {
-    const ratio = c.given_ratio_full != null ? c.given_ratio_full : cl.given_ratio_full_all || 1, credit = g120 ? g120 * ratio : 0;
-    return { value: x.dps_full != null ? x.dps_full + credit : null, ndps: x.dps_full, credit, g120, ratio, from, ratioAll: c.given_ratio_full == null, gcd: x.gcd, window: x.window_full };
-  }
-  const ratio = c.given_ratio != null ? c.given_ratio : cl.given_ratio_all || 1, credit = g120 ? g120 * ratio * (cl.given_until || x.window) / x.window : 0;
-  return { value: x.dps + credit, ndps: x.dps, credit, g120, ratio, from, ratioAll: c.given_ratio == null, gcd: x.gcd, window: x.window };
+  const ratio = c.given_ratio_full != null ? c.given_ratio_full : cl.given_ratio_full_all || 1, credit = g120 * ratio;
+  return { value: x.dps + credit, ndps: x.dps, credit, g120, ratio, from, ratioAll: c.given_ratio_full == null, gcd: x.gcd, window: x.window };
 }
 
 // under a job page's table: what its rDPS columns add to the nDPS
-function rdpsNote(job, w, wf) {
-  const e = expectedRdps(job), f = expectedRdps(job, bestRot(job), true), who = e.from === "ours" ? "our players' median" : "the clears' mean";
-  const all = x => x.ratioAll ? "; no clears of this job, so all clear players'" : "";
+function rdpsNote(job, w) {
+  const e = expectedRdps(job), who = e.from === "ours" ? "our players' median" : "the clears' mean";
   return el("p", { class: "note" }, e.credit
-    ? `The rDPS columns add ${jobName(job)}'s raid buffs at every GCD: ${who} credit over 0:00–2:00 (${num(e.g120)}) × the clears' credit over the window against their 0:00–2:00: ` +
-      `${wf}: +${num(f.credit)} (× ${f.ratio.toFixed(2)}, Palladion's downtime gives nothing${all(f)}); ${w}: +${num(e.credit)} (× ${e.ratio.toFixed(2)}, three bursts against one${all(e)}).`
+    ? `The rDPS columns add ${jobName(job)}'s raid buffs at every GCD: ${who} credit over 0:00–2:00, +${num(e.g120)}; for ${w} × ${e.ratio.toFixed(2)}, the clears' credit over the whole kill against their 0:00–2:00 (later bursts, and nothing while Athena is away${e.ratioAll ? "; no clears of this job, so all clear players'" : ""}): +${num(e.credit)}.`
     : `${jobName(job)} gives no raid buffs, so its rDPS is its nDPS.`);
 }
 
@@ -1978,26 +2002,24 @@ function rotationJobPage(code) {
   if (!rs) return notFound();
   crumbs([["Rotations", "#/rotations"], [code, null]]);
   const app = document.getElementById("app"), keys = Object.keys(rs).sort((a, c) => rs[a].gcd - rs[c].gcd || (rs[a].crit || 0) - (rs[c].crit || 0));
-  const full = x => x.dps_full != null ? x.dps_full : x.dps;   // (data written before dps_full: to Palladion)
-  const best = Math.max(...keys.map(k => full(rs[k]))), crit = keys.some(k => rs[k].crit != null), n = rs[keys[0]].conv_players;
+  const best = Math.max(...keys.map(k => rs[k].dps)), crit = keys.some(k => rs[k].crit != null), n = rs[keys[0]].conv_players;
   app.append(heading("h1", [jobIcon(job, "job-icon big"), `${jobName(job)} rotations`], `${ROT_ABOUT} Here: ${keys.length} GCD${keys.length > 1 ? "s" : ""}${crit ? " and crit rates" : ""}, Paradeigma I slot ${(fightOf(job) || {}).slot || "–"}, converted at ${convWho(job, n, code)} (${speedStat(job)} costs ~${(DATA.rotations[job].speed_cost || 0.4).toFixed(2)}% damage per 0.01 s of GCD).${offlineNote(job)}`),
     rotChallenges(job, fightOf(job)));
   if (fightOf(job)) app.append(fightCard(fightOf(job), null, challengeFocus(job, fightOf(job))));
   if (gearOf(job)) app.append(gearCard(job), el("p", { class: "note" }, el("a", { href: gearHref(job) }, "Its DPS by GCD tier, and every job's gear →")));
-  const w = `0:00–${mmss(rs[keys[0]].window)}`, wf = `0:00–${mmss(rs[keys[0]].window_full || rs[keys[0]].window)}`;
-  const whole = `the row's rotation over the whole phase, to the clears' median kill (${wf})`, cut = `the row's rotation, optimized over the whole phase, scored ${w} (to Palladion)`;
+  const w = `0:00–${mmss(rs[keys[0]].window)}`, w2 = "0:00–2:00", g120 = expectedRdps(job).g120;
+  const whole = `the row's rotation over the whole of P1, to the clears' median kill (${w})`, short = `a rotation of its own, the best for ${w2} alone (the scorecard's window, what players' ceilings use) at the row's GCD`;
   const head = [["GCD"], ...(crit ? [["Crit", "the crit rate the row is searched at"]] : []),
-    [`nDPS ${wf}`, `${whole}: your own damage, at the median of the players it's converted at`], [`rDPS ${wf}`, `${whole}: nDPS plus the credit for your raid buffs`],
-    [`nDPS ${w}`, `${cut}: your own damage`], [`rDPS ${w}`, `${cut}: nDPS plus the credit for your raid buffs`],
-    [`vs best nDPS ${wf}`, `${whole}, against the row with the most nDPS ${wf}`]];
+    [`nDPS ${w}`, `${whole}: your own damage, at the median of the players it's converted at`], [`rDPS ${w}`, `${whole}: nDPS plus the credit for your raid buffs`],
+    [`vs best nDPS ${w}`, `${whole}, against the row with the most`],
+    [`nDPS ${w2}`, `${short}: your own damage`], [`rDPS ${w2}`, `${short}: nDPS plus the credit for your raid buffs`]];
   app.append(el("div", { class: "table-wrap" }, el("table", {},
     el("thead", {}, el("tr", {}, head.map(([h, title], i) => el("th", { class: i ? "num" : null, title: title || null }, h)))),
     el("tbody", {}, keys.map(k => { const x = rs[k];
-      const rf = expectedRdps(job, x, true).value;
       return linkRow([[`${x.gcd.toFixed(2)} s`, bisAt(job, x) ? el("span", { class: "tag", title: "the best-in-slot set's GCD" }, "BiS") : null], ...(crit ? [x.crit != null ? pct(x.crit) : "–"] : []),
-        x.dps_full != null ? num(x.dps_full) : "–", rf != null ? num(rf) : "–", num(x.dps), num(expectedRdps(job, x).value),
-        full(x) === best ? "best" : signed(full(x) / best - 1, 1)], rotHref(job, k)); })))),
-    rdpsNote(job, w, wf));
+        num(x.dps), num(expectedRdps(job, x).value), x.dps === best ? "best" : signed(x.dps / best - 1, 1),
+        num(x.ceiling_2min), num(x.ceiling_2min + g120)], rotHref(job, k)); })))),
+    fullNote(fightOf(job)), rdpsNote(job, w));
 }
 
 function rotationPage(code, key) {
@@ -2017,20 +2039,24 @@ function rotationPage(code, key) {
   app.append(heading("h1", `${jobName(job)} at ${rotLabel(x)}`, ROT_ABOUT),
     el("p", { class: "lede" }, `0:00–${mmss(x.window)}, no raid buffs${x.crit != null ? `, ${pct(x.crit)} crit` : ""}, our strategy's runs${plan.length ? ` (${plan.map(([m, v]) => `${shortMech(m)} ${v}`).join(", ")})` : ""}.`));
   if (bisAt(job, x)) app.append(el("p", { class: "note" }, "The best-in-slot set's GCD: ", el("a", { href: gearHref(job) }, "its gear →")));
-  if (f) app.append(fightCard(f, rot));
+  if (f) app.append(fullNote(f), fightCard(f, rot));
   app.append(tiles([
     [el("span", {}, `nDPS 0:00–${mmss(x.window)}`, help(`nDPS: your own damage, without others' buffs and without credit for yours. The median of ${convWho(job, x.conv_players, code)}, each moved to ${x.gcd.toFixed(2)} s (~${(DATA.rotations[job].speed_cost || 0.4).toFixed(2)}% damage per 0.01 s of ${speedStat(job)}); ${num(x.dps_lo)}–${num(x.dps_hi)} across them.${offlineNote(job)}`)), num(x.dps)],
-    [`Potency 0:00–${mmss(x.window)}`, num(x.potency), `${num(x.potency / x.window, 1)} per second`],
-    [el("span", {}, "nDPS 0:00–2:00", help("A different rotation: the best for 0:00–2:00 alone (the scorecard's window), nDPS. Player pages and the Rotations chart add the buff credit to compare it with rDPS.")), num(x.ceiling_2min)],
+    [`Potency 0:00–${mmss(x.window)}`, num(x.potency), awayOf(f) ? `${num(x.potency / (x.window - awayOf(f)[1] + awayOf(f)[0]), 1)} per second Athena can be hit` : `${num(x.potency / x.window, 1)} per second`],
+    [el("span", {}, "nDPS 0:00–2:00", help("A rotation of its own, not this one's first two minutes: the best for 0:00–2:00 alone (the scorecard's window), nDPS. Player pages and the Rotations chart add the buff credit to compare it with rDPS.")), num(x.ceiling_2min)],
     ["GCDs", String(nG), `with ${rot.length - nG} oGCDs · ${nRun} while running`],
     ["Resources wasted", waste.length ? String(waste.reduce((s2, [, v]) => s2 + v, 0)) : "none", waste.length ? waste.map(([w, v]) => `${w} ×${v}`).join(" · ") : "nothing overcapped or dropped"],
   ]));
   app.append(
-    card("Rotation", { info: `${nG} GCDs, a line per stretch between mechanics, the oGCDs woven after each smaller and raised. A bar under a GCD: running before the next one (green: an instant, run through it; blue: a hard cast, run after it), as long as the share of the time free to run it takes: a dot for a sliver, the icon's width when all of it is used. Runs sit as late as their band allows, on instants where they can. Hover an icon for its time and cast; negative times are pre-pull.` },
+    card("Rotation", { info: `${nG} GCDs over the whole of P1, a line per stretch between mechanics, the oGCDs woven after each smaller and raised. A bar under a GCD: running before the next one (green: an instant, run through it; blue: a hard cast, run after it), as long as the share of the time free to run it takes: a dot for a sliver, the icon's width when all of it is used. Runs sit as late as their band allows, on instants where they can. Hover an icon for its time and cast; negative times are pre-pull.` },
       () => rotationStrip(rows, f, icons),
       () => { const tbl = tableOf(["Time", "GCD", "Cast", "Running", "Woven after it"], rows.map(r => [rotClock(r.t), r.run ? `▸ ${r.gcd}` : r.gcd,
           r.gcd ? r.cast ? `${r.cast.toFixed(2)} s` : "instant" : "", r.run ? `${r.run.toFixed(1)} s${r.cast ? ", after its cast" : ""}` : "", r.weaves.join(" · ")]), [0, 2, 3]);
         [...tbl.tBodies[0].rows].forEach((tr, i) => { if (rows[i].run) tr.classList.add("moving"); });
+        for (const [a, b] of f ? f.untargetable : []) {   // a line where Athena leaves
+          const i = rows.findIndex(r => r.t >= a);
+          tbl.tBodies[0].insertBefore(el("tr", { class: "away" }, el("td", { class: "num" }, rotClock(a)), el("td", { colspan: 4 }, `Athena away until ${rotClock(b)}`)), i < 0 ? null : tbl.tBodies[0].rows[i]);
+        }
         return tbl; },
       [el("span", {}, el("i", { style: "width:16px;height:3px;border-radius:2px;background:var(--good)" }), "instant, run through it"),
        el("span", {}, el("i", { style: "width:16px;height:3px;border-radius:2px;background:var(--series)" }), "hard cast, run in its slidecast and after"),
@@ -2047,7 +2073,7 @@ function optCard(e) {
   const gap = tops.length ? median(tops.map(q => q.c.rdps - q.top)) : null;
   const stat = (label, value, sub) => el("div", {}, el("div", { class: "l" }, label), el("div", { class: "v" }, value), sub ? el("div", { class: "s" }, sub) : null);
   return el("figure", { class: "card" },
-    el("div", { class: "card-head" }, el("h3", {}, `${j} vs optimized rotation`, help("The ceiling: the highest-damage rotation the optimizer (tools/rotation) finds for 0:00–2:00 (the scorecard's window) at their GCD, with the runs our strategy needs and without anyone's raid buffs, converted to their own DPS (their damage per potency and crit / direct-hit gain). Each pull's share adds what its raid buffs gave the other players, which rDPS credits to them. Median and best are over their clean pulls (no death or Damage Down before 2:00). The rotation page shows the best rotation at their GCD on until Palladion."))),
+    el("div", { class: "card-head" }, el("h3", {}, `${j} vs optimized rotation`, help("The ceiling: the highest-damage rotation the optimizer (tools/rotation) finds for 0:00–2:00 (the scorecard's window) at their GCD, with the runs our strategy needs and without anyone's raid buffs, converted to their own DPS (their damage per potency and crit / direct-hit gain). Each pull's share adds what its raid buffs gave the other players, which rDPS credits to them. Median and best are over their clean pulls (no death or Damage Down before 2:00). The rotation page shows the best rotation at their GCD over the whole of P1."))),
     el("div", { class: "mini" },
       stat("Median pull", tops.length ? pct(median(of)) : "–", gap != null ? `${gap >= 0 ? "+" : "−"}${num(Math.abs(gap))} DPS` : "no clean pull"),
       stat("Best pull", tops.length ? pct(Math.max(...of)) : "–", tops.length ? `of ${tops.length} clean` : ""),

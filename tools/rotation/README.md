@@ -20,6 +20,7 @@ python tools/rotation/montecarlo.py --job dnc [--replan 20]   # the rotation und
 python tools/rotation/patchnotes.py Reaper [--since 7.2] [--grep Gibbet]   # the job's PvE changes in the official patch notes
 python tools/rotation/dps.py [--job rpr]                      # our players: ceiling in DPS next to their scorecard rDPS
 python tools/rotation/dps.py --job rpr --site [--gcds 2.40]   # ...and save ceilings and rotations for the scorecard site
+python tools/rotation/dps.py --job rpr --site --rotations-only # ...only the rotations: the saved ceilings stay (the server's are newer)
 python tools/rotation/dps.py --job drg --site --offline       # ...from the scorecard's cached events, when FFLogs is down
 python tools/rotation/dps.py --job nin --site --restarts      # ...with polish's restarts (~0-1% more, minutes a search)
 python tools/rotation/dps.py --job smn --ceilings-only        # ...only the players' ceilings (pooled and per night), rotations kept
@@ -52,8 +53,8 @@ hits at their expected worth, which is what the search ranks by (the melee jobs'
 | `--job` | the job (table above; default `blm`) |
 | `--gcd` | the player's GCD without haste (spell or skill speed; default the clears' median); `--compare` prints each clear's |
 | `--crit` | critical-hit rate, for a job whose resources or buffs turn on crits (Monk's chakra, Dragoon's Life Surge; default 0.25) |
-| `--slot` | Paradeigma I: `R1` / `M1` bait the first lasers, `R2` / `M2` the second. Default `R1`, or `M1` for a melee |
-| `--var` | a mechanic's variant: `para2=tether/debuff`, `sc1=spread/laser`, `para3=straight/cross`; default: the one with the most running |
+| `--slot` | Paradeigma I: `R1` / `M1` bait the first lasers, `R2` / `M2` the second; Superchain IIA: the pair's place in the line. Default `R1`, or `M1` for a melee |
+| `--var` | a mechanic's variant: `para2=tether/debuff`, `sc1=spread/laser`, `para3=straight/cross`, `pall=1/3, 2/4, 5/7 or 6/8`, `sc2a=through/back`, `sc2b=outside/inside`; default: the one with the most running |
 | `--still` | no forced movement |
 | `--party` | jobs whose raid buffs are present (default none: the job's own potency), at the benchmark clears' median times |
 | `--move` | extra windows in which nothing may be hard-cast (the last 0.46 s of a cast can be slid) |
@@ -588,20 +589,30 @@ agree within 0.2%.
 - **Running**: each run is a window (a cue plus 1 s to react, to when its mechanic snapshots) and a distance at 6
   yalms a second. The player spends that long somewhere in the window not hard-casting: instants, weaves, the last
   0.46 s of a cast and the caster tax all count. A run takes the player out of Ley Lines; they run as late as they can.
-- **Our plan**: Paradeigma I, II, III and Superchain Theory I follow our raidplan (Syncademy P12S P1), measured from
-  Athena's centre. Paradeigma I depends on the slot; the others on a random assignment, where the default is the
-  variant with the most running. Everything else takes its running from the benchmark clears' Black Mages (median path
-  per window), and from Palladion on that is provisional. Our own pulls never set or check the runs (our groups prog
-  blind); the benchmark clears' are used freely.
+- **Our plan**: every mechanic follows our raidplans, measured from Athena's centre: Paradeigma I, II, III, Superchain
+  Theory I and Palladion the first (Syncademy P12S P1), Superchain Theory IIA and IIB their own (Syncademy P12S
+  Superchain Theory II). Paradeigma I and the first pairs of Superchain IIA depend on the slot; the others on a random
+  assignment, where the default is the variant with the most running (Superchain IIB's differs by role). The stretches
+  between the mechanics take their running from the benchmark clears' Black Mages (median path per window). Our own pulls
+  never set or check the runs (our groups prog blind); the benchmark clears' are used freely.
+- **Palladion and Superchain II** (since 2026-12-13; before, the clears' paths): Palladion's runs, per number pair,
+  fall in the 44 s Athena is away, so they only bind what is cast then (motifs, Soulsow, Meditate). All eight end on the
+  octagon's rim, 12.8-13 y from the middle, where Athena returns: a melee reaches her at once. Where the raidplan's last
+  slides stop (the party waiting for Theos's Ultima) the clears' paths go on. Superchain II's spheres are timed from the
+  cleaves, Parthenos and the falling floor, with the offsets our pulls show (the drill's `LIVE_A` / `LIVE_B`, steady to
+  0.1 s). IIA runs through the middle to the far sphere ("through", 43 y for R1) or doubles back to the first ("back",
+  38 y); IIB dodges the angels outside or inside the flank's sphere, whichever is more running for the role.
 - **Melee**: melee actions need the player within ~14 y of Athena's centre (the clears' Reapers use them up to 13.5 y).
-  Every spot of our plan is within that; where the clears' Reapers went longer than a GCD without a melee action, a
-  melee is out of reach that long somewhere in the window (`away`: 13 s in five windows, all from 173 s on), with no
-  melee actions or auto-attacks. While our plan fixes the spot (Paradeigma I-III, Superchain I: 77 s, `pinned`),
+  Every melee spot of our plan is within that; where the clears' Reapers went longer than a GCD without a melee action, a
+  melee is out of reach that long somewhere in the window (`away`: 7 s in three windows: 2.5 s before Paradeigma III, 1.2 s
+  in the Dialogos after Superchain IIA and 3.3 s in On the Soul), with no melee actions or auto-attacks. Only time Athena
+  can be hit counts: until 2026-12-13 a gap that ran on into the downtime, or began in it, put 1.2 s before Palladion and
+  1.9 s after it out of reach. While our plan fixes the spot (Paradeigma I-III, Superchain I and II: 129 s, `pinned`),
   positionals need True North, and the search decides where to spend it. Runs only block hard casts. The away windows
   come from `p12s._melee`; every melee job (M1 and M2 alike) shares this model through `jobs/_common.py` (`reach`,
   `flank_rear`, `away_soon`).
-- **Far spots**: a ranged player is within melee reach everywhere but Paradeigma I's wall end and Superchain I's
-  Heavensflame corner (`FAR`); a ranged job with melee actions is out of reach around those snapshots. A job opts in
+- **Far spots**: a ranged player is within melee reach everywhere but Paradeigma I's wall end, Superchain I's
+  Heavensflame corner and the spread at Superchain IIB's last sphere (`FAR`); a ranged job with melee actions is out of reach around those snapshots. A job opts in
   with `FAR = True` (Red Mage, Summoner).
 - **Dashes**: where a run of our plan goes straight to or from Athena (`DASH`: Paradeigma I and II), a dash along that
   stretch saves its running (`engine.dash`): a gap closer down to her hitbox edge (`ATHENA_EDGE`, 10.5 y), a backstep
@@ -613,7 +624,8 @@ agree within 0.2%.
   `p12s.plan_spans`). Any other ranged gap closer needs the same, or it pulls the player off a spot.
 
 `python tools/rotation/p12s.py` lists every window with its source and compares our plan's distances with the clears'
-(within about ±30%: ours runs more in Paradeigma I-III, less in Superchain I).
+(within about ±30%: ours runs more in Paradeigma I-III, less in Superchain I, a little less in IIA; a melee's IIA, near
+the middle, is a third shorter than a Black Mage's, and Palladion's worst pair runs 50 y to the clears' 31).
 
 ## The search
 
@@ -738,10 +750,9 @@ clean pulls or more gets its own ceiling, from that night's damage per potency, 
 (`night_rows`), and the site uses it for that night; the pooled one stands in for nights with fewer.
 `dps.py --job <job> --site` saves the ceilings (`.cache/ceilings.json`, git-ignored: it names players; per player, the
 pooled one and `nights` by report code; `--ceilings-only` saves just these, without searching the rotations again)
-and one rotation per GCD for the site's Rotations pages (`.cache/rotations.json`; `--gcds` adds GCDs): the whole-phase
-optimum, scored and shown until Palladion (`ROT_UNTIL`, 4:41; not a search for that window: a rotation that has to go
-on holds resources one ending there would spend, and as our progress moves on the site shows more of the same
-rotation, which players keep learning, rather than a new one), its runs placed in the longest stretches outside cast
+and one rotation per GCD for the site's Rotations pages (`.cache/rotations.json`; `--gcds` adds GCDs; `--rotations-only`
+leaves the saved ceilings alone): the whole-phase optimum, scored and shown to the clears' median kill (`FULL`, 7:29; until
+2026-12-13 it was cut at Palladion, 4:41), its runs placed in the longest stretches outside cast
 bars (`placed_runs`). A rotation's expected DPS is the median of our players' conversions (for a job none of them plays, the benchmark
 clears' players since the job's `CONVERT_SINCE`), each moved to its GCD first:
 the speed points a faster GCD takes come out of crit, direct hit or determination (`SPEED_PTS`, `STAT_PT`: ~0.40%
