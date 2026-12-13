@@ -286,13 +286,17 @@ function reachRows(pulls, mechs = reachMechs()) {
   return { reach: mechs.map(m => ({ name: m.name, n: pulls.filter(p => p.dur >= m.t).length, share: n ? pulls.filter(p => p.dur >= m.t).length / n : 0 })), seg, n };
 }
 
-// sequential heatmap (share 0..1 in each cell, printed)
-function seqHeatmap(rowLabels, colLabels, cell) {
+// sequential heatmap (share 0..1 in each cell, printed). days: its columns are raid days, which grow in number: where
+// they would not all fit at a readable width, the latest that do are drawn, with a note (the table has them all)
+function seqHeatmap(rowLabels, allCols, allCells, days = false) {
   return width => {
-    const lab = Math.min(150, width * 0.28), head = 22, rh = 26, cw = Math.max(52, Math.min(96, (width - lab) / colLabels.length));
-    const H = head + rowLabels.length * rh + 4, Wd = lab + cw * colLabels.length;
+    const lab = Math.min(days ? 90 : 150, width * 0.28), head = 22, rh = 26, fit = days ? Math.max(1, Math.floor((width - lab) / 46)) : allCols.length;
+    const skip = Math.max(0, allCols.length - fit), colLabels = allCols.slice(skip), cell = (i, k) => allCells(i, k + skip);
+    const cw = Math.max(days ? 46 : 52, Math.min(96, (width - lab) / colLabels.length));
+    const H = head + rowLabels.length * rh + 4 + (skip ? 18 : 0), Wd = lab + cw * colLabels.length;
     const svg = sv("svg", { viewBox: `0 0 ${Math.max(width, Wd)} ${H}`, role: "img" });
     colLabels.forEach((c, k) => svg.append(sv("text", { x: lab + k * cw + cw / 2, y: 14, "text-anchor": "middle" }, c)));
+    if (skip) svg.append(sv("text", { x: lab, y: H - 4 }, `Latest ${colLabels.length} of ${allCols.length} raid days; the table has all`));
     rowLabels.forEach((r, i) => {
       svg.append(sv("text", { class: "lbl", x: lab - 8, y: head + i * rh + rh / 2 + 4, "text-anchor": "end" }, r));
       colLabels.forEach((c, k) => { const x = cell(i, k); if (x == null) return;
@@ -963,12 +967,12 @@ function p1Home(app) {
     burndownChart(P), () => tableOf(["Pull", "Day", "Group", "Boss HP", "Ended"], P.map((p, i) => [String(i + 1), dayName(p.day), p.group, p.boss != null ? `${p.boss.toFixed(1)}%` : "–", p.kill ? "Kill" : p.wipe ? p.wipe.label || "wipe" : "–"])));
   bd.querySelector(".card-head").after(el("p", { class: "summary" }, `${P.length} pulls over ${new Set(P.map(p => p.day)).size} raid days · ${(P.reduce((s, p) => s + p.dur, 0) / 3600).toFixed(1)} hours in combat · ${won.length ? "first clear on pull " : "best pull "}`,
     el("b", {}, won.length ? num(P.findIndex(p => p.kill) + 1) : best != null ? `${best.toFixed(1)}%` : "–"), P.some(p => p.echo) ? " (Echo pulls not counted)" : ""));
-  app.append(el("h2", {}, "Burndown"), bd);
-  app.append(el("h2", {}, "Over time"), el("div", { class: "grid" },
-    card("How far pulls get", info("Share of each day's pulls that reached each mechanic (all groups)."),
+  const reach = card("How far pulls get", info("Share of each day's pulls that reached each mechanic (all groups)."),
       seqHeatmap(reachMechs().map(m => shortMech(m.name)), ds.map(d => dayName(d.day).replace(/^\w+ /, "")), (i, k) => {
-        const P = ds[k].groups.flatMap(r => r.pulls), x = reachRows(P).reach[i]; return { v: x.share, text: pct(x.share), sub: `${x.n} of ${P.length} pulls` }; }),
-      () => tableOf(["Mechanic", ...ds.map(d => dayName(d.day))], reachMechs().map((m, i) => [m.name, ...ds.map(d => pct(reachRows(d.groups.flatMap(r => r.pulls)).reach[i].share))]))),
+        const P = ds[k].groups.flatMap(r => r.pulls), x = reachRows(P).reach[i]; return { v: x.share, text: pct(x.share), sub: `${x.n} of ${P.length} pulls` }; }, true),
+      () => tableOf(["Mechanic", ...ds.map(d => dayName(d.day))], reachMechs().map((m, i) => [m.name, ...ds.map(d => pct(reachRows(d.groups.flatMap(r => r.pulls)).reach[i].share))])));
+  reach.classList.add("full");   // a column per raid day: the grid's whole row
+  app.append(bd, el("div", { class: "grid" }, reach,
     (() => { const pullsOf = d => d.groups.flatMap(r => r.pulls), latest = ds[ds.length - 1], earlier = ds.slice(0, -1);
       const now = cleanThrough(pullsOf(latest)), before = cleanThrough(earlier.flatMap(pullsOf));
       return card("Pulls clean through mechanics", info(`For each mechanic, of the pulls that entered it with nobody dead or with Damage Down, the share that also got through it clean. Bars: the latest raid day (${dayName(latest.day)}); marker: all earlier days together. The mechanic where the bar drops is where pulls start to go wrong.`),
@@ -1059,10 +1063,10 @@ function p2Ended(pulls) {
     () => tableOf(["Mechanic", "Begins", "P2 pulls reaching it", "Share"], R.reach.map((x, i) => [x.name, mmss(p2Mechs()[i].t), String(x.n), pct(x.share)])));
 }
 // the share of P2 pulls that reached each mechanic, a column per day or group (cols: [label, pulls])
-function p2Reach(caption, cols) {
+function p2Reach(caption, cols, days) {
   const mechs = p2Mechs(), rs = cols.map(([, ps]) => reachRows(ps, mechs).reach);
   return card("How far P2 pulls get", info(`${caption} ${P2_STARTS}`),
-    seqHeatmap(mechs.map(m => m.short), cols.map(([c]) => c), (i, k) => ({ v: rs[k][i].share, text: pct(rs[k][i].share), sub: `${rs[k][i].n} of ${cols[k][1].length} P2 pulls` })),
+    seqHeatmap(mechs.map(m => m.short), cols.map(([c]) => c), (i, k) => ({ v: rs[k][i].share, text: pct(rs[k][i].share), sub: `${rs[k][i].n} of ${cols[k][1].length} P2 pulls` }), days),
     () => tableOf(["Mechanic", ...cols.map(([c]) => c)], mechs.map((m, i) => [m.name, ...rs.map(r => pct(r[i].share))])));
 }
 const p2Burndown = (title, caption, ps) => card(title, info(`${caption} The thin line is each pull's boss HP at its end, the steps the best so far; dotted lines mark the first pull that reached each mechanic. A pull near 100% ended with the boss already reset, as FFLogs logs it.${ps.some(p => p.echo) ? " Pulls with The Echo are drawn but not counted for the best line." : ""}`),
@@ -1071,7 +1075,7 @@ function p2Home(app) {
   const s = p2Stats(), ds = byDay(p2Reports()), last = ds[ds.length - 1], now = p2Stats(last.groups), short = d => dayName(d.day).replace(/^\w+ /, "");
   const bd = p2Burndown("P2 burndown", "Every P2 pull's boss HP, all groups together in the order they were played.", s.ps);
   app.append(phaseHead(2, P2_ABOUT), p2Tiles(s, true, [["Latest P2 day", dayName(last.day), `${last.groups.length} group${last.groups.length > 1 ? "s" : ""}, ${now.pulls} P2 pulls`]]), bd,
-    el("div", { class: "grid" }, p2Reach("Share of each day's P2 pulls that reached each mechanic (all groups).", ds.map(d => [short(d), p2Pulls(d.groups)])), p2Ended(s.ps),
+    el("div", { class: "grid" }, p2Reach("Share of each day's P2 pulls that reached each mechanic (all groups).", ds.map(d => [short(d), p2Pulls(d.groups)]), true), p2Ended(s.ps),
       card("P2 pull length", info("The median length of each day's P2 pulls (all groups), and the longest."),
         lineChart(ds.map(d => ({ x: dayName(d.day), y: median(p2Pulls(d.groups).map(p => p.dur)), day: d.day })), { yFmt: mmss, name: "median", yMax: 60 * Math.ceil(s.longest / 60 + 0.2),
           extra: [{ points: ds.map(d => ({ y: p2Stats(d.groups).longest })), name: "longest", color: "#9b6cf2" }] }),

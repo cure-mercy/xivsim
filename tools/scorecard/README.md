@@ -530,7 +530,8 @@ These are P1's, under the pages' P1 · Athena heading; P2 has its own (next sect
   mix players, so there is one burndown), the best so far (steps) and dotted lines at the first pull that reached each
   mechanic, as on tomestone.gg; above it the pull count, hours in combat and best pull. Pulls with The Echo are drawn
   but not counted for the best.
-- **How far pulls get** (overview): the share of each day's pulls that reached each mechanic.
+- **How far pulls get** (overview): the share of each day's pulls that reached each mechanic. P1's takes the whole row; a
+  screen too narrow for every raid day shows the latest that fit at a readable size, and the table has them all.
 - **Pull pacing** (overview, and an In combat tile on day and group pages): time in combat against the raid time (a
   group's first pull to the end of its last; a day adds its groups up), the median reset between pulls (one pull's end to
   the next one's start; breaks of 5 minutes or more, `BREAK_S`, left out of it and counted apart) and pulls per hour,
