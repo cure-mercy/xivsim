@@ -72,7 +72,8 @@ case's `known` can go. The suite needs no Chrome, but it needs the scorecard's r
 case fields (`known`, `wipe_known`, `rules_day`, `own_day`, `shares`, `wipe_shares`, `cause_has`, `cause_lacks`,
 `wipe_label`, `saved`, `note`) are described in `tests/blame.py`'s docstring.
 
-The suite holds 109 pulls (1,219 incidents, 108 wipes as checked; counted 2026-11-12, nine of them Palladion's from 2026-11-11). One wipe is known
+The suite holds 125 pulls (1,476 incidents, 124 wipes as checked; counted 2026-12-13), nine of them Palladion's from
+2026-11-11 and 16 Superchain II's, whose IIA and IIB verdicts Claude checked, not the user (the case's `about` says so). One wipe is known
 wrong: a Superchain I laser aimed before its Strong Soul ran, which the rules can't see because they only read
 positions at the hit.
 
@@ -89,7 +90,8 @@ re-applies them over `add` drafts and rewrites the cases file.
 it rewrites a classifier or scorecard function's source, and rule-book entries that hold the function get the new one
 too. It then runs the suite, which must FAIL for each mutant; a surviving mutant means no case exercises that rule. So
 far the survivors are rules no cached pull reaches, such as `CAMPS_APART`, a laser hit at its very edge, or a lone
-death whose next step kills two or more. Built pulls are kept per process (`blame.BUILT`) and only the light parties
+death whose next step kills two or more. `scratch/sc2rules/mutate.py` does the same for the
+Superchain II rules, from any checkout's root. Built pulls are kept per process (`blame.BUILT`) and only the light parties
 are inferred again, so 83 mutants take about 50 s instead of 335 s; a mutant that changes `Pull.__init__` or
 `blame_diff.pulls` needs `blame.BUILT.clear()` first. Piped output only appears when the run exits.
 

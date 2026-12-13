@@ -58,6 +58,7 @@ LABELS = {
     "avoid.Trinity of Souls": "Trinity of Souls: on the cleaved side", "avoid.Ray of Light": "Ray of Light column",
     "avoid.Superchain Burst": "Green orb (Superchain)", "avoid.Superchain Coil": "Donut (Superchain)", "avoid.Clear Cut": "Clear Cut cone",
     "avoid.Unnatural Enchainment": "Destroyed tile", "avoid.Sample": "Destroyed tile", "avoid.Palladian Ray": "Palladion puddle",
+    "avoid.Parthenos": "Parthenos line",
     "palladion.dash": "Palladion dash line",
     # Palladion
     "pall.dash.short": "Palladion dash too short", "pall.dash.line": "Palladion dash line", "pall.dash.undecided": "Palladion dash undecided (both blamed)",
@@ -67,6 +68,10 @@ LABELS = {
     "pall.wf.line": "Palladion White Flame line", "pall.wf.both": "Both Palladion White Flame lasers on one player",
     "pall.wf.undecided": "Palladion White Flame undecided (both blamed)", "pall.wf.baiter_dead": "Palladion White Flame (baiter dead)",
     "pall.puddle": "Palladion puddle", "pall.ultima.short": "Theos's Ultima a sharer short",
+    # Superchain IIA and IIB (the Dialogos family after IIA under Dialogos below)
+    "sc2.purple": "Superchain II purple pair", "sc2.purple.undecided": "Superchain II purple pair undecided (both blamed)",
+    "sc2.purple.dead": "Superchain II purple pair (a sharer dead)", "sc2.orange": "Superchain II orange cone overlap",
+    "sc2.orange.undecided": "Superchain II orange cone undecided (both blamed)", "sc2.orange.dead": "Superchain II orange cone of a dead player",
     # Paradeigma I
     "p1.wf.not_in_line_up": "Missed White Flame bait", "p1.wf.too_close": "Too close to a White Flame add",
     "p1.wf.off_spot": "Off their White Flame line-up spot", "p1.wf.line": "White Flame line", "p1.wf.baiter_dead": "White Flame line",
@@ -429,6 +434,49 @@ def fetch_pall(data):
     data["pall"], data["pall_v"] = out, PALL_VERSION
 
 
+SC2_WINDOW = (365, 436)   # seconds into the pull: Superchain IIA from its pairs (~367.5 s) through IIB's last spread (~433.5 s)
+SC2_NEAR = 1.5            # positions are kept this close (s) to a cast below: the rules read nobody's place at other times
+SC2_CASTS = ("Superchain Emission", "Superchain Radiation", "Superchain Burst")
+SC2_VERSION = 1           # bumped when sc2_compact changes: caches holding another are fetched again
+SC2_EVENTS = '''%s:events(fightIDs:[%d],startTime:%d,endTime:%d,dataType:All,hostilityType:%s,includeResources:true,limit:10000){data nextPageTimestamp}'''
+
+
+def sc2_compact(f, events, abilities):
+    """One pull's Superchain IIA and IIB, for the classifier (Pull.sc2): {casts: [[t, "Emission", "Radiation" or "Burst",
+    source instance, x, y]] (the cones' source is sometimes a cluster's stale spot, the green orbs' never is), pos: [[t,
+    player id, x, y]] around them}, times in seconds from the pull. The damage events hold only the hit players'
+    positions, so where a missing partner stood needs these."""
+    players, seen, casts, pos = set(f["friendlyPlayers"]), set(), [], []
+    xy = lambda r: (round((r["x"] - 10000) / 100, 2), round((r["y"] - 10000) / 100, 2)) if r and "x" in r else None
+    for e in events:
+        k = json.dumps(e, sort_keys=True)   # the Enemies and Friendlies queries both return events between the sides
+        if k in seen: continue
+        seen.add(k)
+        t, nm = round((e["timestamp"] - f["startTime"]) / 1000, 3), abilities.get(str(e.get("abilityGameID")))
+        if e["type"] == "cast" and nm in SC2_CASTS and e.get("sourceID") not in players and (p := xy(e.get("sourceResources"))):
+            casts.append([t, nm.split()[1], e.get("sourceInstance"), *p])
+        for side in ("source", "target"):
+            if e.get(f"{side}ID") in players and (p := xy(e.get(f"{side}Resources"))): pos.append([t, e[f"{side}ID"], *p])
+    beats = sorted({c[0] for c in casts})
+    return dict(casts=sorted(casts, key=lambda c: c[0]), pos=sorted(q for q in pos if any(abs(q[0] - b) <= SC2_NEAR for b in beats)))
+
+
+def fetch_sc2(data):
+    """Superchain IIA's and IIB's casts and positions for every pull that lasts into them (sc2_compact)."""
+    out = {}
+    for f in data["fights"]:
+        if f["endTime"] - f["startTime"] <= SC2_WINDOW[0] * 1000: continue
+        evs, end = [], min(f["endTime"], f["startTime"] + SC2_WINDOW[1] * 1000)
+        start = dict.fromkeys(("Enemies", "Friendlies"), f["startTime"] + SC2_WINDOW[0] * 1000)
+        while start:   # a side whose events fill a page goes on from the next
+            q = "query($c:String!){reportData{report(code:$c){" + " ".join(SC2_EVENTS % (h, f["id"], s, end, h) for h, s in start.items()) + "}}}"
+            r = fflogs.gql(q, {"c": data["code"]})["reportData"]["report"]
+            for h in start: evs += r[h]["data"]
+            start = {h: r[h]["nextPageTimestamp"] for h in start if r[h]["nextPageTimestamp"]}
+        out[str(f["id"])] = sc2_compact(f, evs, data["abilities"])
+    data["sc2"], data["sc2_v"] = out, SC2_VERSION
+
+
 def pot_gain(data, fid, y):
     """DPS over 0:00-2:00 a tincture added to this table row, as build_benchmark.py reckons the clears': the seconds under
     it at the player's 0:00-0:38 damage rate, times the tincture's share."""
@@ -448,8 +496,9 @@ def fetch(code, refresh, bench):
                                 ("p3", lambda: fetch_p3(data), "tethers at Paradeigma III"), ("sc1", lambda: fetch_sc1(data), "towers at Superchain I"),
                                 ("p2", lambda: fetch_p2(data), "tethers and positions at Paradeigma II"),
                                 ("pall", lambda: fetch_pall(data), "casts and positions at Palladion"),
+                                ("sc2", lambda: fetch_sc2(data), "casts and positions at Superchain II"),
                                 ("servers", lambda: fetch_servers(data), "home worlds")):
-            if key not in data or key == "sc1" and data.get("sc1_v") != SC1_VERSION or key == "pall" and data.get("pall_v") != PALL_VERSION:   # reports cached before this part existed, or changed
+            if key not in data or key == "sc1" and data.get("sc1_v") != SC1_VERSION or key == "pall" and data.get("pall_v") != PALL_VERSION or key == "sc2" and data.get("sc2_v") != SC2_VERSION:   # reports cached before this part existed, or changed
                 if CACHED_ONLY: print(f"  {code}: no {what} in the cache, left out (--cached)", file=sys.stderr); continue
                 print(f"  {code}: fetching {what}", file=sys.stderr); fill(); cf.write_text(json.dumps(data))
         return data
@@ -481,6 +530,7 @@ def fetch(code, refresh, bench):
     fetch_sc1(data)
     fetch_p2(data)
     fetch_pall(data)
+    fetch_sc2(data)
     fetch_servers(data)
     fflogs.CACHE.mkdir(exist_ok=True); cf.write_text(json.dumps(data))
     return data
@@ -628,7 +678,7 @@ def analyse(group, data, bench):
                 hp={k: v for k, v in data.get("hp", {}).items() if k not in echo})
     names = {a["id"]: a["name"] for a in data["masterData"]["actors"] if a["subType"] in ROLE}
     rep = {"masterData": data["masterData"], "deaths": data["deaths"]}
-    ev = {"abilities": data["abilities"], "dmg": data["dmg"], "debuffs": data["debuffs"], "wf": data.get("wf"), "p3": data.get("p3"), "sc1": data.get("sc1"), "p2": data.get("p2"), "pall": data.get("pall")}
+    ev = {"abilities": data["abilities"], "dmg": data["dmg"], "debuffs": data["debuffs"], "wf": data.get("wf"), "p3": data.get("p3"), "sc1": data.get("sc1"), "p2": data.get("p2"), "pall": data.get("pall"), "sc2": data.get("sc2")}
     import acts                                 # the players' casts, for the rules that read them (the Glaukopis swap)
     A = acts.report(data["code"], data["fights"])
     pulls = [Pull(data["code"], f, rep, ev, acts=A.get(str(f["id"]))) for f in data["fights"]]
