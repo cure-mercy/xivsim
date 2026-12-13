@@ -241,7 +241,7 @@ const allPulls = () => reports().flatMap(r => r.pulls.map(p => ({ ...p, day: r.d
   .sort((a, c) => (a.at || 0) - (c.at || 0) || a.day.localeCompare(c.day) || a.n - c.n);
 
 // burndown: every pull's boss HP at its end (thin line) and the best so far (steps); dotted lines where a mechanic was
-// first reached, gold dots the clears; pulls with The Echo are drawn but do not count for the best line
+// first reached, gold stars the clears; pulls with The Echo are drawn but do not count for the best line
 function burndownChart(pulls, mechs = reachMechs()) {
   return width => {
     const H = 314, L = 44, R = 16, T = 40, B = 30, w = width - L - R, h = H - T - B, n = pulls.length;
@@ -270,15 +270,23 @@ function burndownChart(pulls, mechs = reachMechs()) {
     const tip = (node, p, i) => hover(node, `${dayName(p.day)} · ${p.group} · pull ${i + 1} (${p.n} in the group that night)`, [[`${hp(p).toFixed(2)}%`, p.kill ? "kill" : "boss HP left", true],
       [mmss(p.dur), p.kill ? "" : p.wipe && p.wipe.label || "wipe"], ...(p.echo ? [["Echo", "not counted for the best line"]] : [])]);
     pulls.forEach((p, i) => { const hit = sv("rect", { class: "hit", x: X(i) - band / 2, y: T, width: Math.max(band, 3), height: h }); tip(hit, p, i); svg.append(hit); });
-    // a clear within a dot's width of others is stacked on them, so that each can be seen and pointed at
-    const ends = [];
     pulls.forEach((p, i) => { if (!p.kill) return;
-      let row = ends.findIndex(x => X(i) - x >= 10); if (row < 0) row = ends.length; ends[row] = X(i);
-      const dot = sv("circle", { class: "bd-clear", cx: X(i), cy: Y(hp(p)) - 11 * row, r: 5 }); tip(dot, p, i); svg.append(dot); });
+      const g = sv("g", { class: "bd-clear", transform: `translate(${X(i)} ${Y(hp(p))})` });   // over the hover areas, with one of its own
+      g.append(sv("path", { class: "star", d: sparkle(11), style: `animation-delay:${-(i % 7) * 0.45}s` }), sv("circle", { class: "hit", r: 9 }));
+      tip(g, p, i); svg.append(g); });
+    // their bright middles over all the stars, so that each shows where stars overlap
+    pulls.forEach((p, i) => { if (p.kill) { const g = sv("g", { class: "bd-clear", "pointer-events": "none", transform: `translate(${X(i)} ${Y(hp(p))})` }); g.append(sv("path", { class: "glint", d: sparkle(4.5) })); svg.append(g); } });
     return svg;
   };
 }
-const clearKey = (pulls, text) => pulls.some(p => p.kill) ? [el("span", {}, el("i", { class: "bd-key" }), text)] : null;   // the burndown's legend, once there is a clear
+// a four-pointed star around 0,0, r from its middle to a point
+const sparkle = r => { const c = r * 0.16; return `M0 ${-r}Q${c} ${-c} ${r} 0Q${c} ${c} 0 ${r}Q${-c} ${c} ${-r} 0Q${-c} ${-c} 0 ${-r}Z`; };
+function clearKey(pulls, text) {   // the burndown's legend, once there is a clear
+  if (!pulls.some(p => p.kill)) return null;
+  const star = sv("svg", { viewBox: "-8 -8 16 16", width: 16, height: 16, class: "bd-clear", "aria-hidden": "true" });
+  star.append(sv("path", { class: "star", d: sparkle(8) }), sv("path", { class: "glint", d: sparkle(3.2) }));
+  return [el("span", {}, el("i", { class: "bd-key" }, star), text)];
+}
 const shortMech = m => m.replace("Superchain II (1st)", "SC IIA").replace("Superchain II (2nd)", "SC IIB").replace("Superchain I", "SC I")
   .replace("Paradeigma ", "Para ").replace("Palladion", "Palladion");
 
@@ -968,7 +976,7 @@ function p1Home(app) {
   const series = f => ds.map(d => ({ x: dayName(d.day), y: f(stats(d.groups)), day: d.day }));
   // burndown over every pull, as on tomestone.gg
   const P = allPulls(), ok = P.filter(p => !p.echo && p.boss != null), best = ok.length ? Math.min(...ok.map(p => p.boss)) : null;
-  const bd = card("Burndown", info("Every pull's boss HP at its end, all groups together in the order they were played (thin line), and the best so far (steps); dotted lines mark the first pull that reached each mechanic, gold dots the clears (stacked where they are too close together). Hover a pull or a dot for its day, group and how it ended. Pulls with The Echo are drawn but not counted for the best line."),
+  const bd = card("Burndown", info("Every pull's boss HP at its end, all groups together in the order they were played (thin line), and the best so far (steps); dotted lines mark the first pull that reached each mechanic, gold stars the clears. Hover a pull or a star for its day, group and how it ended. Pulls with The Echo are drawn but not counted for the best line."),
     burndownChart(P), () => tableOf(["Pull", "Day", "Group", "Boss HP", "Ended"], P.map((p, i) => [String(i + 1), dayName(p.day), p.group, p.boss != null ? `${p.boss.toFixed(1)}%` : "–", p.kill ? "Kill" : p.wipe ? p.wipe.label || "wipe" : "–"])), clearKey(P, "P1 clear"));
   bd.querySelector(".card-head").after(el("p", { class: "summary" }, `${P.length} pulls over ${new Set(P.map(p => p.day)).size} raid days · ${(P.reduce((s, p) => s + p.dur, 0) / 3600).toFixed(1)} hours in combat · ${won.length ? "first clear on pull " : "best pull "}`,
     el("b", {}, won.length ? num(P.findIndex(p => p.kill) + 1) : best != null ? `${best.toFixed(1)}%` : "–"), P.some(p => p.echo) ? " (Echo pulls not counted)" : ""));
