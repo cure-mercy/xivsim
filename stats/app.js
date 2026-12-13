@@ -1567,88 +1567,107 @@ const rotHref = (job, key) => `#/rotations${job ? `/${JOB[job] || job}` : ""}${k
 const speedStat = job => ["BlackMage", "Summoner", "RedMage", "Pictomancer", "WhiteMage", "Scholar", "Astrologian", "Sage"].includes(job) ? "Spell Speed" : "Skill Speed";
 const rotLabel = x => `${x.gcd.toFixed(2)} s GCD${x.crit != null ? ` · ${Math.round(100 * x.crit)}% crit` : ""}`;
 const rotClock = t => t < 0 ? `−${Math.abs(t).toFixed(1)} s` : `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, "0")}`;   // pre-cast before the pull
-// what P1 until Palladion asks of each job under our strategy, from the optimizer's findings (tools/rotation/README.md):
+// what P1 asks of each job under our strategy, from the optimizer's findings (tools/rotation/README.md):
 // a line, then [where, what, stretches] points; stretches are what the point marks on the fight timeline while hovered:
 // a lane's bands ("away", "pinned") or [from, to] in seconds. "Cost" figures are the best rotation over the whole phase
 // against standing still
 const ROT_CHALLENGES = {
-  BlackMage: ["The most running of the hard casters: 36 s of Movement before Palladion (26 s from our raidplan), each run out of Ley Lines.", [
-    ["Paradeigma I", "R1 runs to the wall end of the bait line (3.1 s from 0:27), then swaps 28 y through the middle (4.7 s in the 5.3 s band from 0:37). Save instants for the swap: Paradox, with Xenoglossy or a Firestarter Fire III.", [[27.3, 42.9]]],
-    ["Ley Lines", "Nearly every Movement band takes you out of it: run as late as the band allows, then Between the Lines back."],
+  BlackMage: ["The most running of the hard casters: 58 s of Movement while Athena is there (42 s from our raidplans), each run out of Ley Lines.", [
+    ["Paradeigma I", "R1 runs to the wall end of the bait line (3.1 s from 0:27), then swaps 28 y through the middle (4.7 s in the 5.3 s band from 0:37). Save instants for the swap: Paradox, with Xenoglossy, Thunder III or a Firestarter Fire III.", [[27.3, 42.9]]],
+    ["Ley Lines", "Five: at the pull, 0:22–0:27, 2:39–2:42, 4:04–4:09 and, between the two Superchain II sets, 6:24–6:32. Nearly every Movement band takes you out of them.", [[384, 405.4]]],
     ["Superchain I", "Five 7–15 y runs in 28 s from 1:58: slidecasts and instants cover them.", [[118.3, 146.6]]],
-    ["Cost", "~1% against standing still (R1; 0.9% in R2)."]]],
-  Reaper: ["Few casts to protect: the cost is positionals and reach.", [
-    ["Spot fixed", "Paradeigma I–III and Superchain I fix your spot (orange bands, 77 s): both True North charges go here, for Gibbet and Gallows.", ["pinned"]],
-    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, and 1.2 s before Palladion: Harpe, Harvest Moon or Communio fill them.", ["away"]],
-    ["Cost", "~1.3% against standing still, mostly the order bending around the fixed spots."]]],
+    ["Palladion", "Leave fire for ice with Transpose as Athena goes and keep it up with Umbral Soul for the 44 s (every GCD but 2.45 s plays it so). On her return mostly Thunder III, then Despair on a Triplecast or Swiftcast into Manafont (5:27–5:43).", [[278, 345]]],
+    ["Superchain II", "15.7 s of runs in 52 s, the last 18.6 y out to the spread at IIB's last sphere: only three to five GCDs in ten there are hard casts. Both Xenoglossys around Amplifier (6:03–6:09), Paradox and Triplecast go into IIA.", [[355.1, 375.9], [405.4, 436.3]]],
+    ["GCD", "Over the phase, all eleven GCDs from 2.12 to 2.45 s come out within 0.6% of each other."],
+    ["Cost", "~0.6% against standing still in R1, ~1.0% in R2."]]],
+  Reaper: ["Few casts to protect: the cost is positionals and reach, and both are small.", [
+    ["Spot fixed", "Paradeigma I–III and Superchain I, IIA and IIB fix your spot (orange bands, 129 s): seven or eight True Norths, for Gibbet and Gallows.", ["pinned"]],
+    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, 1.2 s in the Dialogos after Superchain IIA and 3.3 s in On the Soul before IIB: Communio, Plentiful Harvest or a Harpe fill them.", ["away"]],
+    ["Burst", "Arcane Circle at 0:01, 2:01, 4:01–4:03 and 6:02–6:06, with 11 Enshrouds in all; the last one, 7:14–7:24, still ends in Communio before 7:29.", [[361.5, 383], [434, 449]]],
+    ["Palladion", "Cast Soulsow (5 s) right after Athena leaves; its Harvest Moon goes out at 5:47–6:05. On her return Soul Slice and Shadow of Death, then Enshroud by 5:29–5:39.", [[281.6, 290], [325.9, 345]]],
+    ["GCD", "Over the phase, 2.44–2.49 s come out within 0.7%, 2.41 s ~1.1% below 2.49 s."],
+    ["Cost", "~0.2% against standing still, within the search's noise."]]],
   Monk: ["Nothing reaches past melee range, so fixed spots and time out of reach are the cost.", [
-    ["Spot fixed", "Paradeigma I–III and Superchain I fix your spot (orange bands, 77 s): six True Norths keep Snap Punch's flank and Demolish's rear.", ["pinned"]],
-    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, and 1.2 s before Palladion: step out right after Phantom Rush and meditate twice.", ["away"]],
-    ["Burst", "Brotherhood at 0:01, 2:02 and 4:03; eight Perfect Balances by Palladion."],
-    ["Crit rate", "Each GCD is searched at our players' crit rates: 5 points more crit is ~0.5–0.8% more potency through The Forbidden Chakra."],
-    ["Six-Sided Star", "Only as Athena leaves (4:40); anywhere else it about ties.", [[278.4, 281.6]]],
-    ["GCD", "Over the phase, 2.40–2.45 s at 23–25% crit come out within 0.5% of each other; crit decides: the best-in-slot 2.43 s at its 28% comes out best, 2.45 s at 30% ~0.4% below (within the search's noise), 2.40–2.45 s at 23–25% ~1.5–1.7% below."],
-    ["Cost", "~1.3% (M1) to 1.8% (M2) against standing still, within noise of each other."]]],
+    ["Spot fixed", "Paradeigma I–III and Superchain I, IIA and IIB fix your spot (orange bands, 129 s): nine True Norths keep Snap Punch's flank and Demolish's rear.", ["pinned"]],
+    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, 1.2 s in the Dialogos after Superchain IIA and 3.3 s in On the Soul before IIB: meditate one to three times.", ["away"]],
+    ["Burst", "Brotherhood at 0:01–0:03, 2:01–2:04, 4:02–4:04 and 6:02–6:07; 12 or 13 Perfect Balances.", [[362, 382]]],
+    ["Palladion", "Six-Sided Star as Athena leaves (4:40), then meditate to full chakra. Form Shift just before her return and press Riddle of Fire or Perfect Balance then (5:24–5:28): the second Perfect Balance follows by 5:39, around a Phantom Rush.", [[278.4, 287], [320, 340]]],
+    ["The end", "A second Six-Sided Star is the last hit (7:27); anywhere else it about ties.", [[446, 449]]],
+    ["Crit rate", "Each GCD is searched at our players' crit rates: 5 points more crit is ~0.8–1.3% more potency through The Forbidden Chakra."],
+    ["GCD", "Crit decides: 2.43 and 2.50 s at the best-in-slot 28% tie for best; 2.36–2.45 s come out 0.5–1.2% below at 27–30% crit and 1.3–2.1% below at 19–26%."],
+    ["Cost", "~1.1% (M1) to 1.4% (M2) against standing still."]]],
   Bard: ["All instant at 25 y: R1, R2 and standing still play the same rotation.", [
-    ["Songs", "The Minuet every two minutes (0:01, 2:01–2:06, 4:01–4:06) with Raging Strikes, Battle Voice and Barrage. Ballad and Paeon fill the minute between in either order, a near-tie.", [[0, 18.0], [120.8, 143.9], [241.1, 264.2]]],
-    ["Radiant Finale", "Barely moves your own damage, so the searches place it anywhere; its party share isn't in the optimizer, so in a party put it with Battle Voice (as at 2.45 s)."],
-    ["Palladion", "The third Minuet burst (4:01–4:06) ends before Athena leaves (4:41).", [[241.1, 281.6]]],
-    ["GCD", "Over the phase, 2.50 s comes out ~0.9–1.5% above 2.45, 2.47 and 2.49 s."]]],
+    ["Songs", "The Minuet every two minutes (0:01, 2:01–2:03, 4:01–4:03, 6:02–6:04) with Raging Strikes, Battle Voice and Barrage; at 2.50 s it drifts behind them (2:09, 4:21, 6:44), a near-tie. Ballad and Paeon fill the rest in either order.", [[0, 18.0], [120.8, 143.9], [241.1, 264.2], [361.5, 385]]],
+    ["Radiant Finale", "Barely moves your own damage, so the searches place it anywhere; its party share isn't in the optimizer, so in a party put it with Battle Voice (as at 2.41 s)."],
+    ["Palladion", "Both bites run out while Athena is away: Stormbite and Caustic Bite are the first two GCDs on her return, with a Ballad or a Paeon (5:27–5:29). Songs go on ticking without her, so Soul Voice builds for an early Apex Arrow.", [[325.9, 340]]],
+    ["Superchain II", "The fourth burst (6:02–6:12) falls inside IIA: every action reaches 25 y, so the runs cost it nothing.", [[361.5, 372.5]]],
+    ["GCD", "Over the phase, 2.50 s comes out ~0.9% above 2.49, ~1.3–1.5% above 2.45 and 2.47 and ~1.8% above 2.41 s."]]],
   Dragoon: ["Positionals are what the mechanics squeeze.", [
-    ["Spot fixed", "Paradeigma I–III and Superchain I fix your spot (orange bands, 77 s): five or six True Norths (by GCD) keep the combo's positionals, with Chaotic Spring and Power Surge kept up through them.", ["pinned"]],
-    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, and 1.2 s before Palladion: Elusive Jump into an Enhanced Piercing Talon fills them.", ["away"]],
-    ["Cost", "~0.6% against standing still."]]],
-  RedMage: ["Paradeigma I is the hard part: a far spot and a long run while the opener's cooldowns are still away.", [
-    ["Paradeigma I", "R1 runs to the wall end, 18.3 y from Athena's centre and out of melee reach (red, 0:37), then swaps 28 y (4.7 s in the 5.3 s band from 0:37.6). Swiftcast, Acceleration and Manafication are all on cooldown: run on Enchanted Reprise (two at 2.45 and 2.49 s) or Corps-a-corps.", [[27.3, 42.9]]],
-    ["Corps-a-corps", "From the wall right after the bait (0:37.6) it saves ~1.3 s of the swap, room for a hard cast, if a charge is back: at 2.23 s one is, just in time (0:37.7); at 2.45–2.49 s the opener's two uses come out ahead.", [[37.6, 42.9]]],
-    ["R2", "Crosses the middle first, and Displacement can't save a hard cast on the way (a backstep has to land on the platform: the edge is a drop): ~0.6% against standing still; R1 is within noise of it (the timeline shows R1)."],
-    ["Superchain I", "The spread's Heavensflame corner is 21.5 y out (red, 2:25): finish the melee combo first and land Verholy, Scorch and Resolution on the way.", [[143.5, 147.9]]]]],
-  Viper: ["The melee job the fight costs least: ~0.4% against standing still.", [
-    ["Spot fixed", "Paradeigma I–III and Superchain I fix your spot (orange bands, 77 s): five or six True Norths cover the finishers' positionals.", ["pinned"]],
-    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, and 1.2 s before Palladion: Uncoiled Fury and the twinblades fill them, so keep a Rattling Coil for leaving.", ["away"]],
-    ["Reawaken", "Keep it out of the red bands: its Generations need you within 5 y.", ["away"]]]],
+    ["Spot fixed", "Paradeigma I–III and Superchain I, IIA and IIB fix your spot (orange bands, 129 s): seven to nine True Norths (by GCD) keep the combo's positionals, with Chaotic Spring and Power Surge kept up through them.", ["pinned"]],
+    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, 1.2 s in the Dialogos after Superchain IIA and 3.3 s in On the Soul before IIB: Elusive Jump into an Enhanced Piercing Talon fills On the Soul at every GCD (6:23), and 2:54 at all but 2.50 s.", ["away"]],
+    ["Palladion", "Power Surge and Chaotic Spring's DoT lapse while she is away. On her return Lance Charge and Geirskogul on the first two GCDs, and Disembowel into Chaotic Spring at once to bring both back.", [[325.9, 340]]],
+    ["Burst", "Battle Litany at 0:03–0:06, 2:06–2:10, 4:06–4:15 and, held for the end of Superchain IIA, 6:15–6:27, with the seventh Lance Charge (6:27).", [[375, 395]]],
+    ["GCD", "Over the phase, 2.49 and 2.50 s tie; 2.44–2.45 s come out ~1% below."],
+    ["Cost", "~0.2% against standing still, within the search's noise."]]],
+  RedMage: ["The caster our runs cost most: Paradeigma I while the opener's cooldowns are away, and Superchain II.", [
+    ["Paradeigma I", "R1 runs to the wall end, 18.3 y from Athena's centre and out of melee reach (red, 0:37), then swaps 28 y (4.7 s in the 5.3 s band from 0:37.6). Swiftcast, Acceleration and Manafication are all on cooldown: run on Dualcast's instants, with Enchanted Reprise (2.37, 2.45 and 2.48 s) or Corps-a-corps (2.23, 2.49 and 2.50 s).", [[27.3, 42.9]]],
+    ["Corps-a-corps", "From the wall right after the bait (0:37.6) it saves ~1.3 s of the swap, room for a hard cast, if a charge is back by then.", [[37.6, 42.9]]],
+    ["Superchain I", "The spread's Heavensflame corner is 21.5 y out (red, 2:25): finish the melee combo first and land Verholy, Scorch and Resolution on the way, or stay on spells.", [[143.5, 147.9]]],
+    ["Palladion", "On Athena's return Fleche and Contre Sixte, then Manafication and a melee combo within ~20 s (5:26–5:47), with both charges of Corps-a-corps and Engagement.", [[325.9, 350]]],
+    ["Superchain II", "15.7 s of runs in 52 s, and only five to nine of ~22 GCDs can be hard casts. Embolden goes into IIA (6:08–6:15), a combo into it or right after it (6:05–6:18). IIB is all spells: the combo before it starts by 6:43, and the spread at its last sphere is 17.5 y out (red, 7:13).", [[355.1, 375.9], [405.4, 436.3]]],
+    ["GCD", "Over the phase, 2.48–2.50 s come out within 0.6%, 2.45 s ~1.1%, 2.37 s ~2.4% and 2.23 s ~3.4% below 2.50 s."],
+    ["Cost", "~1.6% against standing still in R1, ~2.1% in R2 (the timeline shows R1)."]]],
+  Viper: ["The fight costs it next to nothing: ~0.2% against standing still, within the search's noise.", [
+    ["Spot fixed", "Paradeigma I–III and Superchain I, IIA and IIB fix your spot (orange bands, 129 s): eight or nine True Norths cover the finishers' positionals.", ["pinned"]],
+    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, 1.2 s in the Dialogos after Superchain IIA and 3.3 s in On the Soul before IIB: Uncoiled Fury and the twinblades fill them, so keep a Rattling Coil for leaving.", ["away"]],
+    ["Reawaken", "12 or 13 over the phase. Keep it out of the red bands: its Generations need you within 5 y.", ["away"]],
+    ["Palladion", "Uncoiled Fury is the last GCD before Athena leaves (4:41). Hunter's Instinct and Swiftscaled lapse while she is away: Vicewinder and both Coils bring them back the moment she returns, its second charge by 5:35–5:50.", [[276, 281.6], [325.9, 350]]],
+    ["The end", "Spend every Rattling Coil: the last Uncoiled Fury lands at 7:27–7:28.", [[440, 449]]]]],
   Samurai: ["Runs and fixed spots cost little; plan the time out of reach and Palladion.", [
-    ["Spot fixed", "Paradeigma I–III and Superchain I fix your spot (orange bands, 77 s): True North takes Gekko's and Kasha's positionals.", ["pinned"]],
-    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, and 1.2 s before Palladion, worth ~0.5%: Enpi under Yaten fills them; Iaijutsu, Ogi Namikiri and Shoha may still land a little farther out.", ["away"]],
-    ["Palladion", "Let Higanbana run out before Athena leaves (4:41) rather than refresh it into the 44 s downtime.", [[261.4, 281.6]]],
-    ["Cost", "~0.8% against standing still."]]],
+    ["Spot fixed", "Paradeigma I–III and Superchain I, IIA and IIB fix your spot (orange bands, 129 s): seven or eight True Norths take Gekko's and Kasha's positionals.", ["pinned"]],
+    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, 1.2 s in the Dialogos after Superchain IIA and 3.3 s in On the Soul before IIB: Enpi under Yaten fills the two longer ones (2:54–2:58, 6:24–6:30); Iaijutsu, Ogi Namikiri and Shoha may still land a little farther out.", ["away"]],
+    ["Burst", "Ikishoten, Senei and Ogi Namikiri at the pull, 2:01–2:09, 4:02–4:08 and, inside Superchain IIA, 6:03–6:08.", [[363, 369]]],
+    ["Palladion", "Higanbana is no reason to hold or hurry: the last one before 4:41 goes wherever a spare Sen falls (3:15–4:38 by GCD). Tengentsu at 4:51, Meditate from 5:11 for five stacks, then Meikyo Shisui on her return (5:27) and a new Higanbana by 5:40.", [[281.6, 340]]],
+    ["GCD", "Over the phase, 2.48–2.50 s come out within 0.4%, 2.41–2.45 s ~1% and 2.36 s ~1.9% below 2.50 s."],
+    ["Cost", "~0.6% against standing still."]]],
   Pictomancer: ["Short casts and many instants make our runs cheap; P1 costs Inspiration in Superchain I and motif time.", [
-    ["Paradeigma I", "R1 runs to the wall end (3.1 s from 0:27), then swaps 28 y (4.7 s in the 5.3 s band from 0:37.6). Use the second Striking Muse's hammers and Holy in White: paint the hammer just before (Swiftcast on Hammer Motif at 2.31 and 2.49 s) so all three land in the bands.", [[27.3, 42.9]]],
-    ["Smudge", "In the swap (0:38–0:39): it covers 15 y, room for a hard cast before the band ends.", [[37.6, 42.9]]],
-    ["Starry Muse in Superchain I", "The second one (2:02–2:09) meets Superchain I: the 15 y run into the second doughnut (from 2:09.6) leaves its ~8 y landscape, so only one or two colour spells get Inspiration, against four at 0:02 and 4:05–4:10. Spend the stacks before that run.", [[122.3, 136.8]]],
-    ["Motifs", "Spell Speed doesn't shorten them. Swiftcast goes on a motif (or a hard cast in a run); repaint pom or wings as soon as a Living Muse charge is back."],
-    ["GCD", "Over the phase, 2.49 s comes out ~2.5% above 2.31 s: motifs don't speed up."],
-    ["Palladion", "Spend White Paint on Holy and Comet before Athena leaves (4:41).", [[261.4, 281.6]]],
-    ["Cost", "~0.5% in R1 (~1% in R2), half of it Inspiration lost in Superchain I."]]],
+    ["Paradeigma I", "R1 runs to the wall end (3.1 s from 0:27), then swaps 28 y (4.7 s in the 5.3 s band from 0:37.6). Use the second Striking Muse's hammers: paint the hammer at 0:23–0:34 (with Swiftcast at 2.31, 2.47 and 2.49 s) so they land in the bands.", [[27.3, 42.9]]],
+    ["Smudge", "In the swap (0:38–0:39) at every GCD but 2.50 s: it covers 15 y, room for a hard cast before the band ends.", [[37.6, 42.9]]],
+    ["Starry Muse", "0:02, 2:02–2:09, 4:05–4:10 and 6:12–6:15. The second meets Superchain I: the 15 y run into the second doughnut (from 2:09.6) leaves its ~8 y landscape, so two to four spells get Inspiration, against five at 0:02 and 4:05–4:10. The fourth comes as Superchain IIA's last runs end: three to five.", [[122.3, 136.8], [372.5, 395]]],
+    ["Palladion", "Paint Starry Sky, Hammer and Pom as soon as Athena leaves (4:42–4:54), and keep a Holy in White for her return. Pom Muse and Striking Muse follow it; Wing is painted next, once its canvas is free.", [[281.6, 294.2], [325.9, 345]]],
+    ["Superchain II", "Hammer Motif between two runs, its three hammers through them: at 6:00–6:04 in IIA (but at 2.31 s) and again before IIB's last sphere (7:05–7:10).", [[355.1, 375.9], [405.4, 436.3]]],
+    ["Motifs", "Spell Speed doesn't shorten them. Swiftcast goes on a motif (or a hard cast in a run)."],
+    ["GCD", "Over the phase, 2.49 and 2.50 s come out ~0.6% above 2.47, ~1.3% above 2.41 and ~2.5% above 2.31 s: motifs don't speed up."],
+    ["Cost", "~0.5% against standing still in R1, ~0.9% in R2."]]],
   Machinist: ["All instant at 25 y: R1, R2 and standing still play the same rotation. Fit the burst and the Queen around Palladion.", [
-    ["Wildfire", "With a Hypercharge every two minutes: 0:08 (on Barrel Stabilizer's), ~2:10 and 4:11–4:14.", [[8.0, 18.7], [130.9, 141.6], [254.1, 264.8]]],
-    ["Queen", "~24 potency per battery point, whenever she goes: send her at 50+ before overcapping, but not in the last 17 s before Palladion. The last one goes ~4:00–4:08; hold the 50 that builds after it for Athena's return.", [[264.2, 281.6]]],
-    ["Palladion", "The last Reassemble goes on a tool just before Athena leaves (4:41).", [[261.4, 281.6]]],
-    ["GCD", "Over the phase, 2.49 s comes out ~0.8% above 2.45 s and ~1.8% above 2.41 s."]]],
-  Ninja: ["Nothing is a hard cast and ninjutsu reach 20 y: our runs cost ~0.4%, about the optimizer's noise. Keep the mudras turning and the burst inside Trick Attack.", [
+    ["Wildfire", "With a Hypercharge every two minutes: 0:08 (on Barrel Stabilizer's), ~2:10, 4:11–4:14 and 6:11–6:18.", [[8.0, 18.7], [129.2, 141.6], [250.8, 264.8], [371.1, 388.9]]],
+    ["Queen", "~24 potency per battery point, whenever she goes (eight or eleven in all, a near-tie): send her at 50+ before overcapping, but not in the last 17 s before Palladion or the kill: 4:21 and 7:11 at the latest.", [[264.2, 281.6], [432, 449]]],
+    ["Palladion", "A Reassembled tool just before Athena leaves (4:31–4:36). All three are back on her return: Air Anchor and Chain Saw first, the second one Reassembled, then Drill, and the Queen at 5:27 where the battery allows.", [[271, 281.6], [325.9, 335]]],
+    ["GCD", "Over the phase, 2.49 s comes out ~0.4% above 2.47, ~0.8% above 2.45 and ~1.8% above 2.41 s."]]],
+  Ninja: ["Nothing is a hard cast and ninjutsu reach 20 y: our runs cost ~0.5%, about the optimizer's noise. Keep the mudras turning and the burst inside Trick Attack.", [
     ["Opener", "Suiton at the pull, Trick Attack and Dokumori; Ten Chi Jin, Bunshin and Kassatsu into Hyosho Ranryu follow in an order that varies by GCD (near-ties), all inside Trick Attack.", [[0, 16.5]]],
-    ["Spot fixed", "Paradeigma I–III and Superchain I fix your spot (orange bands, 77 s): five or six True Norths (by GCD) for Aeolian Edge, Armor Crush and Trick Attack.", ["pinned"]],
-    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, and 1.2 s before Palladion: mudras and their ninjutsu, or Phantom Kamaitachi, fill them.", ["away"]],
-    ["Palladion", "The last burst (4:03–4:15) lands well before Athena leaves (4:41); end on a Raiton, and its Raiju where it fits.", [[243.0, 281.6]]],
-    ["GCD", "Over the phase, 2.50 s comes out ~3% above 2.41 s."],
-    ["Expected DPS", "None of ours plays Ninja: converted at the four clear Ninjas since 7.3 (three within 2%, one 13% lower, likely gear; one Echo kill divided by 1.2)."]]],
-  Summoner: ["Ruin III slidecasts and the rest is instant: our runs cost next to nothing (0.05%, noise). Spend every Arcanum between demi-summons and fit the last cycle before Palladion.", [
-    ["Demi-summons", "Spell Speed shortens their 60 s (58.8 s at 2.45, 55.4 s at 2.31): five by Palladion."],
+    ["Spot fixed", "Paradeigma I–III and Superchain I, IIA and IIB fix your spot (orange bands, 129 s): eight or nine True Norths (by GCD) for Aeolian Edge, Armor Crush and Trick Attack.", ["pinned"]],
+    ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, 1.2 s in the Dialogos after Superchain IIA and 3.3 s in On the Soul before IIB: mudras and their ninjutsu, or Phantom Kamaitachi, fill them.", ["away"]],
+    ["Palladion", "End on a Raiton and its Raiju. Bunshin at 5:23 and the mudras just before Athena is back, so that a Raiton or Suiton lands as she returns; Kassatsu into Hyosho Ranryu follows at once (5:27–5:31).", [[272, 281.6], [322, 333]]],
+    ["Burst", "Dokumori and Ten Chi Jin every two minutes: the fourth pair meets Superchain IIA (6:05–6:21).", [[365, 381]]],
+    ["GCD", "Over the phase, 2.50 s comes out ~2.5% above 2.41 s."]]],
+  Summoner: ["Ruin III slidecasts and the rest is instant: our runs cost next to nothing (0.05%, noise). Spend every Arcanum between demi-summons and fit the cycles around Palladion.", [
+    ["Demi-summons", "Spell Speed shortens their 60 s, which decides the count: nine at 2.10–2.14 s (six of them before Palladion), eight at 2.31–2.49 s (five)."],
     ["Primals", "Titan, Ifrit and Garuda in any order (a near-tie); summon the next only once the last one's Rites and Favor are spent."],
-    ["Crimson Cyclone", "It rushes you to Athena: keep Ifrit's Favor out of Paradeigma I–III and Superchain I, where our raidplan fixes your spot.", [[27.3, 42.9], [67.6, 82.7], [118.3, 146.6], [207.2, 225.3]]],
+    ["Crimson Cyclone", "It rushes you to Athena: keep Ifrit's Favor out of Paradeigma I–III and Superchain I, IIA and IIB, where our raidplans fix your spot.", [[27.3, 42.9], [67.6, 82.7], [118.3, 146.6], [207.2, 225.3], [355.1, 375.9], [405.4, 436.3]]],
     ["Swiftcast", "On a Ruby Rite, Slipstream or Ruin III: no Movement band needs it."],
-    ["Searing Light", "On cooldown: 0:02–0:05, 2:02–2:06 and 4:04–4:07.", [[2.1, 24.7], [122.5, 146.2], [243.8, 267.0]]],
-    ["Out of reach", "Crimson Strike reaches only 3 y past Athena's hitbox: not at the red bands' far spots (0:37 in R1, 2:25 in Superchain I's spread).", ["away"]],
-    ["Palladion", "After the ~4:00 trance, Titan and Ifrit fit before Athena leaves (4:41) but Garuda doesn't, or only just starts (2.41 s); with its earlier demi, 2.31 s fits all three.", [[239.1, 281.6]]],
-    ["GCD", "Over the phase, the best-in-slot 2.10–2.14 s come out ~0.5% above 2.49 s and ~1.7% above 2.31 s."]]],
+    ["Searing Light", "Every two minutes: 0:01–0:05, 2:01–2:06, 4:05–4:10 and 6:13–6:22.", [[0.5, 24.7], [120.6, 146.2], [244.9, 270], [373.2, 402]]],
+    ["Out of reach", "Crimson Strike reaches only 3 y past Athena's hitbox: not at the red bands' far spots (0:37 in R1, 2:25 in Superchain I's spread, 7:13 in IIB's).", ["away"]],
+    ["Palladion", "A trance must not run into it. At 2.31–2.49 s Titan and Ifrit (Garuda too at 2.31 and 2.41 s) follow the ~4:00 Bahamut, and Phoenix is ready the moment Athena returns. At 2.10–2.14 s the sixth trance (~4:20) ends just before 4:41 and Bahamut comes at 5:26–5:31.", [[239.1, 281.6], [325.9, 347]]],
+    ["GCD", "Over the phase, the best-in-slot 2.10–2.14 s tie; 2.41–2.49 s come out ~0.6–0.9% and 2.31 s ~1.5% below."]]],
   Dancer: ["All instant at 15–25 y: our runs cost nothing. Keep the dances turning and pour Esprit and feathers into the two-minute windows.", [
-    ["Opener", "Standard Step ~14 s before the pull, the finish at the pull, then Flourish, Devilment and Technical Step; the next Standard Step goes inside the window at 0:18.", [[0, 24.5]]],
-    ["Technical Step", "On cooldown: 0:04, 2:04–2:07 and 4:06–4:07. Its window brings the whole party's Esprit: Saber Dances almost back to back.", [[3.9, 30.5], [124.0, 147.0], [246.6, 268.5]]],
+    ["Opener", "Standard Step ~14 s before the pull, the finish at the pull, then Flourish, Devilment and Technical Step; the next Standard Finish lands inside the window at ~0:20.", [[0, 24.5]]],
+    ["Technical Step", "On cooldown: 0:02–0:04, 2:03–2:06, 4:04–4:07 and 6:06–6:07 (6:57 at 2.48 s). Its window brings the whole party's Esprit: Saber Dances almost back to back.", [[1.5, 30.5], [122.7, 147.0], [243.9, 268.5], [366, 392]]],
     ["Devilment", "Just before the Step or right after the finish ties for your own damage; after the finish is better for the party, since your partner gets it too."],
-    ["Standard Step", "Every ~32 s, not quite on cooldown: eight or nine by Palladion. Each dance beats the two GCDs it takes."],
+    ["Standard Step", "Every 30–47 s, not quite on cooldown: 13 to 15 finishes. Each dance beats the two GCDs it takes."],
     ["Esprit", "The party's share is random; the optimizer counts its average (~0.7 a second from your partner, six times that from everyone under Technical Finish), so spend Saber Dance by your gauge, not its schedule."],
-    ["Palladion", "Tillana and the last Saber Dances go before Athena leaves (4:41); in the downtime, dance the next Standard Step so its finish lands as she returns.", [[259.0, 281.6]]],
-    ["GCD", "2.40, 2.45 and 2.49 s come out within 1.5%."],
+    ["Palladion", "Dance Standard Step while Athena is away so that its finish lands as she returns (5:26), then Flourish at once.", [[320, 335]]],
+    ["GCD", "Over the phase, 2.50 s comes out best; 2.45–2.49 s are within 1.1% of it, 2.40 s ~2.2% below."],
     ["Raid buffs", "Technical Finish, and Standard Finish and Devilment on your partner, add to others' damage: rDPS credits that to you (the rDPS column); the rotation optimizes your own."]]],
 };
 // the job's points against its fight: [[key, from, to]] for the timeline to draw hidden, one key per point
@@ -1666,7 +1685,7 @@ function focusOn(li, k) {
 }
 function rotChallenges(job, f) {
   const c = ROT_CHALLENGES[job];
-  if (!c) return el("p", { class: "lede" }, "The optimizer's best rotation at each GCD it was searched at, from the pull until Palladion with our strategy's runs. Pick a GCD for its rotation.");
+  if (!c) return el("p", { class: "lede" }, "The optimizer's best rotation at each GCD it was searched at, over the whole of P1 with our strategy's runs. Pick a GCD for its rotation.");
   const marks = new Set(challengeFocus(job, f).map(x => x[0]));
   return el("div", { class: "lede challenges" }, el("p", {}, c[0], marks.size ? " Hover or tap a point to mark it on the timeline." : ""),
     el("ul", {}, c[1].map(([where, what], k) => {
@@ -1681,35 +1700,58 @@ function rotChallenges(job, f) {
 const convWho = (job, n, code) => { const r = (DATA.rotations || {})[job] || {}, s = n > 1 ? "s" : "";
   return r.converted_from === "clears" ? `the ${n} ${code} player${s} of the benchmark clears since ${r.converted_since} (none of ours plays ${jobName(job)})` : `our ${n} ${code} player${s}`; };
 const offlineNote = job => ((DATA.rotations || {})[job] || {}).offline ? " Converted from cached logs while FFLogs was down (no crit flags or buffs per hit): reads 0–3% high on Black Mage." : "";
-const ROT_ABOUT = "The best rotation the optimizer finds for P12S P1 from the pull until Palladion (4:41): no raid buffs, and our raidplan's movement at its worst for the role (the Paradeigma I slot with the most running, each mechanic's heaviest variant). Expected DPS converts its potency at our players' median damage per potency and crit / direct-hit gain, each moved to the rotation's GCD (the speed comes out of their other substats, so a faster GCD converts lower). That is nDPS: your own damage, without others' buffs and without credit for yours. rDPS adds what your raid buffs and debuffs add to others' damage. Players' own 0:00–2:00 ceilings are on their pages. It is the best for your own damage; a party's buff windows can make holding a resource a little longer worth it.";
+const ROT_ABOUT = "The best rotation the optimizer finds for the whole of P12S P1, from the pull to the benchmark clears' median kill (7:29): no raid buffs, and our raidplans' movement at its worst for the role (the slot with the most running, each mechanic's heaviest variant). Expected DPS converts its potency at our players' median damage per potency and crit / direct-hit gain, each moved to the rotation's GCD (the speed comes out of their other substats, so a faster GCD converts lower). That is nDPS: your own damage, without others' buffs and without credit for yours. rDPS adds what your raid buffs and debuffs add to others' damage. Players' own 0:00–2:00 ceilings are on their pages. It is the best for your own damage; a party's buff windows can make holding a resource a little longer worth it.";
+// why DPS over the whole phase reads lower than over 0:00-2:00, and than these pages' figures to 4:41 did
+const awayOf = f => f && f.untargetable.length ? f.untargetable[0] : null;
+function fullNote(f) {
+  const a = awayOf(f);
+  return a ? el("p", { class: "note" }, `Athena can't be hit for ${Math.round(a[1] - a[0])} of these ${Math.round(f.window)} seconds (Palladion, ${mmss(a[0])}–${mmss(Math.round(a[1]))}), and the time counts: DPS over the whole of P1 reads lower than over 0:00–2:00, and 6–12% lower than the figures to 4:41 these pages showed until December 2026. The rotations did not get worse.`) : "";
+}
 
 // the fight under a rotation: major mechanics' starts, the windows in which our strategy needs a run (for the seconds
 // shown, somewhere in the window: the optimizer places it), a melee's stretches out of reach and spots fixed by the
 // plan, the boss away, and the rotation's GCDs and oGCDs (no rotation: the fight alone, for a job's overview). `focus`,
 // [[key, from, to]]: stretches drawn hidden, which a note point marks while hovered (focusOn)
+// A long fight wraps into rows of the same length, so a second keeps PX_S pixels or more
+const PX_S = 2.4;
 const RUN_KINDS = { runs: ["Movement", "var(--series)"], away: ["Out of reach", "var(--div-neg)"], pinned: ["Spot fixed", "#e0a03a"] };
 function fightTimeline(f, rot, focus = []) {
+  const t0 = Math.min(0, Math.floor(rot && rot.length ? rot[0][0] : 0)), t1 = f.window;
   return width => {
+    const narrow = width < 520, L = narrow ? 52 : 92, R = 10, w = width - L - R;
+    const n = Math.max(1, Math.ceil((t1 - t0) * PX_S / w)), step = [15, 30, 60].find(x => x * n * w / (t1 - t0) >= 44) || 60;
+    const span = Math.ceil(t1 / n / step) * step;   // a row ends on a tick; the first also holds what comes before the pull
+    const rows = Array.from({ length: n }, (_, k) => [k ? k * span : t0, Math.min(t1, (k + 1) * span)]).filter(([a, b]) => b > a);
+    return el("div", { class: "fight-rows" }, rows.map(([a, b]) => fightRow(f, rot, focus, width, a, b, span, step)));
+  };
+}
+// one row of it, from x0 to x1 seconds, drawn at `span` seconds to the width
+function fightRow(f, rot, focus, width, x0, x1, span, step) {
     const narrow = width < 520, L = narrow ? 52 : 92, R = 10, lh = 22, gap = 8, B = 24, w = width - L - R;
+    const inRow = (a, b) => a < x1 && b > x0;
     const lanes = ["runs", ...(f.away.length ? ["away"] : []), ...(f.pinned.length ? ["pinned"] : []), ...(rot ? ["gcds"] : [])];
-    const x0 = Math.min(0, Math.floor(rot && rot.length ? rot[0][0] : 0)), x1 = f.window;
-    const X = t => L + (Math.max(x0, Math.min(x1, t)) - x0) / (x1 - x0) * w;
+    const X = t => L + (Math.max(x0, Math.min(x1, t)) - x0) / (span + (x0 < 0 ? -x0 : 0)) * w;
     // mechanic names above their start lines, each on the first row where it clears the one before (left of its line at
     // the right edge); the lanes start below the rows used
-    const ends = [], marks = f.mechanics.map(([t, name]) => {
+    const ends = [], marks = f.mechanics.filter(([t]) => t >= x0 && t < x1).map(([t, name]) => {
       const x = X(t), label = shortMech(name), est = label.length * 6.2, left = x + 3 + est > width - 2;
       const a = left ? x - 3 - est : x, b = left ? x : x + 3 + est;
       let row = ends.findIndex(e => a > e + 6); if (row < 0) { row = ends.length; ends.push(0); }
       ends[row] = b;
       return { x, label, left, row };
     });
-    const T = 12 + Math.max(2, ends.length) * 13, H = T + lanes.length * (lh + gap) + B, Y = k => T + lanes.indexOf(k) * (lh + gap);
-    const svg = sv("svg", { viewBox: `0 0 ${width} ${H}`, role: "img", "aria-label": "Fight timeline" });
-    for (let t = 0, step = (x1 > 150 ? 2 : 1) * (narrow ? 30 : 15); t <= x1; t += step)
+    const T = 12 + Math.max(2, ends.length) * 13, gone = f.untargetable.filter(([a, b]) => inRow(a, b));
+    const foot = gone.length ? 16 : 0, H = T + lanes.length * (lh + gap) + foot + B, Y = k => T + lanes.indexOf(k) * (lh + gap);
+    const svg = sv("svg", { viewBox: `0 0 ${width} ${H}`, role: "img", "aria-label": `Fight timeline ${mmss(Math.max(0, x0))}–${mmss(x1)}` });
+    for (let t = Math.max(0, x0); t <= x1; t += step)
       svg.append(sv("line", { class: "gridline", x1: X(t), x2: X(t), y1: T - 4, y2: H - B }), sv("text", { x: X(t), y: H - 6, "text-anchor": "middle" }, mmss(t)));
-    for (const [a, b] of f.untargetable) svg.append(sv("rect", { x: X(a), y: T - 4, width: X(b) - X(a), height: H - B - T + 4, fill: "var(--zone)" }));
+    for (const [a, b] of gone) {   // Athena away: shaded, named under the lanes
+      const x = X(a), bw = X(b) - x, text = [`Athena away ${mmss(a)}–${mmss(Math.round(b))}`, "Athena away", "away"].find(q => q.length * 6.2 + 8 < bw);
+      svg.append(sv("rect", { class: "away-zone", x, y: T - 4, width: bw, height: H - B - T + 4 }));
+      if (text) svg.append(sv("text", { class: "lbl", x: x + bw / 2, y: H - B - 5, "text-anchor": "middle" }, text));
+    }
     for (const k of lanes) svg.append(sv("text", { class: "lbl", x: L - 8, y: Y(k) + lh / 2 + 4, "text-anchor": "end" },
-      k === "gcds" ? (narrow ? "GCDs" : "Rotation") : narrow ? RUN_KINDS[k][0].replace("Out of reach", "Away").replace("Spot fixed", "Fixed") : RUN_KINDS[k][0]));
+      k === "gcds" ? (narrow ? "GCDs" : "Rotation") : narrow ? RUN_KINDS[k][0].replace("Out of reach", "Reach").replace("Spot fixed", "Fixed") : RUN_KINDS[k][0]));
     for (const { x, label, left, row } of marks)   // mechanics: a dotted line from each start, its name above
       svg.append(sv("line", { class: "milestone", x1: x, x2: x, y1: 16 + row * 13, y2: H - B }),
         sv("text", { class: "lbl", x: left ? x - 3 : x + 3, y: 12 + row * 13, "text-anchor": left ? "end" : "start" }, label));
@@ -1720,48 +1762,56 @@ function fightTimeline(f, rot, focus = []) {
       if (text && bw > text.length * 6.5 + 6) svg.append(sv("text", { x: x + bw / 2, y: Y(k) + lh / 2 + 4, "text-anchor": "middle",
         style: `fill:${opacity > 0.6 ? "#ffffff" : "var(--ink)"};font-weight:600` }, text));
     };
-    const past = hi => hi > x1 ? ` (goes on to ${mmss(hi)})` : "";
-    for (const [lo, hi, need, y, mech, what, src] of f.runs)
+    const past = hi => hi > f.window ? ` (goes on to ${mmss(hi)})` : "";
+    for (const [lo, hi, need, y, mech, what, src] of f.runs.filter(r => inRow(r[0], r[1])))
       band("runs", lo, hi, src.startsWith("plan") ? 0.9 : 0.35, `${need.toFixed(1)} s`, `${mech}: ${what}`,
         [[`${need.toFixed(1)} s`, `of running (${y.toFixed(0)} y) somewhere in ${rotClock(lo)}–${rotClock(hi)}${past(hi)}`, true],
          [src.startsWith("plan") ? "movement" : "movement, pre-position", src.startsWith("plan") ? `our raidplan, ${src.replace("plan, ", "")}` : "between our plan's mechanics: the clears' median path"]]);
-    for (const [lo, hi, need, mech] of f.away)
+    for (const [lo, hi, need, mech] of f.away.filter(r => inRow(r[0], r[1])))
       band("away", lo, hi, 0.8, `${need.toFixed(1)} s`, `${mech}: out of reach`, [[`${need.toFixed(1)} s`, `on end out of melee reach, somewhere in ${rotClock(lo)}–${rotClock(hi)}`, true]]);
-    for (const [lo, hi, mech] of f.pinned)
+    for (const [lo, hi, mech] of f.pinned.filter(r => inRow(r[0], r[1])))
       band("pinned", lo, hi, 0.55, "", `${mech}: spot fixed`, [[`${rotClock(lo)}–${rotClock(hi)}${past(hi)}`, "positionals need True North", true]]);
-    for (const [k, a, b] of focus) svg.append(sv("rect", { class: "focus-band", "data-k": k, x: X(a), y: T - 4,
+    for (const [k, a, b] of focus.filter(q => inRow(q[1], q[2]))) svg.append(sv("rect", { class: "focus-band", "data-k": k, x: X(a), y: T - 4,
       width: Math.max(3, X(b) - X(a)), height: H - B - T + 4, rx: 2 }));
     if (!rot) return svg;
     // the rotation: a full-height tick per GCD, a short one per oGCD; hover a GCD for what is woven after it
-    const gs = rot.map((r, i) => [r, i]).filter(([r]) => r[2] === "g");
-    for (const [t, , kind, cast, run] of rot) svg.append(sv("rect", { x: X(t) - (run ? 1.25 : 0.75), y: Y("gcds") + (kind === "g" ? 0 : lh * 0.55), width: run ? 2.5 : 1.5,
+    const all = rot.map((r, i) => [r, i]).filter(([r]) => r[2] === "g"), gs = all.filter(([r]) => r[0] >= x0 && r[0] < x1);
+    const after = i => all.find(([, k]) => k > i);
+    for (const [t, , kind, cast, run] of rot.filter(r => r[0] >= x0 && r[0] < x1)) svg.append(sv("rect", { x: X(t) - (run ? 1.25 : 0.75), y: Y("gcds") + (kind === "g" ? 0 : lh * 0.55), width: run ? 2.5 : 1.5,
       height: kind === "g" ? lh : lh * 0.45, fill: kind !== "g" ? "var(--accent)" : !run ? "var(--ink-2)" : cast ? "var(--series)" : "var(--good)" }));
-    gs.forEach(([g, i], k) => {
-      const next = gs[k + 1] ? gs[k + 1][0][0] : x1, woven = rot.slice(i + 1, gs[k + 1] ? gs[k + 1][1] : rot.length).map(r => r[1]);
+    gs.forEach(([g, i]) => {
+      const nx = after(i), next = Math.min(nx ? nx[0][0] : x1, ...f.untargetable.map(([a]) => a).filter(a => a > g[0])), woven = rot.slice(i + 1, nx ? nx[1] : rot.length).map(r => r[1]);
       const hit = sv("rect", { class: "hit", x: X(g[0]), y: Y("gcds"), width: Math.max(1, X(next) - X(g[0])), height: lh });
       hover(hit, `${rotClock(g[0])} · ${g[1]}`, [...(g[4] ? [[`${g[4].toFixed(1)} s`, g[3] ? "running in its slidecast and after it" : "running through it (instant)", true]] : []),
         [woven.length ? woven.join(" · ") : "–", "woven after it"]]); svg.append(hit);
     });
     return svg;
-  };
 }
 // the compact rotation: each GCD's icon on the line with the oGCDs woven after it smaller and raised beside it, wrapped,
 // a line for each stretch between major mechanics; a bar under a GCD cast while running, as long as the share of the room
 // it leaves for running that the run takes (a dot for a sliver, the icon's width when it is all used)
 const SLIDE = 0.46;   // engine.py: a hard cast's last 0.46 s may be run in
 function rotationStrip(rows, f, icons) {
+  // Athena away is a stretch of its own (Palladion starts just after she leaves); the mechanic right after her return starts there
   const segs = [{ name: "Opener", t: -Infinity }, ...(f ? f.mechanics.map(([t, n]) => ({ name: shortMech(n), t })) : [])];
+  for (const [a, b] of f ? f.untargetable : []) {
+    const mine = segs.filter(q => q.t >= a && q.t < b), next = segs.find(q => q.t >= b && q.t < b + 5);
+    for (const q of mine) segs.splice(segs.indexOf(q), 1);
+    if (next) next.t = b; else segs.push({ name: "Athena back", t: b });
+    segs.push({ name: mine.map(q => q.name).join(", ") || "Athena away", t: a, away: [a, b] });
+  }
+  segs.sort((a, c) => a.t - c.t);
   // a GCD's room to run (dps.py placed_runs): until the next GCD starts, outside its cast bar up to the slide point
   const room = new Map(), gs = rows.filter(r => r.gcd);
-  gs.forEach((r, i) => room.set(r, (gs[i + 1] ? gs[i + 1].t : f ? f.window : r.t + 2.5) - r.t - Math.max(0, r.cast - SLIDE)));
+  gs.forEach((r, i) => room.set(r, Math.min(gs[i + 1] ? gs[i + 1].t : f ? f.window : r.t + 2.5, ...(f ? f.untargetable : []).map(([a]) => a).filter(a => a > r.t)) - r.t - Math.max(0, r.cast - SLIDE)));
   const share = r => Math.max(0, Math.min(1, r.run / (room.get(r) || r.run)));
   const icon = (name, cls) => icons[name] ? el("img", { class: cls, src: icons[name], alt: name, draggable: "false" })
     : el("span", { class: `${cls} noicon` }, name.split(/[\s']+/).map(w => w[0]).join("").slice(0, 3));   // no icon: initials
   return el("div", { class: "rot-strip" }, segs.map((sg, i) => {
     const end = i + 1 < segs.length ? segs[i + 1].t : Infinity, mine = rows.filter(r => r.t >= sg.t && r.t < end);
-    if (!mine.length) return null;
-    return el("div", { class: "rot-seg" }, el("div", { class: "rot-seg-label" }, sg.name, isFinite(sg.t) ? el("span", {}, rotClock(sg.t)) : null),
-      el("div", { class: "rot-icons" }, mine.map(r => {
+    if (!mine.length && !sg.away) return null;
+    return el("div", { class: `rot-seg${sg.away ? " away" : ""}` }, el("div", { class: "rot-seg-label" }, sg.name, isFinite(sg.t) ? el("span", {}, rotClock(sg.t)) : null),
+      el("div", { class: "rot-icons" }, sg.away ? el("div", { class: "rot-away" }, `Athena is away until ${rotClock(sg.away[1])}, ${Math.round(sg.away[1] - sg.away[0])} s${mine.length ? "" : ": nothing to cast"}`) : null, mine.map(r => {
         const g = el("div", { class: `rot-g${r.run ? r.cast ? " moving" : " moving instant" : ""}`, role: "img", "aria-label": [r.gcd, ...r.weaves].filter(Boolean).join(", "),
           style: r.run ? `--run:${share(r).toFixed(3)}` : null },
           r.gcd ? icon(r.gcd, "gcd") : null, ...r.weaves.map(w => icon(w, "ogcd")));
@@ -1784,13 +1834,14 @@ function fightCard(f, rot, focus) {
       el("span", {}, el("i", { style: "width:3px;height:12px;background:var(--good)" }), "instant GCD, run through"),
       el("span", {}, el("i", { style: "width:3px;height:12px;background:var(--series)" }), "hard cast, run after"),
       el("span", {}, el("i", { style: "width:2px;height:7px;background:var(--accent)" }), "oGCD")] : []),
+    ...(f.untargetable.length ? [el("span", {}, el("i", { class: "away-key", style: "width:14px;height:12px;border-radius:3px" }), "Athena away")] : []),
   ];
   const rows = [...f.mechanics.map(([t, n]) => [rotClock(t), "", "Mechanic", "", n]),
     ...f.runs.map(([lo, hi, need, y, mech, what, src]) => [rotClock(lo), rotClock(hi), src.startsWith("plan") ? "Movement" : "Movement, pre-position", `${need.toFixed(1)} s (${y.toFixed(0)} y)`, `${mech}: ${what}`]),
     ...f.away.map(([lo, hi, need, mech]) => [rotClock(lo), rotClock(hi), "Out of reach", `${need.toFixed(1)} s`, mech]),
     ...f.pinned.map(([lo, hi, mech]) => [rotClock(lo), rotClock(hi), "Spot fixed", "", `${mech}: positionals need True North`]),
-    ...f.untargetable.map(([lo, hi]) => [rotClock(lo), rotClock(hi), "Boss away", "", ""])].sort((a, c) => parseClock(a[0]) - parseClock(c[0]));
-  return card("Fight timeline", info(`What the rotation${rot ? "" : "s"} play${rot ? "s" : ""} around, slot ${f.slot}. Dotted lines: mechanic starts. Movement: seconds of running our strategy needs somewhere in the band; the optimizer picks when. Dark bands are our raidplan's mechanics; light ones (pre-position) are between them, run as the clears did.${f.away.length ? " Out of reach: that long on end away from the boss, as the clears' melee were." : ""}${f.pinned.length ? " Spot fixed: the plan fixes your spot, so positionals need True North." : ""}${rot ? " Ticks: GCDs (green: instant, run through it; blue: hard cast, run after it) and oGCDs (short); hover a GCD for its running and weaves." : " Each GCD's page draws its rotation here."}`),
+    ...f.untargetable.map(([lo, hi]) => [rotClock(lo), rotClock(hi), "Athena away", `${Math.round(hi - lo)} s`, "Palladion: she can't be hit"])].sort((a, c) => parseClock(a[0]) - parseClock(c[0]));
+  return card("Fight timeline", info(`What the rotation${rot ? "" : "s"} play${rot ? "s" : ""} around, slot ${f.slot}, in rows where one would be too tight. Dotted lines: mechanic starts. Shaded: Athena is away and can't be hit. Movement: seconds of running our strategy needs somewhere in the band; the optimizer picks when. Dark bands are our raidplans' mechanics; light ones (pre-position) are between them, run as the clears did.${f.away.length ? " Out of reach: that long on end away from the boss, as the clears' melee were." : ""}${f.pinned.length ? " Spot fixed: the plan fixes your spot, so positionals need True North." : ""}${rot ? " Ticks: GCDs (green: instant, run through it; blue: hard cast, run after it) and oGCDs (short); hover a GCD for its running and weaves." : " Each GCD's page draws its rotation here."}`),
     fightTimeline(f, rot, focus), () => tableOf(["From", "To", "What", "Needs", "Detail"], rows, [0, 1, 3]), legend);
 }
 const parseClock = c => c.startsWith("−") ? -parseFloat(c.slice(1)) : +c.split(":")[0] * 60 + +c.split(":")[1];
@@ -1803,7 +1854,7 @@ function rotationsPage() {
   for (const j of jobs) rdps[j] = expectedRdps(j).value;
   jobs.sort((a, c) => rdps[c] - rdps[a]);
   app.append(heading("h1", "Optimized rotations", ROT_ABOUT),
-    el("p", { class: "lede" }, "The optimizer's best rotation per job, at our players' GCDs and a few more, grouped by role, highest rDPS to Palladion first."));
+    el("p", { class: "lede" }, "The optimizer's best rotation per job, at our players' GCDs and a few more, grouped by role, highest rDPS over P1 first."));
   if (!jobs.length) return app.append(el("p", { class: "empty" }, "No optimized rotations yet: run tools/rotation/dps.py --job <job> --site, then build_site.py."));
   const w = `0:00–${mmss(bestRot(jobs[0]).window)}`;
   const head = ["Job", "GCDs", "Fastest", "Slowest", "Best-in-slot GCD", `Best nDPS ${w}`, `Best rDPS ${w}`, "Best rDPS 0:00–2:00"], rows = [];
@@ -1816,7 +1867,7 @@ function rotationsPage() {
         gearOf(j) ? `${gearOf(j).sets[0].stats.base_gcd.toFixed(2)} s` : "–", num(best(j)), num(rdps[j]), num(ceilingRdps(j).value)], rotHref(j))); }
   }
   app.append(...(LOCKED ? [] : [jobsCard(jobs)]), el("div", { class: "table-wrap" }, el("table", {},
-    el("thead", {}, el("tr", {}, head.map((h, i) => el("th", { class: i ? "num" : null }, h)))), el("tbody", {}, rows))));
+    el("thead", {}, el("tr", {}, head.map((h, i) => el("th", { class: i ? "num" : null }, h)))), el("tbody", {}, rows))), fullNote(fightOf(jobs[0])));
 }
 const ROT_ROLES = { Melee: "Melee DPS", Ranged: "Physical Ranged DPS", Caster: "Magical Ranged DPS" };
 const bestRot = job => Object.values(rotsOf(job)).reduce((a, x) => x.dps > a.dps ? x : a);   // by expected nDPS
@@ -1824,31 +1875,23 @@ const bestRot = job => Object.values(rotsOf(job)).reduce((a, x) => x.dps > a.dps
 // ceilings), without names; empty while the published data is locked, so the pages use the clears' instead
 const oursOf = job => (DATA.ours || {})[job] || { rdps: [], given: [], players: 0, own: [] };
 
-// the job's best rotation as rDPS: its expected nDPS (to Palladion) plus what the job's raid buffs give the others over
-// that stretch. That credit is our players' median over their clean 0:00-2:00 pulls (the clears' mean for a job none
-// of ours plays), scaled by how the clears' credit to Palladion compares with their 0:00-2:00 (given_ratio in the
-// benchmark: three bursts against one, steady buffs, a party spread at the later bursts; the median over every clear
-// player for a job without clears), all of it dealt before Athena leaves. `full`: over the whole phase instead, the
-// rotation's dps_full plus the credit scaled by the clears' whole-kill rate (given_ratio_full: Palladion's downtime
-// gives nothing)
-function expectedRdps(job, x = bestRot(job), full = false) {   // x: one of the job's rotations (the credit is the same at every GCD)
+// the job's best rotation as rDPS over the whole phase: its expected nDPS plus what the job's raid buffs give the others.
+// That credit is our players' median over their clean 0:00-2:00 pulls (the clears' mean for a job none of ours plays),
+// scaled by how the clears' credit over the whole kill compares with their 0:00-2:00 (given_ratio_full in the benchmark:
+// more bursts, steady buffs, a party spread at the later bursts, nothing while Athena is away; the median over every
+// clear player for a job without clears)
+function expectedRdps(job, x = bestRot(job)) {   // x: one of the job's rotations (the credit is the same at every GCD)
   const cl = DATA.benchmark.pools.clears, c = (cl.jobs || {})[job] || {}, given = oursOf(job).given;
   const from = given.length ? "ours" : c.given != null ? "clears" : null, g120 = given.length ? median(given) : c.given || 0;
-  if (full) {
-    const ratio = c.given_ratio_full != null ? c.given_ratio_full : cl.given_ratio_full_all || 1, credit = g120 ? g120 * ratio : 0;
-    return { value: x.dps_full != null ? x.dps_full + credit : null, ndps: x.dps_full, credit, g120, ratio, from, ratioAll: c.given_ratio_full == null, gcd: x.gcd, window: x.window_full };
-  }
-  const ratio = c.given_ratio != null ? c.given_ratio : cl.given_ratio_all || 1, credit = g120 ? g120 * ratio * (cl.given_until || x.window) / x.window : 0;
-  return { value: x.dps + credit, ndps: x.dps, credit, g120, ratio, from, ratioAll: c.given_ratio == null, gcd: x.gcd, window: x.window };
+  const ratio = c.given_ratio_full != null ? c.given_ratio_full : cl.given_ratio_full_all || 1, credit = g120 * ratio;
+  return { value: x.dps + credit, ndps: x.dps, credit, g120, ratio, from, ratioAll: c.given_ratio_full == null, gcd: x.gcd, window: x.window };
 }
 
 // under a job page's table: what its rDPS columns add to the nDPS
-function rdpsNote(job, w, wf) {
-  const e = expectedRdps(job), f = expectedRdps(job, bestRot(job), true), who = e.from === "ours" ? "our players' median" : "the clears' mean";
-  const all = x => x.ratioAll ? "; no clears of this job, so all clear players'" : "";
+function rdpsNote(job, w) {
+  const e = expectedRdps(job), who = e.from === "ours" ? "our players' median" : "the clears' mean";
   return el("p", { class: "note" }, e.credit
-    ? `The rDPS columns add ${jobName(job)}'s raid buffs at every GCD: ${who} credit over 0:00–2:00 (${num(e.g120)}) × the clears' credit over the window against their 0:00–2:00: ` +
-      `${wf}: +${num(f.credit)} (× ${f.ratio.toFixed(2)}, Palladion's downtime gives nothing${all(f)}); ${w}: +${num(e.credit)} (× ${e.ratio.toFixed(2)}, three bursts against one${all(e)}).`
+    ? `The rDPS columns add ${jobName(job)}'s raid buffs at every GCD: ${who} credit over 0:00–2:00, +${num(e.g120)}; for ${w} × ${e.ratio.toFixed(2)}, the clears' credit over the whole kill against their 0:00–2:00 (later bursts, and nothing while Athena is away${e.ratioAll ? "; no clears of this job, so all clear players'" : ""}): +${num(e.credit)}.`
     : `${jobName(job)} gives no raid buffs, so its rDPS is its nDPS.`);
 }
 
@@ -1978,26 +2021,24 @@ function rotationJobPage(code) {
   if (!rs) return notFound();
   crumbs([["Rotations", "#/rotations"], [code, null]]);
   const app = document.getElementById("app"), keys = Object.keys(rs).sort((a, c) => rs[a].gcd - rs[c].gcd || (rs[a].crit || 0) - (rs[c].crit || 0));
-  const full = x => x.dps_full != null ? x.dps_full : x.dps;   // (data written before dps_full: to Palladion)
-  const best = Math.max(...keys.map(k => full(rs[k]))), crit = keys.some(k => rs[k].crit != null), n = rs[keys[0]].conv_players;
+  const best = Math.max(...keys.map(k => rs[k].dps)), crit = keys.some(k => rs[k].crit != null), n = rs[keys[0]].conv_players;
   app.append(heading("h1", [jobIcon(job, "job-icon big"), `${jobName(job)} rotations`], `${ROT_ABOUT} Here: ${keys.length} GCD${keys.length > 1 ? "s" : ""}${crit ? " and crit rates" : ""}, Paradeigma I slot ${(fightOf(job) || {}).slot || "–"}, converted at ${convWho(job, n, code)} (${speedStat(job)} costs ~${(DATA.rotations[job].speed_cost || 0.4).toFixed(2)}% damage per 0.01 s of GCD).${offlineNote(job)}`),
     rotChallenges(job, fightOf(job)));
   if (fightOf(job)) app.append(fightCard(fightOf(job), null, challengeFocus(job, fightOf(job))));
   if (gearOf(job)) app.append(gearCard(job), el("p", { class: "note" }, el("a", { href: gearHref(job) }, "Its DPS by GCD tier, and every job's gear →")));
-  const w = `0:00–${mmss(rs[keys[0]].window)}`, wf = `0:00–${mmss(rs[keys[0]].window_full || rs[keys[0]].window)}`;
-  const whole = `the row's rotation over the whole phase, to the clears' median kill (${wf})`, cut = `the row's rotation, optimized over the whole phase, scored ${w} (to Palladion)`;
+  const w = `0:00–${mmss(rs[keys[0]].window)}`, w2 = "0:00–2:00", g120 = expectedRdps(job).g120;
+  const whole = `the row's rotation over the whole of P1, to the clears' median kill (${w})`, short = `a rotation of its own, the best for ${w2} alone (the scorecard's window, what players' ceilings use) at the row's GCD`;
   const head = [["GCD"], ...(crit ? [["Crit", "the crit rate the row is searched at"]] : []),
-    [`nDPS ${wf}`, `${whole}: your own damage, at the median of the players it's converted at`], [`rDPS ${wf}`, `${whole}: nDPS plus the credit for your raid buffs`],
-    [`nDPS ${w}`, `${cut}: your own damage`], [`rDPS ${w}`, `${cut}: nDPS plus the credit for your raid buffs`],
-    [`vs best nDPS ${wf}`, `${whole}, against the row with the most nDPS ${wf}`]];
+    [`nDPS ${w}`, `${whole}: your own damage, at the median of the players it's converted at`], [`rDPS ${w}`, `${whole}: nDPS plus the credit for your raid buffs`],
+    [`vs best nDPS ${w}`, `${whole}, against the row with the most`],
+    [`nDPS ${w2}`, `${short}: your own damage`], [`rDPS ${w2}`, `${short}: nDPS plus the credit for your raid buffs`]];
   app.append(el("div", { class: "table-wrap" }, el("table", {},
     el("thead", {}, el("tr", {}, head.map(([h, title], i) => el("th", { class: i ? "num" : null, title: title || null }, h)))),
     el("tbody", {}, keys.map(k => { const x = rs[k];
-      const rf = expectedRdps(job, x, true).value;
       return linkRow([[`${x.gcd.toFixed(2)} s`, bisAt(job, x) ? el("span", { class: "tag", title: "the best-in-slot set's GCD" }, "BiS") : null], ...(crit ? [x.crit != null ? pct(x.crit) : "–"] : []),
-        x.dps_full != null ? num(x.dps_full) : "–", rf != null ? num(rf) : "–", num(x.dps), num(expectedRdps(job, x).value),
-        full(x) === best ? "best" : signed(full(x) / best - 1, 1)], rotHref(job, k)); })))),
-    rdpsNote(job, w, wf));
+        num(x.dps), num(expectedRdps(job, x).value), x.dps === best ? "best" : signed(x.dps / best - 1, 1),
+        num(x.ceiling_2min), num(x.ceiling_2min + g120)], rotHref(job, k)); })))),
+    fullNote(fightOf(job)), rdpsNote(job, w));
 }
 
 function rotationPage(code, key) {
@@ -2017,20 +2058,24 @@ function rotationPage(code, key) {
   app.append(heading("h1", `${jobName(job)} at ${rotLabel(x)}`, ROT_ABOUT),
     el("p", { class: "lede" }, `0:00–${mmss(x.window)}, no raid buffs${x.crit != null ? `, ${pct(x.crit)} crit` : ""}, our strategy's runs${plan.length ? ` (${plan.map(([m, v]) => `${shortMech(m)} ${v}`).join(", ")})` : ""}.`));
   if (bisAt(job, x)) app.append(el("p", { class: "note" }, "The best-in-slot set's GCD: ", el("a", { href: gearHref(job) }, "its gear →")));
-  if (f) app.append(fightCard(f, rot));
+  if (f) app.append(fullNote(f), fightCard(f, rot));
   app.append(tiles([
     [el("span", {}, `nDPS 0:00–${mmss(x.window)}`, help(`nDPS: your own damage, without others' buffs and without credit for yours. The median of ${convWho(job, x.conv_players, code)}, each moved to ${x.gcd.toFixed(2)} s (~${(DATA.rotations[job].speed_cost || 0.4).toFixed(2)}% damage per 0.01 s of ${speedStat(job)}); ${num(x.dps_lo)}–${num(x.dps_hi)} across them.${offlineNote(job)}`)), num(x.dps)],
-    [`Potency 0:00–${mmss(x.window)}`, num(x.potency), `${num(x.potency / x.window, 1)} per second`],
-    [el("span", {}, "nDPS 0:00–2:00", help("A different rotation: the best for 0:00–2:00 alone (the scorecard's window), nDPS. Player pages and the Rotations chart add the buff credit to compare it with rDPS.")), num(x.ceiling_2min)],
+    [`Potency 0:00–${mmss(x.window)}`, num(x.potency), awayOf(f) ? `${num(x.potency / (x.window - awayOf(f)[1] + awayOf(f)[0]), 1)} per second Athena can be hit` : `${num(x.potency / x.window, 1)} per second`],
+    [el("span", {}, "nDPS 0:00–2:00", help("A rotation of its own, not this one's first two minutes: the best for 0:00–2:00 alone (the scorecard's window), nDPS. Player pages and the Rotations chart add the buff credit to compare it with rDPS.")), num(x.ceiling_2min)],
     ["GCDs", String(nG), `with ${rot.length - nG} oGCDs · ${nRun} while running`],
     ["Resources wasted", waste.length ? String(waste.reduce((s2, [, v]) => s2 + v, 0)) : "none", waste.length ? waste.map(([w, v]) => `${w} ×${v}`).join(" · ") : "nothing overcapped or dropped"],
   ]));
   app.append(
-    card("Rotation", { info: `${nG} GCDs, a line per stretch between mechanics, the oGCDs woven after each smaller and raised. A bar under a GCD: running before the next one (green: an instant, run through it; blue: a hard cast, run after it), as long as the share of the time free to run it takes: a dot for a sliver, the icon's width when all of it is used. Runs sit as late as their band allows, on instants where they can. Hover an icon for its time and cast; negative times are pre-pull.` },
+    card("Rotation", { info: `${nG} GCDs over the whole of P1, a line per stretch between mechanics, the oGCDs woven after each smaller and raised. A bar under a GCD: running before the next one (green: an instant, run through it; blue: a hard cast, run after it), as long as the share of the time free to run it takes: a dot for a sliver, the icon's width when all of it is used. Runs sit as late as their band allows, on instants where they can. Hover an icon for its time and cast; negative times are pre-pull.` },
       () => rotationStrip(rows, f, icons),
       () => { const tbl = tableOf(["Time", "GCD", "Cast", "Running", "Woven after it"], rows.map(r => [rotClock(r.t), r.run ? `▸ ${r.gcd}` : r.gcd,
           r.gcd ? r.cast ? `${r.cast.toFixed(2)} s` : "instant" : "", r.run ? `${r.run.toFixed(1)} s${r.cast ? ", after its cast" : ""}` : "", r.weaves.join(" · ")]), [0, 2, 3]);
         [...tbl.tBodies[0].rows].forEach((tr, i) => { if (rows[i].run) tr.classList.add("moving"); });
+        for (const [a, b] of f ? f.untargetable : []) {   // a line where Athena leaves
+          const i = rows.findIndex(r => r.t >= a);
+          tbl.tBodies[0].insertBefore(el("tr", { class: "away" }, el("td", { class: "num" }, rotClock(a)), el("td", { colspan: 4 }, `Athena away until ${rotClock(b)}`)), i < 0 ? null : tbl.tBodies[0].rows[i]);
+        }
         return tbl; },
       [el("span", {}, el("i", { style: "width:16px;height:3px;border-radius:2px;background:var(--good)" }), "instant, run through it"),
        el("span", {}, el("i", { style: "width:16px;height:3px;border-radius:2px;background:var(--series)" }), "hard cast, run in its slidecast and after"),
@@ -2047,7 +2092,7 @@ function optCard(e) {
   const gap = tops.length ? median(tops.map(q => q.c.rdps - q.top)) : null;
   const stat = (label, value, sub) => el("div", {}, el("div", { class: "l" }, label), el("div", { class: "v" }, value), sub ? el("div", { class: "s" }, sub) : null);
   return el("figure", { class: "card" },
-    el("div", { class: "card-head" }, el("h3", {}, `${j} vs optimized rotation`, help("The ceiling: the highest-damage rotation the optimizer (tools/rotation) finds for 0:00–2:00 (the scorecard's window) at their GCD, with the runs our strategy needs and without anyone's raid buffs, converted to their own DPS (their damage per potency and crit / direct-hit gain). Each pull's share adds what its raid buffs gave the other players, which rDPS credits to them. Median and best are over their clean pulls (no death or Damage Down before 2:00). The rotation page shows the best rotation at their GCD on until Palladion."))),
+    el("div", { class: "card-head" }, el("h3", {}, `${j} vs optimized rotation`, help("The ceiling: the highest-damage rotation the optimizer (tools/rotation) finds for 0:00–2:00 (the scorecard's window) at their GCD, with the runs our strategy needs and without anyone's raid buffs, converted to their own DPS (their damage per potency and crit / direct-hit gain). Each pull's share adds what its raid buffs gave the other players, which rDPS credits to them. Median and best are over their clean pulls (no death or Damage Down before 2:00). The rotation page shows the best rotation at their GCD over the whole of P1."))),
     el("div", { class: "mini" },
       stat("Median pull", tops.length ? pct(median(of)) : "–", gap != null ? `${gap >= 0 ? "+" : "−"}${num(Math.abs(gap))} DPS` : "no clean pull"),
       stat("Best pull", tops.length ? pct(Math.max(...of)) : "–", tops.length ? `of ${tops.length} clean` : ""),
