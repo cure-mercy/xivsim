@@ -1,4 +1,5 @@
 /* P12S progress site: raid days -> groups -> players, drawn from data.json (written by build_site.py).
+   P1 is Athena, P2 Pallas Athena: their figures are never added up (see reports() and p2Reports()).
    Routes: #/  ·  #/day/<date>  ·  #/day/<date>/<group>  ·  #/day/<date>/<group>/<player>
            #/rotations  ·  #/rotations/<job>  ·  #/rotations/<job>/<gcd>   (the optimizer's rotations, tools/rotation)
            #/gear  ·  #/gear/<job>   (the best-in-slot sets, tools/gear)
@@ -69,10 +70,16 @@ const shareCell = x => x != null && x < 0.999 ? el("span", { class: "muted", tit
 const confText = counts => CONF_LEVELS.filter(c => (counts || {})[c]).map(c => `${counts[c]} ${c}`).join(", ");
 
 // ---------- data shaping ----------
-function reports() { return Object.values(DATA.reports || {}); }
-function days() {
+// the two phases are kept apart: everything that reads reports() and days() is P1 (Athena). A report's P2 pulls (Pallas
+// Athena) are its `pallas` (tools/scorecard/pallas.py: how far they got, nothing per player), read through p2Reports();
+// a report can have pulls of either phase or of both, and allReports() and allDays() have them all
+function allReports() { return Object.values(DATA.reports || {}); }
+function reports() { return allReports().filter(r => r.pulls_total); }
+const p2Reports = (rs = allReports()) => rs.filter(r => r.pallas && r.pallas.pulls.length);
+const days = () => byDay(reports()), allDays = () => byDay(allReports());
+function byDay(rs) {
   const by = {};
-  for (const r of reports()) (by[r.day] = by[r.day] || []).push(r);
+  for (const r of rs) (by[r.day] = by[r.day] || []).push(r);
   for (const d in by) by[d].sort((a, b) => a.group.localeCompare(b.group, "en", { numeric: true }));
   return Object.keys(by).sort().map(d => ({ day: d, groups: by[d] }));
 }
@@ -185,7 +192,7 @@ function pullsCell(p, players) {
   if (players.filter(q => q.name === p.name).length < 2 || k === p.pulls) return String(p.pulls);
   return el("span", { title: `${k} of the night's ${p.pulls} pulls on ${p.job}; mistakes and wipes per pull are over all ${p.pulls}` }, `${k} of ${p.pulls}`);
 }
-function findGroup(day, group) { return reports().find(r => r.day === day && r.group === group); }
+function findGroup(day, group) { return allReports().find(r => r.day === day && r.group === group); }
 
 // ---------- tooltip ----------
 const tip = () => document.getElementById("tip");
@@ -235,23 +242,29 @@ const allPulls = () => reports().flatMap(r => r.pulls.map(p => ({ ...p, day: r.d
 
 // burndown: every pull's boss HP at its end (thin line) and the best so far (steps); dotted lines where a mechanic was
 // first reached; pulls with The Echo are drawn but do not count for the best line
-function burndownChart(pulls) {
+function burndownChart(pulls, mechs = reachMechs()) {
   return width => {
-    const H = 300, L = 44, R = 16, T = 26, B = 30, w = width - L - R, h = H - T - B, n = pulls.length;
+    const H = 314, L = 44, R = 16, T = 40, B = 30, w = width - L - R, h = H - T - B, n = pulls.length;
     const X = i => L + (n <= 1 ? w / 2 : (i * w) / (n - 1)), Y = v => T + h - (v / 100) * h;
     const svg = sv("svg", { viewBox: `0 0 ${width} ${H}`, role: "img" });
     for (const v of [0, 25, 50, 75, 100]) svg.append(sv("line", { class: "gridline", x1: L, x2: L + w, y1: Y(v), y2: Y(v) }),
       sv("text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end" }, String(v)));
-    const mechs = reachMechs(), seen = new Set();
-    pulls.forEach((p, i) => { for (const m of mechs) if (!seen.has(m.name) && p.dur >= m.t) { seen.add(m.name);
-      svg.append(sv("line", { class: "milestone", x1: X(i), x2: X(i), y1: T, y2: T + h }), sv("text", { class: "lbl", x: X(i) + 3, y: T - 8 }, shortMech(m.name))); } });
+    // a pull that reached several mechanics first names the furthest; a label that would run into one before it goes a row up
+    const seen = new Set(), rows = [];
+    pulls.forEach((p, i) => { const first = mechs.filter(m => !seen.has(m.name) && p.dur >= m.t);
+      if (!first.length) return;
+      first.forEach(m => seen.add(m.name));
+      const text = (m => m.short || shortMech(m.name))(first[first.length - 1]), tw = 6 * text.length + 6, flip = X(i) + tw > width, x0 = flip ? X(i) - tw : X(i);
+      let row = rows.findIndex(end => end <= x0); if (row < 0) row = rows.length; rows[row] = x0 + tw;
+      svg.append(sv("line", { class: "milestone", x1: X(i), x2: X(i), y1: T, y2: T + h }),
+        sv("text", { class: "lbl", x: X(i) + (flip ? -3 : 3), y: T - 8 - 11 * row, "text-anchor": flip ? "end" : null }, text)); });
     const hp = p => p.boss != null ? p.boss : 100;
     svg.append(sv("polyline", { class: "bd-pulls", points: pulls.map((p, i) => `${X(i)},${Y(hp(p))}`).join(" ") }));
     let best = 100; const steps = [];
     pulls.forEach((p, i) => { if (!p.echo && hp(p) < best) { if (steps.length) steps.push(`${X(i)},${Y(best)}`); best = hp(p); } steps.push(`${X(i)},${Y(best)}`); });
     svg.append(sv("polyline", { class: "bd-best", points: steps.join(" ") }));
     const step = Math.max(1, Math.round(n / 8 / 50) * 50 || Math.ceil(n / 8));
-    for (let k = 0; k < n; k += step) svg.append(sv("text", { x: X(k), y: H - 8, "text-anchor": "middle" }, String(k + 1)));
+    for (let k = 0; k < n; k += step) if (k < n - 1 && X(n - 1) - X(k) > 30) svg.append(sv("text", { x: X(k), y: H - 8, "text-anchor": "middle" }, String(k + 1)));
     svg.append(sv("text", { x: X(n - 1), y: H - 8, "text-anchor": "end" }, String(n)));
     const band = w / Math.max(1, n);
     pulls.forEach((p, i) => { const hit = sv("rect", { class: "hit", x: X(i) - band / 2, y: T, width: Math.max(band, 3), height: h });
@@ -265,10 +278,10 @@ const shortMech = m => m.replace("Superchain II (1st)", "SC IIA").replace("Super
   .replace("Paradeigma ", "Para ").replace("Palladion", "Palladion");
 
 // how far pulls got: per mechanic the pulls that reached it, and where the others ended
-function reachRows(pulls) {
-  const mechs = reachMechs(), n = pulls.length;
-  const seg = mechs.map((m, i) => ({ name: i ? `${mechs[i - 1].name} to ${m.name}` : `Before ${m.name}`, end: 0 }));
-  seg.push({ name: `${mechs[mechs.length - 1].name} onwards`, end: 0 });
+function reachRows(pulls, mechs = reachMechs()) {
+  const n = pulls.length, nm = m => m.short || m.name;
+  const seg = mechs.map((m, i) => ({ name: i ? `${nm(mechs[i - 1])} to ${nm(m)}` : `Before ${nm(m)}`, end: 0 }));
+  seg.push({ name: `${nm(mechs[mechs.length - 1])} onwards`, end: 0 });
   for (const p of pulls) { const k = mechs.filter(m => p.dur >= m.t).length; seg[k].end++; }
   return { reach: mechs.map(m => ({ name: m.name, n: pulls.filter(p => p.dur >= m.t).length, share: n ? pulls.filter(p => p.dur >= m.t).length / n : 0 })), seg, n };
 }
@@ -332,7 +345,7 @@ function shareBars(rows, { refName = "", barName = "" } = {}) {
 
 // ---------- practice links and focus lists ----------
 // the trainer's drills and briefs (the repository root on GitHub Pages; this site lives in stats/), open mechanics only
-const DRILLS = { "Paradeigma I": "para1", "Paradeigma II": "engrave", "Superchain I": "superchain", "Paradeigma III": "para3", "Palladion": "palladion" };
+const DRILLS = { "Paradeigma I": "para1", "Paradeigma II": "engrave", "Superchain I": "superchain", "Paradeigma III": "para3", "Palladion": "palladion", "Superchain IIA": "superchain2", "Superchain IIB": "superchain2" };
 const drillLinks = mech => DRILLS[mech] ? el("span", { class: "drill" }, el("a", { href: `../index.html#${DRILLS[mech]}` }, "Drill"), " · ",
   el("a", { href: `../briefs.html#${DRILLS[mech]}` }, "Brief")) : null;
 const jumpTo = (title, text) => el("button", { type: "button", class: "linklike", on: { click: () => {
@@ -923,16 +936,22 @@ const CAUSE_ROWS = 15;
 // ---------- pages ----------
 function home() {
   crumbs([]);   // the header link names the page
-  const ds = days(), all = stats(reports());
   const app = document.getElementById("app");
-  app.append(el("h1", {}, "Raid days"), el("p", { class: "lede" }, `${ds.length} raid days, ${reports().length} group reports. Pick a day to compare its groups, then a group to see its players.`));
+  app.append(el("h1", {}, "Raid days"), el("p", { class: "lede" }, `${allDays().length} raid days, ${allReports().length} group reports. Pick a day to compare its groups, then a group to see its players.`));
+  if (p2Reports().length) p2Home(app);
+  if (reports().length) p1Home(app);
+  daysTable(app);
+}
+function p1Home(app) {
+  const ds = days(), all = stats(reports()), won = clearsOf(reports());
+  app.append(phaseHead(1));
   const last = ds[ds.length - 1], ls = stats(last.groups);
   // the longest pull of all, and the mechanic it got to (the last one that had started)
   const far = reports().flatMap(r => r.pulls.map(q => ({ ...q, day: r.day, group: r.group }))).reduce((a, q) => (!a || q.dur > a.dur ? q : a), null);
   const reached = far && Object.entries(DATA.benchmark.mech_start).filter(([m, t]) => m !== "other" && t <= far.dur).sort((a, b) => b[1] - a[1])[0];
   app.append(tiles([
-    ["Pulls", num(all.pulls), all.kills ? `${all.kills} kills` : `${(sum(reports().flatMap(r => r.pulls.map(p => p.dur))) / 3600).toFixed(1)} hours in combat`],
-    ["Best pull", `${all.best.toFixed(1)}% HP`, "lowest boss HP reached"],
+    ["P1 pulls", num(all.pulls), `${won.length ? `${clearCount(won.length)} · ` : ""}${combat(reports().flatMap(r => r.pulls))}`],
+    won.length ? ["Best P1 pull", cleared("Cleared"), `first by ${pullName(won[0], won[0])}, in ${mmss(won[0].dur)}`] : ["Best P1 pull", `${all.best.toFixed(1)}% HP`, "lowest boss HP reached"],
     ["Furthest seen", far ? mmss(far.dur) : "–", far ? `${far.kill ? "kill" : reached ? reached[0] : "opener"} · ${dayName(far.day)} ${far.group}, pull ${far.n}` : ""],
     ["Latest day", dayName(last.day), `${last.groups.length} group${last.groups.length > 1 ? "s" : ""}, ${ls.pulls} pulls`],
     ["Mistakes per pull", ls.mistakesPerPull?.toFixed(2), "latest day, per player", grade("mistakes", ls.mistakesPerPull)],
@@ -942,8 +961,8 @@ function home() {
   const P = allPulls(), ok = P.filter(p => !p.echo && p.boss != null), best = ok.length ? Math.min(...ok.map(p => p.boss)) : null;
   const bd = card("Burndown", info("Every pull's boss HP at its end, all groups together in the order they were played (thin line), and the best so far (steps); dotted lines mark the first pull that reached each mechanic. Hover a pull for its day, group and how it ended. Pulls with The Echo are drawn but not counted for the best line."),
     burndownChart(P), () => tableOf(["Pull", "Day", "Group", "Boss HP", "Ended"], P.map((p, i) => [String(i + 1), dayName(p.day), p.group, p.boss != null ? `${p.boss.toFixed(1)}%` : "–", p.kill ? "Kill" : p.wipe ? p.wipe.label || "wipe" : "–"])));
-  bd.querySelector(".card-head").after(el("p", { class: "summary" }, `${P.length} pulls over ${new Set(P.map(p => p.day)).size} raid days · ${(P.reduce((s, p) => s + p.dur, 0) / 3600).toFixed(1)} hours in combat · best pull `,
-    el("b", {}, best != null ? `${best.toFixed(1)}%` : "–"), P.some(p => p.echo) ? " (Echo pulls not counted)" : ""));
+  bd.querySelector(".card-head").after(el("p", { class: "summary" }, `${P.length} pulls over ${new Set(P.map(p => p.day)).size} raid days · ${(P.reduce((s, p) => s + p.dur, 0) / 3600).toFixed(1)} hours in combat · ${won.length ? "first clear on pull " : "best pull "}`,
+    el("b", {}, won.length ? num(P.findIndex(p => p.kill) + 1) : best != null ? `${best.toFixed(1)}%` : "–"), P.some(p => p.echo) ? " (Echo pulls not counted)" : ""));
   app.append(el("h2", {}, "Burndown"), bd);
   app.append(el("h2", {}, "Over time"), el("div", { class: "grid" },
     card("How far pulls get", info("Share of each day's pulls that reached each mechanic (all groups)."),
@@ -982,13 +1001,109 @@ function home() {
         () => tableOf(["Part of the night", "Pulls", "Average pull", "Mistakes per player per pull", "Per minute"], th.map(x => [x.name, String(x.n), x.dur != null ? mmss(x.dur) : "–",
           x.perPull != null ? x.perPull.toFixed(2) : "–", x.perMin != null ? x.perMin.toFixed(3) : "–"]))); })(),
   ));
-  const dayRows = ds.map(d => { const s = stats(d.groups); const tr = linkRow([dayName(d.day), String(d.groups.length), String(s.pulls), `${s.best.toFixed(1)}%`, mmss(s.longest),
-    pct(s.clean2 / s.pulls), kfmt(s.party), s.mistakesPerPull.toFixed(2), topWipeCell(s)], `#/day/${d.day}`); tr.lastChild.className = ""; return { x: { d, s }, tr }; });
-  const dayBody = el("tbody");
-  app.append(el("h2", {}, "Days"), el("div", { class: "table-wrap" }, el("table", {},
-    sortHead([["Day", x => x.d.day, false, true], ["Groups", x => x.d.groups.length, true], ["Pulls", x => x.s.pulls, true], ["Best HP", x => x.s.best, true, false],
-      ["Longest", x => x.s.longest, true], ["Clean ≤2:00", x => x.s.clean2 / x.s.pulls, true], ["Party DPS", x => x.s.party, true], ["Mistakes/pull", x => x.s.mistakesPerPull, true],
-      ["Top wipe cause", x => x.s.topWipe ? x.s.topWipe[0] : null]], dayRows, dayBody, DAYS_SORT), dayBody)));
+}
+// every raid day, both phases: the P2 columns only once some group has P2 pulls; a day without pulls of a phase has dashes
+function daysTable(app) {
+  const two = p2Reports().length > 0, dash = n => Array(n).fill("–"), P1 = 7, P2 = two ? 3 : 0;
+  const dayRows = allDays().map(d => { const one = d.groups.filter(r => r.pulls_total), s = one.length ? stats(one) : null, q = p2Stats(d.groups);
+    const tr = linkRow([dayName(d.day), String(d.groups.length), ...(!two ? [] : q ? [String(q.pulls), hpCell(q.best, q.kills), mmss(q.longest)] : dash(P2)),
+      ...(s ? [String(s.pulls), hpCell(s.best, s.kills), mmss(s.longest), pct(s.clean2 / s.pulls), kfmt(s.party), s.mistakesPerPull.toFixed(2), topWipeCell(s)] : dash(P1))], `#/day/${d.day}`);
+    tr.lastChild.className = ""; return { x: { d, s, q }, tr }; });
+  const body = el("tbody"), head = sortHead([["Day", x => x.d.day, false, true], ["Groups", x => x.d.groups.length, true],
+    ...(two ? [["Pulls", x => x.q && x.q.pulls, true], ["Best HP", x => x.q && x.q.best, true, false], ["Longest", x => x.q && x.q.longest, true]] : []),
+    ["Pulls", x => x.s && x.s.pulls, true], ["Best HP", x => x.s && x.s.best, true, false],
+    ["Longest", x => x.s && x.s.longest, true], ["Clean ≤2:00", x => x.s && x.s.clean2 / x.s.pulls, true], ["Party DPS", x => x.s && x.s.party, true], ["Mistakes/pull", x => x.s && x.s.mistakesPerPull, true],
+    ["Top wipe cause", x => x.s && x.s.topWipe ? x.s.topWipe[0] : null]], dayRows, body, DAYS_SORT);
+  head.prepend(el("tr", { class: "phases" }, el("th", { colspan: 2 }), two ? el("th", { colspan: P2 }, PHASES[2]) : null, el("th", { colspan: P1 }, PHASES[1])));
+  app.append(el("h2", { class: "phase" }, "Days"), el("div", { class: "table-wrap" }, el("table", {}, head, body)));
+}
+
+// ---------- the two phases: headings, clears, and P2's progress (pallas.py) ----------
+const PHASES = { 1: "P1 · Athena", 2: "P2 · Pallas Athena" };
+const phaseHead = (n, text) => el("h2", { class: "phase" }, PHASES[n], text ? help(text) : null);
+const p1Tag = () => el("span", { class: "tag" }, "P1");   // beside the title of the pages that are P1 only
+const combat = pulls => { const s = sum(pulls.map(p => p.dur)); return s >= 3600 ? `${(s / 3600).toFixed(1)} hours in combat` : `${Math.round(s / 60)} min in combat`; };
+const cleared = text => el("span", { class: "cleared" }, text);
+const clearCount = n => `${n} clear${n === 1 ? "" : "s"}`;
+const hpCell = (best, kills, text = clearCount(kills)) => kills ? cleared(text) : `${best.toFixed(1)}%`;
+const byTime = (a, c) => (a.at || 0) - (c.at || 0) || a.day.localeCompare(c.day) || a.n - c.n;
+// the P1 kills in these reports, in the order they came
+const clearsOf = rs => rs.flatMap(r => r.pulls.filter(p => p.kill).map(p => ({ ...p, day: r.day, group: r.group }))).sort(byTime);
+const pullName = (p, where, noDay) => `${where ? `${noDay ? "" : `${dayName(where.day)} `}${where.group}, ` : ""}pull ${p.n}`;
+const p2Pulls = rs => p2Reports(rs).flatMap(r => r.pallas.pulls.map(p => ({ ...p, day: r.day, group: r.group, code: r.code }))).sort(byTime);
+function p2Stats(rs) {   // over these reports' P2 pulls; null without any
+  const ps = p2Pulls(rs);
+  if (!ps.length) return null;
+  const least = (f, sign) => ps.reduce((a, p) => sign * f(p) < sign * f(a) ? p : a);
+  const top = least(p => p.boss ?? 100, 1), far = least(p => p.dur, -1);
+  return { ps, pulls: ps.length, kills: ps.filter(p => p.kill).length, best: top.boss ?? 100, top, longest: far.dur, far };
+}
+// P2's mechanics as far as any pull of ours has got ({name, short, t}: the cast's start), at least the first
+const p2Mechs = () => { const all = ((DATA.pallas || {}).mechanics || []).map(m => ({ name: m.name, short: m.short, t: m.start_s })), far = Math.max(0, ...p2Pulls().map(p => p.dur));
+  return all.filter((m, i) => !i || m.t <= far); };
+const p2Reached = p => { const m = p2Mechs().filter(x => x.t <= p.dur).pop(); return m ? m.name : "opener"; };
+const pullLink = (p, text) => el("a", { href: `https://www.fflogs.com/reports/${encodeURIComponent(p.code)}?fight=${p.id}`, target: "_blank", rel: "noopener" }, text);
+function p2Tiles(s, where, extra) {   // where: name the pulls' "group", or their day and group (true)
+  const at = p => pullName(p, where && p, where === "group");
+  return tiles([["P2 pulls", num(s.pulls), `${s.kills ? `${clearCount(s.kills)} · ` : ""}${combat(s.ps)}`],
+    ["Best P2 pull", s.kills ? cleared("Cleared") : `${s.best.toFixed(1)}% HP`, `${at(s.top)}, ${mmss(s.top.dur)}`],
+    ["Longest P2 pull", mmss(s.longest), `${s.far.kill ? "kill" : p2Reached(s.far)} · ${at(s.far)}`], ...extra]);
+}
+const P2_ABOUT = "Progress only: how far pulls got, by their length and the boss's HP at the end. Mistakes, wipe causes, damage and the player pages are P1 (Athena).";
+const P2_STARTS = "A mechanic begins with the boss's cast (the median over our pulls). Ultima is the one after Classical Concepts I.";
+// where P2 pulls ended, between which two mechanics
+function p2Ended(pulls) {
+  const R = reachRows(pulls, p2Mechs()), wall = R.seg.reduce((a, s) => s.end > a.end ? s : a, R.seg[0]);
+  return card("Where P2 pulls ended", info(`How many P2 pulls ended between each pair of mechanics (by pull length). The longest bar is the wall: here ${wall.name}. ${P2_STARTS}`),
+    hbarChart(R.seg.map(s => ({ label: s.name, value: s.end, tip: [[String(s.end), `of ${R.n} P2 pulls ended here`, true]] })), { fmt: v => String(v) }),
+    () => tableOf(["Mechanic", "Begins", "P2 pulls reaching it", "Share"], R.reach.map((x, i) => [x.name, mmss(p2Mechs()[i].t), String(x.n), pct(x.share)])));
+}
+// the share of P2 pulls that reached each mechanic, a column per day or group (cols: [label, pulls])
+function p2Reach(caption, cols) {
+  const mechs = p2Mechs(), rs = cols.map(([, ps]) => reachRows(ps, mechs).reach);
+  return card("How far P2 pulls get", info(`${caption} ${P2_STARTS}`),
+    seqHeatmap(mechs.map(m => m.short), cols.map(([c]) => c), (i, k) => ({ v: rs[k][i].share, text: pct(rs[k][i].share), sub: `${rs[k][i].n} of ${cols[k][1].length} P2 pulls` })),
+    () => tableOf(["Mechanic", ...cols.map(([c]) => c)], mechs.map((m, i) => [m.name, ...rs.map(r => pct(r[i].share))])));
+}
+const p2Burndown = (title, caption, ps) => card(title, info(`${caption} The thin line is each pull's boss HP at its end, the steps the best so far; dotted lines mark the first pull that reached each mechanic. A pull near 100% ended with the boss already reset, as FFLogs logs it.${ps.some(p => p.echo) ? " Pulls with The Echo are drawn but not counted for the best line." : ""}`),
+  burndownChart(ps, p2Mechs()), () => tableOf(["Pull", "Day", "Group", "Length", "Reached", "Boss HP"], ps.map((p, i) => [pullLink(p, `${i + 1} ↗`), dayName(p.day), p.group, mmss(p.dur), p2Reached(p), p.kill ? "Kill" : `${p.boss.toFixed(1)}%`]), [0, 3, 5]));
+function p2Home(app) {
+  const s = p2Stats(), ds = byDay(p2Reports()), last = ds[ds.length - 1], now = p2Stats(last.groups), short = d => dayName(d.day).replace(/^\w+ /, "");
+  const bd = p2Burndown("P2 burndown", "Every P2 pull's boss HP, all groups together in the order they were played.", s.ps);
+  app.append(phaseHead(2, P2_ABOUT), p2Tiles(s, true, [["Latest P2 day", dayName(last.day), `${last.groups.length} group${last.groups.length > 1 ? "s" : ""}, ${now.pulls} P2 pulls`]]), bd,
+    el("div", { class: "grid" }, p2Reach("Share of each day's P2 pulls that reached each mechanic (all groups).", ds.map(d => [short(d), p2Pulls(d.groups)])), p2Ended(s.ps),
+      card("P2 pull length", info("The median length of each day's P2 pulls (all groups), and the longest."),
+        lineChart(ds.map(d => ({ x: dayName(d.day), y: median(p2Pulls(d.groups).map(p => p.dur)), day: d.day })), { yFmt: mmss, name: "median", yMax: 60 * Math.ceil(s.longest / 60 + 0.2),
+          extra: [{ points: ds.map(d => ({ y: p2Stats(d.groups).longest })), name: "longest", color: "#9b6cf2" }] }),
+        () => tableOf(["Day", "P2 pulls", "Median length", "Longest", "Best HP"], ds.map(d => { const x = p2Stats(d.groups); return [dayName(d.day), String(x.pulls), mmss(median(x.ps.map(p => p.dur))), mmss(x.longest), `${x.best.toFixed(1)}%`]; })))));
+}
+// a group's P1 that night: the pull that cleared it, else that it isn't cleared or has no pulls in the log
+const clearPull = r => r.pulls.find(p => p.kill);
+const clearNote = r => { const p = clearPull(r); return p ? cleared(`cleared on pull ${p.n}, in ${mmss(p.dur)}`) : r.pulls_total ? "not cleared" : "no P1 pulls in the log"; };
+function p2Day(app, d) {
+  const gs = p2Reports(d.groups), s = p2Stats(gs), done = d.groups.filter(clearPull);
+  const of = r => reachRows(p2Pulls([r]), p2Mechs()).seg, segs = of(gs[0]).map(x => x.name), ends = gs.map(of);
+  app.append(phaseHead(2, P2_ABOUT), p2Tiles(s, d.groups.length > 1 ? "group" : null, [["P1 cleared", done.length ? `${done.length} of ${d.groups.length}` : "–", done.length ? `groups that night: ${done.map(r => r.group).join(", ")}` : "no P1 clear in that night's logs"]]),
+    el("div", { class: "table-wrap" }, el("table", {},
+      el("thead", {}, el("tr", {}, ["Group", "P2 pulls", "Best P2 HP", "Longest P2 pull", "Reached", "P1 that night"].map((h, i) => el("th", { class: i && i < 4 ? "num" : null }, h)))),
+      el("tbody", {}, d.groups.map(r => { const x = p2Stats([r]);
+        const tr = linkRow([r.pallas && r.pallas.echo ? `${r.group} (Echo)` : r.group, ...(x ? [String(x.pulls), hpCell(x.best, x.kills), mmss(x.longest), p2Reached(x.far)] : ["–", "–", "–", "–"]), clearNote(r)], `#/day/${d.day}/${encodeURIComponent(r.group)}`);
+        tr.children[4].className = tr.children[5].className = ""; return tr; })))),
+    el("div", { class: "grid wide after-table" }, p2Reach("Share of each group's P2 pulls that reached each mechanic.", gs.map(r => [r.group, p2Pulls([r])])),
+      gs.length < 2 ? p2Ended(s.ps) : card("Where P2 pulls ended", info(`How many of each group's P2 pulls ended between each pair of mechanics (by pull length). ${P2_STARTS}`),
+        heatmap(segs, gs.map(r => r.group), (i, k) => ends[k][i].end), () => tableOf(["Between", ...gs.map(r => r.group)], segs.map((x, i) => [x, ...ends.map(e => String(e[i].end))])))));
+}
+function p2Group(app, r) {
+  const s = p2Stats([r]), won = clearPull(r), mechs = p2Mechs(), first = r.pulls[0];
+  const took = won && first && first.at != null ? ` · ${Math.round((won.at + won.dur * 1000 - first.at) / 60000)} min after the first pull` : "";
+  app.append(phaseHead(2, P2_ABOUT), p2Tiles(s, null, [["P1 cleared", won ? `Pull ${won.n}` : "–", won ? `in ${mmss(won.dur)}${took}` : r.pulls_total ? "no P1 clear in this log" : "no P1 pulls in this log"]]),
+    r.pallas.echo ? el("p", { class: "warn" }, `The Echo was on in ${r.pallas.echo} of ${s.pulls} P2 pulls.`) : "",
+    el("div", { class: "grid" },
+      card("How far each P2 pull got", info(`Pull length; lines mark when each mechanic begins. Hover a pull for its boss HP; the table links each pull's log. ${P2_STARTS}`),
+        columnChart(s.ps.map(p => ({ label: String(p.n), value: p.dur, p })), { yFmt: mmss, refs: mechs.map(m => ({ value: m.t, label: m.short })), tickStep: 60,
+          barTip: ({ p }) => [`P2 pull ${p.n} · ${mmss(p.dur)}`, [[p.kill ? "Kill" : `${p.boss.toFixed(1)}%`, p.kill ? "" : "boss HP left", true], [p2Reached(p), "reached"]]] }),
+        () => tableOf(["P2 pull", "Length", "Reached", "Boss HP"], s.ps.map(p => [pullLink(p, `${p.n} ↗`), mmss(p.dur), p2Reached(p), p.kill ? "Kill" : `${p.boss.toFixed(1)}%`]), [0, 1, 3])),
+      p2Ended(s.ps), p2Burndown("P2 boss HP through the night", "The night's P2 pulls in order.", s.ps)));
 }
 
 // "← Pull 10 · Pull 12 →": links to the neighbours that exist ([label, href] or null)
@@ -996,23 +1111,29 @@ const pager = (prev, next) => el("p", { class: "lede" },
   ...(prev ? [el("a", { href: prev[1] }, `← ${prev[0]}`)] : []), ...(prev && next ? [el("span", { class: "muted" }, "  ·  ")] : []),
   ...(next ? [el("a", { href: next[1] }, `${next[0]} →`)] : []));
 function dayPage(day) {
-  const ds = days(), k = ds.findIndex(x => x.day === day), d = ds[k];
+  const ds = allDays(), k = ds.findIndex(x => x.day === day), d = ds[k];
   if (!d) return notFound();
   crumbs([["Raid days", "#/"], [dayName(day), null]]);
-  const s = stats(d.groups), app = document.getElementById("app"), prev = ds[k - 1], next = ds[k + 1];
-  const ps = prev ? stats(prev.groups) : null, was = (v, f) => ps && v != null ? ` · ${f(v)} on ${dayName(prev.day)}` : "";
-  app.append(el("h1", {}, dayName(day)), pager(prev && [dayName(prev.day), `#/day/${prev.day}`], next && [dayName(next.day), `#/day/${next.day}`]),
+  const app = document.getElementById("app"), before = ds[k - 1], next = ds[k + 1];
+  app.append(el("h1", {}, dayName(day)), pager(before && [dayName(before.day), `#/day/${before.day}`], next && [dayName(next.day), `#/day/${next.day}`]),
     el("p", { class: "lede" }, `${d.groups.length} group${d.groups.length > 1 ? "s" : ""}. Pick a group for its player scorecard and pulls.`));
-  app.append(tiles([
-    ["Pulls", num(s.pulls), s.kills ? `${s.kills} kills` : `${(sum(d.groups.flatMap(r => r.pulls.map(p => p.dur))) / 3600).toFixed(1)} hours in combat`],
-    ["Best pull", `${s.best.toFixed(1)}% HP`, `longest ${mmss(s.longest)}${was(ps && ps.best, v => `${v.toFixed(1)}%`)}`],
+  if (p2Reports(d.groups).length) p2Day(app, d);
+  if (d.groups.some(r => r.pulls_total)) p1Day(app, day);
+}
+function p1Day(app, day) {
+  const ds = days(), k = ds.findIndex(x => x.day === day), d = ds[k], s = stats(d.groups), prev = ds[k - 1], won = clearsOf(d.groups);
+  const ps = prev ? stats(prev.groups) : null, was = (v, f) => ps && v != null ? ` · ${f(v)} on ${dayName(prev.day)}` : "";
+  app.append(phaseHead(1), tiles([
+    ["P1 pulls", num(s.pulls), `${won.length ? `${clearCount(won.length)} · ` : ""}${combat(d.groups.flatMap(r => r.pulls))}`],
+    won.length ? ["Best P1 pull", cleared("Cleared"), [...won].sort((a, c) => a.group.localeCompare(c.group, "en", { numeric: true })).map(p => `${p.group} on pull ${p.n}, in ${mmss(p.dur)}`).join(" · ")]
+      : ["Best P1 pull", `${s.best.toFixed(1)}% HP`, `longest ${mmss(s.longest)}${was(ps && ps.best, v => ps.kills ? "cleared" : `${v.toFixed(1)}%`)}`],
     ["Mistakes per pull", s.mistakesPerPull.toFixed(2), `per player${was(ps && ps.mistakesPerPull, v => v.toFixed(2))}`, grade("mistakes", s.mistakesPerPull)],
     ["Party DPS 0:00–2:00", kfmt(s.party), `clears ~${kfmt(DATA.benchmark.pools.clears.party_dps_median)} · min to clear ~${kfmt(DATA.benchmark.pools.clears.party_dps_min)}${was(ps && ps.party, kfmt)}`],
     budgetTile(d.groups), pacingTile(d.groups),
   ]));
   app.append(el("h2", {}, "Groups"), el("div", { class: "table-wrap" }, el("table", {},
     el("thead", {}, el("tr", {}, ["Group", "Pulls", "Best HP", "Longest", "Clean ≤2:00", "Party DPS", "Mistakes/pull", "Lost to deaths/pull", "Top wipe cause"].map((h, i) => el("th", { class: i && i < 8 ? "num" : null }, h)))),
-    el("tbody", {}, d.groups.map(r => { const g = stats([r]); const tr = linkRow([r.echo ? `${r.group} (Echo)` : r.group, String(r.pulls_total), `${r.best.toFixed(1)}%`, mmss(stats([r]).longest), pct(r.clean2 / r.pulls_total),
+    el("tbody", {}, d.groups.map(r => { const g = stats([r]); const tr = linkRow([r.echo ? `${r.group} (Echo)` : r.group, String(r.pulls_total), hpCell(r.best, r.kills, "cleared"), mmss(stats([r]).longest), pct(r.clean2 / r.pulls_total),
       kfmt(r.party), g.mistakesPerPull.toFixed(2), hpfmt(g.lostPerPull), topWipeCell(g)], `#/day/${day}/${r.group}`); tr.lastChild.className = ""; return tr; })))));
   app.append(heading("h2", "Boss HP checkpoints", "Boss HP when each mechanic begins, as points ahead of or behind the pace for a kill at enrage (Clear). Hover a row for the exact HP."),
     (() => { const gs = d.groups.map(r => ({ name: r.group, hp: r.hp }));
@@ -1028,14 +1149,17 @@ function groupPage(day, group) {
   const r = findGroup(day, group);
   if (!r) return notFound();
   crumbs([["Raid days", "#/"], [dayName(day), `#/day/${day}`], [group, null]]);
-  const s = stats([r]), app = document.getElementById("app"), b = DATA.benchmark;
-  const others = days().find(x => x.day === day).groups.filter(g => g !== r);
+  const app = document.getElementById("app"), b = DATA.benchmark;
+  const others = allDays().find(x => x.day === day).groups.filter(g => g !== r);
   app.append(el("h1", {}, `${group} · ${dayName(day)}`),
     el("p", { class: "lede" }, "Report ", el("a", { href: `https://www.fflogs.com/reports/${encodeURIComponent(r.code)}`, target: "_blank", rel: "noopener" }, `${r.code} ↗`),
-      ". Pick a player for their mistakes, damage and trend.", others.length ? [" Other groups this day: ", ...others.flatMap((g, i) => [i ? " · " : "", el("a", { href: `#/day/${day}/${encodeURIComponent(g.group)}` }, g.group)])] : ""),
-    echoNote(r));
-  app.append(tiles([
-    ["Pulls", String(r.pulls_total), r.kills ? `${r.kills} kills` : `${(sum(r.pulls.map(p => p.dur)) / 3600).toFixed(1)} hours in combat`], ["Best pull", `${r.best.toFixed(1)}% HP`, `longest ${mmss(stats([r]).longest)}`],
+      r.pulls_total ? ". Pick a player for their mistakes, damage and trend." : ".", others.length ? [" Other groups this day: ", ...others.flatMap((g, i) => [i ? " · " : "", el("a", { href: `#/day/${day}/${encodeURIComponent(g.group)}` }, g.group)])] : ""));
+  if (p2Reports([r]).length) p2Group(app, r);
+  if (!r.pulls_total) return;
+  const s = stats([r]), won = clearPull(r);
+  app.append(phaseHead(1), echoNote(r), tiles([
+    ["P1 pulls", String(r.pulls_total), `${won ? `${clearCount(r.kills)} · ` : ""}${combat(r.pulls)}`],
+    won ? ["Best P1 pull", cleared("Cleared"), `on pull ${won.n}, in ${mmss(won.dur)}`] : ["Best P1 pull", `${r.best.toFixed(1)}% HP`, `longest ${mmss(s.longest)}`],
     ["Mistakes per pull", s.mistakesPerPull.toFixed(2), "per player", grade("mistakes", s.mistakesPerPull)],
     ["Party DPS 0:00–2:00", kfmt(r.party), `clears ~${kfmt(b.pools.clears.party_dps_median)} · min ~${kfmt(b.pools.clears.party_dps_min)}`],
     budgetTile([r]), pacingTile([r]),
@@ -1164,7 +1288,7 @@ function playerPage(day, group, name) {
   // their other raid days, in order: the same page on the day before and after
   const nights = reports().filter(x => (x.names || (x.players || []).map(q => q.name)).includes(name)).sort((a, c) => a.day.localeCompare(c.day) || a.group.localeCompare(c.group));
   const at = nights.findIndex(x => x.code === r.code), night = x => x && [`${dayName(x.day)} (${x.group})`, `#/day/${x.day}/${encodeURIComponent(x.group)}/${encodeURIComponent(name)}`];
-  app.append(el("h1", {}, name), el("p", { class: "lede" }, ...jobMarks(entries.map(e => e.job)), ` · ${group} · ${dayName(day)} · ${p.pulls} pulls`),
+  app.append(el("h1", {}, name, p1Tag()), el("p", { class: "lede" }, ...jobMarks(entries.map(e => e.job)), ` · ${group} · ${dayName(day)} · ${p.pulls} pulls`),
     nights.length > 1 ? pager(night(nights[at - 1]), night(nights[at + 1])) : "", echoNote(r));
   app.append(tiles([
     ["Mistakes per pull", p.mrate.toFixed(2), `${p.mdeath || 0} deaths · ${p.mdd || 0} Damage Downs${p.mhit ? ` · ${p.mhit} survived` : ""} in ${p.pulls} pulls` +
@@ -1324,7 +1448,7 @@ const pullHref = (day, group, n) => `#/day/${day}/${group}/pulls/${n}`;
 
 function pullsPage(day, group) {
   const r = findGroup(day, group);
-  if (!r) return notFound();
+  if (!r || !r.pulls_total) return notFound();
   crumbs([["Raid days", "#/"], [dayName(day), `#/day/${day}`], [group, `#/day/${day}/${group}`], ["Pulls", null]]);
   const app = document.getElementById("app");
   const rows = r.pulls.map(p => {
@@ -1332,7 +1456,7 @@ function pullsPage(day, group) {
     return { p, dmg: dm.length ? dm.reduce((s, q) => s + q.x.dmg, 0) / dm.length : null,
       loss: rl.length ? rl.reduce((s, q) => s + q.x.loss, 0) : null, died: ps.filter(q => q.x.died).length };
   });
-  app.append(heading("h1", `Pulls · ${group} · ${dayName(day)}`, "Pick a pull to see it player by player. Party damage is the average of the players' nDPS against clearers on their jobs over the phases they were alive through; party rotation loss adds up their rotation checks against clearers, in DPS."),
+  app.append(heading("h1", `P1 pulls · ${group} · ${dayName(day)}`, "Pick a pull to see it player by player. Party damage is the average of the players' nDPS against clearers on their jobs over the phases they were alive through; party rotation loss adds up their rotation checks against clearers, in DPS."),
     el("p", { class: "lede" }, `${r.pulls_total} pulls.`));
   const tip = q => [`Pull ${q.p.n} · ${mmss(q.p.dur)}`, [[q.dmg != null ? signed(q.dmg) : "–", "party damage vs clearers", true],
     [q.loss != null ? `${num(q.loss)} DPS` : "–", "party rotation loss"], [pullEnd(q.p), "ended"]]];
@@ -1362,7 +1486,7 @@ function pullPage(day, group, n) {
   const app = document.getElementById("app"), ps = inPull(r, n);
   const nav = pager(r.pulls.some(q => q.n === n - 1) && [`Pull ${n - 1}`, pullHref(day, group, n - 1)], r.pulls.some(q => q.n === n + 1) && [`Pull ${n + 1}`, pullHref(day, group, n + 1)]);
   if (p.id != null) nav.append(el("span", { class: "muted" }, "  ·  "), el("a", { href: `https://www.fflogs.com/reports/${encodeURIComponent(r.code)}?fight=${p.id}`, target: "_blank", rel: "noopener" }, "This pull on FFLogs ↗"));
-  app.append(el("h1", {}, `Pull ${n} · ${group} · ${dayName(day)}`), nav);
+  app.append(el("h1", {}, `P1 pull ${n} · ${group} · ${dayName(day)}`), nav);
   app.append(tiles([
     ["Length", mmss(p.dur), p.kill ? "kill" : `boss at ${p.boss != null ? p.boss.toFixed(1) : "–"}%`],
     ["Ended", p.kill ? "Kill" : p.wipe ? mmss(p.wipe.t) : "–", p.wipe ? `${p.wipe.label}${p.wipe.culprits.length ? ` · ${p.wipe.culprits.map(c => c + shareOf(p.wipe.shares, c)).join(", ")}` : ""}` : ""],
@@ -2114,7 +2238,7 @@ function playerSummary(name) {
   const far = pulls.reduce((a, q) => !a || q.dur > a.dur ? q : a, null);
   const farMech = far && Object.entries(B.mech_start).filter(([m, t]) => m !== "other" && t <= far.dur).sort((a, c) => c[1] - a[1])[0];
   const last = rs[rs.length - 1];
-  app.append(el("h1", {}, name), el("p", { class: "lede" }, ...jobMarks(jobs.map(([j]) => j)), ` · ${rs.length} night${rs.length > 1 ? "s" : ""}, ${dayName(rs[0].day)} to ${dayName(last.day)}. Latest: `,
+  app.append(el("h1", {}, name, p1Tag()), el("p", { class: "lede" }, ...jobMarks(jobs.map(([j]) => j)), ` · ${rs.length} night${rs.length > 1 ? "s" : ""}, ${dayName(rs[0].day)} to ${dayName(last.day)}. Latest: `,
     el("a", { href: `#/day/${last.day}/${encodeURIComponent(last.group)}/${encodeURIComponent(name)}` }, `${dayName(last.day)} ${last.group}`), "."));
   app.append(tiles([
     ["Pulls", num(P), `${rs.length} night${rs.length > 1 ? "s" : ""} · ${(sum(pulls.map(q => q.dur)) / 3600).toFixed(1)} hours in combat`],
@@ -2425,7 +2549,7 @@ function playersPage() {
   const app = document.getElementById("app");
   const find = el("input", { type: "search", class: "filter", placeholder: "Find a player", "aria-label": "Find a player", autocomplete: "off" });
   app.append(heading("h1", "Players", "Mistakes and wipes per pull count each mistake in full or the player's share of it, as on the scorecard. The arrow after the mistakes' dot compares their latest night with their earlier ones: ▲ more, ▼ fewer (20% and 0.05 per pull or more apart), ▸ about the same. Jobs · vs Clears: every job they played, most played first, with its rDPS over 0:00–2:00 (the best quarter of their clean pulls) against clearers on the job, from the latest night they played it with a clean pull; a job without clears (Bard) against our other players on it instead (its entry says so on hover); * one or two to compare with; – no clean pull on the job. The column sorts by their most played job with a value. Every header sorts its column."),
-    el("p", { class: "lede" }, `${rows.length} players over ${days().length} raid days, the most recent first. Pick one for their summary over all raid days.`),
+    el("p", { class: "lede" }, `${rows.length} players over ${days().length} raid days, the most recent first, counting their P1 (Athena) pulls. Pick one for their summary over all raid days.`),
     el("p", {}, find));
   const trs = rows.map(x => { const tr = linkRow([x.name, dpsCell(x.dps), String(x.ns.length), x.pulls ? num(x.pulls) : "–",
       x.mr != null ? el("span", {}, x.mr.toFixed(2), gradeChip(grade("mistakes", x.mr)), mistakeTrend(x)) : "–", x.wr != null ? el("span", {}, pct(x.wr), gradeChip(grade("wipes", x.wr))) : "–",
@@ -2633,6 +2757,7 @@ async function adminPage() {
 // the report list and the FFLogs search as tabs, the list first; the open tab stays across the 15-second redraws and
 // for the rest of the visit
 let adminTab = 0;
+const p2Count = n => n ? el("div", { class: "note" }, `+ ${n} in P2`) : "";   // the Pulls columns count P1
 function adminTabs(panes) {
   const panels = panes.map(([, box]) => el("div", { class: "tabpanel", role: "tabpanel" }, box));
   const tabs = el("div", { class: "tabs", role: "tablist", "aria-label": "Reports" }, panes.map(([label], k) =>
@@ -2715,7 +2840,7 @@ function foundReports(q, act) {
       return el("tr", { class: r.site || r.same ? "muted" : null },
         el("td", {}, time(r.start), recent ? el("div", { class: "note" }, `last pull ${time(r.end)}`) : ""),
         el("td", {}, fflogsLink(r.code), el("div", { class: "note" }, [r.title, r.owner, r.visibility !== "public" ? r.visibility : null].filter(Boolean).join(" · "))),
-        el("td", { class: "num" }, `${r.pulls}`, r.kills ? el("div", { class: "note" }, `${r.kills} kill${r.kills > 1 ? "s" : ""}`) : ""),
+        el("td", { class: "num" }, `${r.pulls}`, p2Count(r.pulls2), r.kills ? el("div", { class: "note" }, `${r.kills} kill${r.kills > 1 ? "s" : ""}`) : ""),
         el("td", {}, `${r.ours.length} of ${r.players}`, who.length ? el("div", { class: "note names" }, who.map((n, i) => [i ? ", " : "", el("span", { class: "nm" }, r.asked.includes(n) ? el("b", {}, n) : n)]).flat()) : ""),
         el("td", {}, status));
     }))));
@@ -2750,7 +2875,7 @@ function reportTable(src, act) {
       return el("tr", { class: gone ? "muted" : null },
         el("td", {}, r.day ? dayName(r.day) : "–"), el("td", {}, g, " ", save),
         el("td", {}, fflogsLink(r.code), onSite ? [" · ", el("a", { href: `#/day/${r.day}/${encodeURIComponent(r.group_name)}` }, "on the site")] : ""),
-        el("td", { class: "num" }, r.pulls != null ? String(r.pulls) : "–"), state,
+        el("td", { class: "num" }, r.pulls != null ? String(r.pulls) : "–", p2Count((((DATA.reports || {})[r.code] || {}).pallas || {}).pulls_total)), state,
         el("td", {}, el("div", { class: "actions" },
           el("button", { type: "button", class: "small", disabled: gone, on: { click: () => upd(r.code, { live_until: live ? new Date().toISOString() : new Date(now + 6 * 3600e3).toISOString() }) } }, live ? "Stop watching" : "Watch 6 h"),
           el("button", { type: "button", class: "small", disabled: gone, on: { click: () => upd(r.code, { rebuild_at: new Date().toISOString() }) } }, "Rebuild"),
@@ -2857,7 +2982,7 @@ function route(keepScroll = false) {   // keepScroll: redraw the same page in pl
 function draw() {   // the page the hash names, from what DATA holds
   const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   const open = (parts[0] === "rotations" || parts[0] === "gear") && DATA && DATA.rotations, app = document.getElementById("app");
-  if (!DATA || (!reports().length && !open)) { app.append(el("h1", {}, "No data yet"), el("p", { class: "lede" }, "Run build_site.py with some report links, then reload.")); return; }
+  if (!DATA || (!allReports().length && !open)) { app.append(el("h1", {}, "No data yet"), el("p", { class: "lede" }, "Run build_site.py with some report links, then reload.")); return; }
   if (parts[0] === "rotations" && parts.length === 1) rotationsPage();
   else if (parts[0] === "rotations" && parts.length === 2) rotationJobPage(parts[1]);
   else if (parts[0] === "rotations" && parts.length === 3) rotationPage(parts[1], parts[2]);
@@ -2871,7 +2996,7 @@ function draw() {   // the page the hash names, from what DATA holds
   else if (parts[0] === "players" && parts.length === 1) playersPage();
   else if (parts[0] === "player" && parts.length === 2) playerSummary(parts[1]);
   else home();
-  if (parts[0] === "day" && (parts.length === 3 || parts.length === 4 && parts[3] !== "pulls") || parts[0] === "player") sectionLinks(app);
+  if (!parts.length || parts[0] === "day" && (parts.length === 2 || parts.length === 3 || parts.length === 4 && parts[3] !== "pulls") || parts[0] === "player") sectionLinks(app);
 }
 // "On this page": links to a long page's sections (its h2s), between its title and its tiles
 function sectionLinks(app) {
@@ -2880,7 +3005,7 @@ function sectionLinks(app) {
   const links = hs.map((h, i) => { h.id = h.id || `s-${i}`;
     return el("a", { href: `#${h.id}`, on: { click: e => { e.preventDefault(); h.scrollIntoView({ behavior: "smooth" }); } } }, h.firstChild.textContent.trim()); });
   const nav = el("nav", { class: "sections", "aria-label": "On this page" }, el("span", { class: "muted" }, "On this page:"), ...links);
-  const at = app.querySelector(".kpis");
+  const at = app.querySelector("h2.phase, .kpis");
   if (at) at.before(nav); else app.querySelector("h1").after(nav);
 }
 function setupTheme() {
