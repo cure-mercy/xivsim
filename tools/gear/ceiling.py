@@ -357,10 +357,25 @@ def measured(jobkey, log=lambda m: None):
 
 # -------------------------------------------------------------------------------------------------------- export
 
+POT_S, POT_RECAST, POT_FROM = 30, 270, -2    # s: a tincture's length and recast; the first one goes up to 2 s before the pull
+
+
+def tinctures(damage, until, gain):
+    """Where two tinctures add the most to a rotation as it stands, searching nothing: ([when], what they add).
+    damage[t]: its damage from the pull to second t. Each adds `gain` of what is dealt in its 30 s. The rotation isn't
+    moved around them, so this is a little low; it is also what the clears do (one at the pull, one after Athena's
+    return, where they use any)."""
+    at = lambda t: damage[min(max(t, 0), until)]
+    worth_at = {t: gain * (at(t + POT_S) - at(t)) for t in range(POT_FROM, until)}
+    best = max(((a, b) for a in worth_at for b in range(a + POT_RECAST, until)), key=lambda x: worth_at[x[0]] + worth_at[x[1]])
+    return list(best), sum(worth_at[t] for t in best)
+
+
 def full_ceiling(jobkey, log=print):
     """The job's ceiling over the whole phase, for the site's whole-P1 chart: the combined optimum's rotation at its set
     (nDPS over 0:00 to the clears' median kill; lo / hi: crit and direct-hit luck alone, one standard deviation), its
-    nDPS in each phase, and `tail`: its damage from the last phase's start to each second after it."""
+    nDPS in each phase, and `tail`: its damage from the last phase's start to each second after it. `pots`: what two
+    tinctures add to it (`ndps`) and when they go (`at`), for the chart of whole kills; nothing else here has them."""
     dps = bis._rot()
     b = json.loads((CACHE / f"bis_{jobkey}.json").read_text(encoding="utf-8"))
     J, speed, params = jobkey.upper(), b["speed"], b["params"]
@@ -373,7 +388,11 @@ def full_ceiling(jobkey, log=print):
     last = phases[-1]["start"]
     log(f"{J}: ceiling 0:00-{T // 60}:{T % 60:02d} {ceiling:,.0f} nDPS, crit / direct-hit luck +-{sd:,.0f} ({sd / ceiling:.2%}); "
         f"by phase " + " ".join(f"{p['ndps']:,}" for p in phases))
+    from scorecard import POT
+    when, more = tinctures([to(t) for t in range(T + 1)], T, 1 / (1 - POT["dps"]) - 1)
+    log(f"     two tinctures at {', '.join(str(t) for t in when)} s: +{more / T:,.0f} nDPS ({more / T / ceiling:.2%})")
     return dict(ceiling=round(ceiling), sd=round(sd), lo=round(ceiling - sd), hi=round(ceiling + sd), window=T, phases=phases,
+                pots=dict(at=when, ndps=round(more / T)),
                 tail=[[t, round(to(t) - to(last))] for t in range(math.ceil(last), T + 1)])
 
 

@@ -9,8 +9,8 @@
    lower-gear runs are dropped.
 3. Takes rDPS, nDPS and GCD uptime over 0:00-2:00 for each player still alive at 2:00, removes the damage
    gained from tinctures (Medicated: +10.57% damage for DPS and healers, +10.42% for tanks, over its window),
-   and averages per distinct player, then per job, over every clear without The Echo. The same rDPS over the whole kill
-   (`whole`), of the players who lived through it, is for the rotation pages' whole-P1 chart.
+   and averages per distinct player, then per job, over every clear without The Echo. The rDPS over the whole kill
+   (`whole`), tinctures left in, of the players who lived through it, is for the rotation pages' whole-P1 chart.
 
 A full rebuild over two years reads several thousand report pages and can take an hour or more of API
 budget; the script waits out the hourly rate limit on its own. Progress is cached in .cache/benchmark/.
@@ -20,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import acts, fflogs
-from scorecard import POT, ROLE, ROLES, P1, SAVAGE, LAST_PHASE_S, WINDOWS, tincture_dps
+from scorecard import POT, ROLE, ROLES, P1, SAVAGE, LAST_PHASE_S, WINDOWS
 
 HERE = Path(__file__).resolve().parent
 CACHE = fflogs.CACHE / "benchmark"
@@ -192,24 +192,13 @@ def kill_whole(k):
     return cached(f"whole_{k['code']}_{k['fight']}", get)
 
 
-def kill_medicated(k):
-    """{player: [[from, to], ...]}: when they were under a tincture, seconds from the pull (the bands cached with
-    kill_phases' tables)."""
-    kill_phases(k)
-    d = json.loads((CACHE / f"phases_{k['code']}_{k['fight']}.json").read_text())
-    out = collections.defaultdict(list)
-    for a in d["pots"]:
-        if a.get("type") in ROLE: out[a["name"]] += [[(b["startTime"] - d["start"]) / 1000, (b["endTime"] - d["start"]) / 1000] for b in a.get("bands", [])]
-    return out
-
-
 def kill_players_whole(k):
-    """Per player in one kill: pot-stripped rDPS over the whole of it; players who died in it left out."""
+    """Per player in one kill: rDPS over the whole of it as played, tinctures left in; players who died in it left out."""
     w = kill_whole(k)
     if not w: print(f"  {k['code']} #{k['fight']}: archived, no whole-kill table", file=sys.stderr); return []
-    med, act = kill_medicated(k), kill_acts(k)
+    kill_phases(k)      # (fills the cache the deaths come from)
     dead = {x["name"] for x in json.loads((CACHE / f"phases_{k['code']}_{k['fight']}.json").read_text())["deaths"]}
-    return [dict(name=y["name"], job=y["type"], rdps=y["totalRDPS"] / w["dur"] - tincture_dps(act, med.get(y["name"]), y["name"], 0, w["dur"]))
+    return [dict(name=y["name"], job=y["type"], rdps=y["totalRDPS"] / w["dur"])
             for y in w["whole"] if y["type"] in ROLE and y["name"] not in dead]
 
 
@@ -419,7 +408,7 @@ def phases(kills, echo_kills=()):
 def build(kills):
     res = {"built": datetime.date.today().isoformat(), "pools": {},
            "method": "Savage P1 (Athena) clears from FFLogs, level 90, no level-92+ abilities, logger main stat 3400-3560 (capped gear). "
-                     "rDPS/nDPS over 0:00-2:00 (and rDPS over the whole kill) with pots stripped (+10.57% DPS/healer, +10.42% tank for the Medicated window); deaths before 2:00 "
+                     "rDPS over the whole kill as played; rDPS/nDPS over 0:00-2:00 with pots stripped (+10.57% DPS/healer, +10.42% tank for the Medicated window); deaths before 2:00 "
                      "excluded. Job values are averages of distinct players over all clears. "
                      "Kills with The Echo (+20% damage) count for casts and timing only, not for damage, HP or kill time, except "
                      "that a job with fewer than three other players also gets its Echo clears, damage divided by 1.2.",

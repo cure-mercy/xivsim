@@ -140,7 +140,7 @@ def ours_by_job(reports, rotations):
             job, pulls = p["job"], p.get("clean_pulls") or []
             o = out.setdefault(job, {"rdps": [], "given": [], "players": 0, "own": [], "kills": [], "kill_players": 0, "phases": {}})
             for k in p.get("kill_pulls") or []:
-                o["kills"].append({x: k[x] for x in ("rdps", "dur", "clean")}); killers.setdefault(job, set()).add(p["name"])
+                o["kills"].append({x: k[x] for x in ("rdps", "dur", "clean", "pots")}); killers.setdefault(job, set()).add(p["name"])
             for ph in p.get("phases") or []:
                 if not ph.get("each"): continue
                 o["phases"].setdefault(ph["window"], {"pulls": [], "players": 0})["pulls"] += ph["each"]

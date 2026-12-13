@@ -457,11 +457,13 @@ role (melee, physical ranged, magical ranged) with job icons and ordered by expe
   ceiling is an expected value (average crits, direct hits and procs), so single pulls beat it on luck: our best pulls
   reach 0.99-1.085 of their own ceiling, medians 0.87-0.98. Summoner's top clear sits ~3% over the band, whose top is our
   stronger Summoner's conversion (our two convert 21% apart): better gear than ours.
-- **The whole-P1 view** (`killsCard`), rDPS with tinctures taken out: a dot per player and P1 kill of ours over the whole
+- **The whole-P1 view** (`killsCard`), rDPS as played, tinctures left in (the user's call, 2026-12-14; the 0:00-2:00 view
+  and the phases take them out): a dot per player and P1 kill of ours over the whole
   kill, filled without a death or Damage Down of theirs in it and hollow otherwise, a box over a job's clean ones from
   five on (`BOX_MIN`), and "no kill of ours yet" for a job without one; the clears' players over their whole kills, those
   who died left out (`pools.clears.whole` in `benchmark.json`); and the ceiling over 0:00-7:29, `bis_site.json`'s `full`
-  plus the credit for buffs given over the whole phase (as the table's best rDPS adds it). Its band is crit and
+  plus two tinctures (`full.pots`, `tools/gear/README.md`) and the credit for buffs given over the whole phase (as the
+  table's best rDPS adds it). Its band is crit and
   direct-hit luck alone: the procs of Monk, Bard, Dancer and Red Mage are not drawn over the whole phase, which would
   take hours. Kills run from 7:07 to 7:37 against the ceiling's 7:29, each with the 44 s without Athena, so the DPS are
   not quite like for like; the help text says so. Jobs keep the 0:00-2:00 view's order.

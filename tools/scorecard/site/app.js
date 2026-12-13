@@ -1950,10 +1950,10 @@ function killSpread(jobs) {
   const cl = DATA.benchmark.pools.clears.whole || {};
   return jobs.filter(fullCeil).map(job => {
     const o = oursOf(job), kills = [...(o.kills || [])].sort((a, c) => c.rdps - a.rdps), s = kills.filter(k => k.clean).map(k => k.rdps).reverse();
-    const f = fullCeil(job), e = expectedRdps(job), b = DATA.rotations[job].bis;
+    const f = fullCeil(job), e = expectedRdps(job), b = DATA.rotations[job].bis, pot = f.pots ? f.pots.ndps : 0, up = 1 + pot / f.ceiling;
     return { job, role: DATA.rotations[job].role || "Melee", n: s.length, players: o.kill_players || 0, s, box: boxOf(s), kills,
       hollow: kills.filter(k => !k.clean).map(k => k.rdps),
-      top: { value: f.ceiling + e.credit, ndps: f.ceiling, credit: e.credit, g120: e.g120, ratio: e.ratio, from: e.from, lo: f.lo + e.credit, hi: f.hi + e.credit, sd: f.sd, gcd: b.gcd, bis: b },
+      top: { value: f.ceiling + pot + e.credit, ndps: f.ceiling, pot, potAt: f.pots ? f.pots.at : [], credit: e.credit, g120: e.g120, ratio: e.ratio, from: e.from, lo: f.lo * up + e.credit, hi: f.hi * up + e.credit, sd: f.sd * up, gcd: b.gcd, bis: b },
       clears: cl[job] ? cl[job].rdps_each : [], clearsMean: cl[job] ? cl[job].rdps : null };
   });
 }
@@ -2072,7 +2072,8 @@ function jobsCard2(jobs) {
 function killsCard(jobs) {
   const rows = killSpread(jobs), lanes = jobLanes(rows), w = `0:00–${mmss(fullCeil(rows[0].job).window)}`, times = rows.flatMap(r => r.kills.map(k => k.dur));
   for (const r of rows) if (!r.kills.length) r.none = "no kill of ours yet";
-  const how = k => k.clean ? "clean" : "with a death or Damage Down", lasted = times.length ? `${mmss(Math.min(...times))} to ${mmss(Math.max(...times))}` : "";
+  const potted = k => k.pots == null ? "" : k.pots ? `, ${k.pots} tincture${k.pots > 1 ? "s" : ""}` : ", no tincture";
+  const how = k => (k.clean ? "clean" : "with a death or Damage Down") + potted(k), lasted = times.length ? `${mmss(Math.min(...times))} to ${mmss(Math.max(...times))}` : "";
   const unit = r => `${r.kills.length} kill${r.kills.length === 1 ? "" : "s"}, ${r.players} player${r.players === 1 ? "" : "s"}`;
   const tip = r => [
     ...(r.box ? [[num(r.box.med), `our median clean kill, ${pct(r.box.med / r.top.value)} of the ceiling`, "k-median"], [`${num(r.box.q1)}–${num(r.box.q3)}`, "middle half of our clean kills", "k-box"],
@@ -2082,7 +2083,9 @@ function killsCard(jobs) {
         ...(r.kills.length > 6 ? [[`+${r.kills.length - 6}`, "more kills, in the table", "k-none"]] : [])]
       : [["–", "no kill of ours on this job yet", "k-none"]]),
     [num(r.top.value), `ceiling ${w} (best-in-slot gear at its best GCD, ${r.top.gcd.toFixed(2)} s${r.top.bis.hasted != null ? `, ${r.top.bis.hasted.toFixed(2)} s hasted` : ""})`, "k-ceil"],
-    ...(r.top.credit ? [[num(r.top.ndps), "of it nDPS", "k-none"], [`+${num(r.top.credit)}`, `buffs given: ${r.top.from === "ours" ? "our median" : "the clears' mean"} over 0:00–2:00, ${num(r.top.g120)}, × ${r.top.ratio.toFixed(2)} for the whole of P1`, "k-none"]] : []),
+    ...(r.top.credit || r.top.pot ? [[num(r.top.ndps), "of it nDPS without tinctures", "k-none"]] : []),
+    ...(r.top.pot ? [[`+${num(r.top.pot)}`, `two tinctures, at ${r.top.potAt.map(t => mmss(Math.max(0, t))).join(" and ")}`, "k-none"]] : []),
+    ...(r.top.credit ? [[`+${num(r.top.credit)}`, `buffs given: ${r.top.from === "ours" ? "our median" : "the clears' mean"} over 0:00–2:00, ${num(r.top.g120)}, × ${r.top.ratio.toFixed(2)} for the whole of P1`, "k-none"]] : []),
     [`±${num(r.top.sd)}`, `crit and direct-hit luck, one standard deviation${r.top.bis.procs ? "; proc luck not in it" : ""}`, "k-band"],
     ...(r.clears.length ? [[num(r.clearsMean), `clears' mean over their whole kills, ${r.clears.length} player${r.clears.length > 1 ? "s" : ""}: ${r.clears.map(v => kfmt(v)).join(" · ")}`, "k-clear"]] : [["–", "no clears of this job in the benchmark", "k-clear"]])];
   const drawn = rows.filter(r => r.top.bis.procs).map(r => jobName(r.job));
@@ -2095,11 +2098,11 @@ function killsCard(jobs) {
     ...(anyBox ? [el("span", {}, key(null, "width:16px;height:10px;border-radius:2px;background:var(--series)"), "our players' clean kills: middle half, median, whiskers")] : []),
     el("span", {}, key(null, "width:8px;height:8px;border-radius:50%;background:var(--series)"), "one of our kills, clean"),
     el("span", {}, key("hollow-key"), "one of our kills, with a death or Damage Down"),
-    el("span", {}, key(null, "width:2px;height:14px;background:var(--ink)"), `ceiling ${w}, best-in-slot gear`),
+    el("span", {}, key(null, "width:2px;height:14px;background:var(--ink)"), `ceiling ${w}, best-in-slot gear, two tinctures`),
     el("span", {}, key("ceil-band-key", "width:16px;height:12px;border-radius:2px"), "crit and direct-hit luck, two pulls in three"),
     el("span", {}, key(null, "width:8px;height:8px;border-radius:50%;background:var(--muted)"), "clears' players")];
   const a = awayOf(fightOf(rows[0].job));
-  return card("Our players against the ceiling and the clears", info(`All rDPS over the whole of P1, tinctures removed. Blue dots: one per player and kill of ours (no Echo), over that whole kill; filled when the player had no death and no Damage Down in it, hollow otherwise. A job gets a box over its clean kills once there are ${BOX_MIN}. Tick: the ceiling, the optimizer's best rotation for ${w} with best-in-slot gear, materia and food, nDPS, plus the credit for buffs given over the whole of P1. Band: crit and direct-hit luck alone, one standard deviation either side${drawn.length ? `; the luck of random procs (${drawn.join(", ")}) is not in it, so their real spread is wider` : ""}. Grey dots: the benchmark clears' players, each one's mean over their whole kills, without those who died. Kills are not quite like for like: ${lasted ? `ours took ${lasted}, ` : ""}the ceiling runs to ${w.slice(5)}, the clears' median kill${a ? `, and Athena can't be hit for ${Math.round(a[1] - a[0])} s in each, which weighs more on a shorter kill; a kill can also end just after a burst or just before one` : ""}. Jobs keep the 0:00–2:00 view's order; click one for its rotations.`),
+  return card("Our players against the ceiling and the clears", info(`All rDPS over the whole of P1, as played: tinctures are left in, unlike in the 0:00–2:00 view. Hover a job for how many each kill of ours had (in the clears about half the players used none). Blue dots: one per player and kill of ours (no Echo), over that whole kill; filled when the player had no death and no Damage Down in it, hollow otherwise. A job gets a box over its clean kills once there are ${BOX_MIN}. Tick: the ceiling, the optimizer's best rotation for ${w} with best-in-slot gear, materia and food, nDPS, with two tinctures where they add the most to it (the rotation itself is not changed for them, so they could add a little more), plus the credit for buffs given over the whole of P1. Band: crit and direct-hit luck alone, one standard deviation either side${drawn.length ? `; the luck of random procs (${drawn.join(", ")}) is not in it, so their real spread is wider` : ""}. Grey dots: the benchmark clears' players, each one's mean over their whole kills, without those who died. Kills are not quite like for like: ${lasted ? `ours took ${lasted}, ` : ""}the ceiling runs to ${w.slice(5)}, the clears' median kill${a ? `, and Athena can't be hit for ${Math.round(a[1] - a[0])} s in each, which weighs more on a shorter kill; a kill can also end just after a burst or just before one` : ""}. Jobs keep the 0:00–2:00 view's order; click one for its rotations.`),
     spreadChart(rows, lanes, tip, "Our players' rDPS per job over whole kills against the ceiling and the clears"), table, legend);
 }
 

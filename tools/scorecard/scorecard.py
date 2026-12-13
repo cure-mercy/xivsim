@@ -808,15 +808,15 @@ def analyse(group, data, bench):
                 if b <= cutoff and not any(s < b and e > a for s, e, _, _ in down.get(y["name"], [])):
                     wsamples[(y["name"], y["job"], wname)].append(dict(y, pull=n, end=b, bare=y["ndps"] - (tincture_dps(act, med.get(y["name"]), y["name"], a, b) if act else 0)))
                     pphase[(y["name"], y["job"], n)].append((wname, y["ndps"], b - a))
-        # a kill, the whole of it: rDPS with tinctures taken out, and whether the player went through it without a death
-        # or Damage Down
+        # a kill, the whole of it: rDPS as played, tinctures left in (the user's call, 2026-12-14; `pots`: how many), and
+        # whether the player went through it without a death or Damage Down
         if f.get("kill") and str(f["id"]) not in echo:
             hurt = {x.get("targetID") for x in data["deaths"] + [x for x in data["debuffs"] if x.get("abilityGameID") == DD and x["type"] in ("applydebuff", "refreshdebuff")]
                     if f["startTime"] <= x["timestamp"] <= f["endTime"]}
             ids = {names[i]: i for i in f["friendlyPlayers"] if i in names}
             for y in data.get("kills", {}).get(str(f["id"]), []):
-                pot = tincture_dps(act, med.get(y["name"]), y["name"], 0, dur) if act else 0
-                kill_rows[(y["name"], y["job"])].append(dict(n=n, dur=round(dur, 1), rdps=round(y["rdps"] - pot), ndps=round(y["ndps"] - pot),
+                kill_rows[(y["name"], y["job"])].append(dict(n=n, dur=round(dur, 1), rdps=round(y["rdps"]), ndps=round(y["ndps"]),
+                                                             pots=sum(hi > 0 for _, hi in med.get(y["name"], [])),
                                                              given=round(y["given"]), clean=ids.get(y["name"]) not in hurt))
     # damage lost to deaths, valued at the player's own rDPS in that phase of the fight
     rate = {}

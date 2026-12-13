@@ -133,7 +133,7 @@ without a word. Black Mage's grid, every tier from
   pulls as one SD either side, but lopsided like proc luck. Other jobs: ceiling ± spread. Draws cached in
   `.cache/procs/` (delete after a job model changes; ~1.5 h for the four jobs at 400 draws).
 
-**The whole phase** (`full` in each job's entry; `--full` redoes only it, 20 s for all jobs, and leaves the 0:00-2:00 part
+**The whole phase** (`full` in each job's entry; `--full` redoes only it, ~80 s for all jobs, and leaves the 0:00-2:00 part
 alone): the combined optimum's own whole-phase rotation, replayed from `.cache/rot/` and priced at its set over 449 s, so
 nothing is searched. With it:
 
@@ -143,6 +143,11 @@ nothing is searched. With it:
   The phases add up to the whole, the running total never falls, and nothing lands while Athena is away
   (`scratch/p1-chart/cutcheck.py`);
 - `tail`: its damage from the start of Superchain IIB to each second after it, for kills before 7:29;
+- `pots`: what two tinctures add (`tinctures`), for the chart of whole kills, which leaves them in (the user's call,
+  2026-12-14, without a search of its own): the 30 s stretches, at least 270 s apart and the first up to 2 s before the
+  pull, in which the rotation as it stands deals most, times a tincture's +10.57%. +1.8% to +2.4% a job, nearly always at
+  the pull and in the burst at ~6:05, as the clears use them. The rotation is not moved around them, so a little low. The
+  table below and everything else here is without;
 - the band: crit and direct-hit luck alone, for every job (0.9-2.0% one SD). Drawing the four jobs' procs over the whole
   phase is left out.
 

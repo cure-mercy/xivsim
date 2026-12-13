@@ -341,117 +341,117 @@
    },
    "whole": {
     "BlackMage": {
-     "rdps": 12310,
+     "rdps": 12484,
      "echo_corrected": false,
      "rdps_each": [
-      11959,
-      12085,
       12245,
-      12951
+      12253,
+      12423,
+      13017
      ]
     },
     "Warrior": {
-     "rdps": 7556,
+     "rdps": 7656,
      "echo_corrected": false,
      "rdps_each": [
-      7085,
-      7460,
+      7246,
       7524,
-      7741,
-      7971
+      7552,
+      7880,
+      8079
      ]
     },
     "Paladin": {
-     "rdps": 7856,
+     "rdps": 7935,
      "echo_corrected": false,
      "rdps_each": [
-      7057,
-      8014,
-      8051,
+      7214,
+      8077,
+      8145,
       8303
      ]
     },
     "Dancer": {
-     "rdps": 11125,
+     "rdps": 11203,
      "echo_corrected": false,
      "rdps_each": [
-      10269,
-      10673,
-      10904,
+      10478,
+      10889,
       10931,
+      11013,
       11115,
-      11178,
+      11269,
       11743,
       12186
      ]
     },
     "Reaper": {
-     "rdps": 11290,
+     "rdps": 11345,
      "echo_corrected": true,
      "rdps_each": [
       9909,
-      11938,
-      12024
+      12024,
+      12102
      ]
     },
     "Astrologian": {
-     "rdps": 6677,
+     "rdps": 6740,
      "echo_corrected": false,
      "rdps_each": [
-      5832,
-      6335,
-      6669,
+      5923,
+      6424,
+      6713,
       6904,
-      6937,
-      7386
+      7033,
+      7440
      ]
     },
     "Ninja": {
-     "rdps": 11284,
+     "rdps": 11568,
      "echo_corrected": false,
      "rdps_each": [
-      10510,
-      10907,
-      12435
+      10770,
+      11163,
+      12771
      ]
     },
     "Sage": {
-     "rdps": 6180,
+     "rdps": 6194,
      "echo_corrected": true,
      "rdps_each": [
       5823,
       6092,
-      6625
+      6667
      ]
     },
     "WhiteMage": {
-     "rdps": 5692,
+     "rdps": 5782,
      "echo_corrected": true,
      "rdps_each": [
-      5057,
-      5729,
-      6291
+      5131,
+      5837,
+      6379
      ]
     },
     "DarkKnight": {
-     "rdps": 6922,
+     "rdps": 7044,
      "echo_corrected": false,
      "rdps_each": [
-      6296,
-      6630,
+      6490,
+      6827,
       6971,
       7103,
-      7112,
-      7420
+      7339,
+      7536
      ]
     },
     "Dragoon": {
-     "rdps": 11703,
+     "rdps": 11881,
      "echo_corrected": true,
      "rdps_each": [
-      11250,
-      11768,
-      12091
+      11331,
+      12058,
+      12255
      ]
     },
     "Pictomancer": {
@@ -463,69 +463,69 @@
      ]
     },
     "Scholar": {
-     "rdps": 6212,
+     "rdps": 6258,
      "echo_corrected": false,
      "rdps_each": [
-      5348,
-      5855,
-      5984,
+      5411,
+      5907,
       6011,
+      6078,
       6826,
-      7248
+      7315
      ]
     },
     "Samurai": {
-     "rdps": 12140,
+     "rdps": 12240,
      "echo_corrected": true,
      "rdps_each": [
-      11981,
       12218,
-      12220
+      12248,
+      12252
      ]
     },
     "Monk": {
-     "rdps": 12470,
+     "rdps": 12555,
      "echo_corrected": false,
      "rdps_each": [
-      11829,
+      12085,
       12527,
       12573,
       12574,
-      12845
+      13013
      ]
     },
     "Summoner": {
-     "rdps": 11083,
+     "rdps": 11216,
      "echo_corrected": true,
      "rdps_each": [
-      10304,
-      11862
+      10432,
+      12001
      ]
     },
     "Viper": {
-     "rdps": 11222,
+     "rdps": 11301,
      "echo_corrected": false,
      "rdps_each": [
-      10664,
+      10901,
       11139,
       11864
      ]
     },
     "RedMage": {
-     "rdps": 10776,
+     "rdps": 10813,
      "echo_corrected": true,
      "rdps_each": [
       9833,
-      10965,
+      11075,
       11530
      ]
     },
     "Gunbreaker": {
-     "rdps": 7157,
+     "rdps": 7168,
      "echo_corrected": true,
      "rdps_each": [
       6521,
-      7458,
+      7490,
       7493
      ]
     },
@@ -542,7 +542,7 @@
    "given_ratio_full_all": 0.961
   }
  },
- "method": "Savage P1 (Athena) clears from FFLogs, level 90, no level-92+ abilities, logger main stat 3400-3560 (capped gear). rDPS/nDPS over 0:00-2:00 (and rDPS over the whole kill) with pots stripped (+10.57% DPS/healer, +10.42% tank for the Medicated window); deaths before 2:00 excluded. Job values are averages of distinct players over all clears. Kills with The Echo (+20% damage) count for casts and timing only, not for damage, HP or kill time, except that a job with fewer than three other players also gets its Echo clears, damage divided by 1.2.",
+ "method": "Savage P1 (Athena) clears from FFLogs, level 90, no level-92+ abilities, logger main stat 3400-3560 (capped gear). rDPS over the whole kill as played; rDPS/nDPS over 0:00-2:00 with pots stripped (+10.57% DPS/healer, +10.42% tank for the Medicated window); deaths before 2:00 excluded. Job values are averages of distinct players over all clears. Kills with The Echo (+20% damage) count for casts and timing only, not for damage, HP or kill time, except that a job with fewer than three other players also gets its Echo clears, damage divided by 1.2.",
  "kills": [
   {
    "code": "Za342LyX8HgdFqNW",
