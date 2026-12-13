@@ -4,7 +4,7 @@ groups' clears (benchmark.json), the damage lost to deaths, and damage per phase
 
 build_site.py is the command that uses it. Needs .fflogs_v2 at the repository root (see fflogs.py).
 """
-import collections, datetime, json, statistics as st, sys
+import collections, datetime, json, math, statistics as st, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -68,6 +68,7 @@ LABELS = {
     "pall.wf.line": "Palladion White Flame line", "pall.wf.both": "Both Palladion White Flame lasers on one player",
     "pall.wf.undecided": "Palladion White Flame undecided (both blamed)", "pall.wf.baiter_dead": "Palladion White Flame (baiter dead)",
     "pall.puddle": "Palladion puddle", "pall.ultima.short": "Theos's Ultima a sharer short",
+    "sc2.tilt": "Superchain II cleave tilted (Athena not facing north)",
     # Superchain IIA and IIB (the Dialogos family after IIA under Dialogos below)
     "sc2.purple": "Superchain II purple pair", "sc2.purple.undecided": "Superchain II purple pair undecided (both blamed)",
     "sc2.purple.dead": "Superchain II purple pair (a sharer dead)", "sc2.orange": "Superchain II orange cone overlap",
@@ -437,15 +438,17 @@ def fetch_pall(data):
 SC2_WINDOW = (365, 436)   # seconds into the pull: Superchain IIA from its pairs (~367.5 s) through IIB's last spread (~433.5 s)
 SC2_NEAR = 1.5            # positions are kept this close (s) to a cast below: the rules read nobody's place at other times
 SC2_CASTS = ("Superchain Emission", "Superchain Radiation", "Superchain Burst")
-SC2_VERSION = 1           # bumped when sc2_compact changes: caches holding another are fetched again
+SC2_VERSION = 2           # bumped when sc2_compact changes: caches holding another are fetched again
 SC2_EVENTS = '''%s:events(fightIDs:[%d],startTime:%d,endTime:%d,dataType:All,hostilityType:%s,includeResources:true,limit:10000){data nextPageTimestamp}'''
 
 
 def sc2_compact(f, events, abilities):
     """One pull's Superchain IIA and IIB, for the classifier (Pull.sc2): {casts: [[t, "Emission", "Radiation" or "Burst",
     source instance, x, y]] (the cones' source is sometimes a cluster's stale spot, the green orbs' never is), pos: [[t,
-    player id, x, y]] around them}, times in seconds from the pull. The damage events hold only the hit players'
+    player id, x, y]] around them, wings: [[t, ability id, Athena's facing in degrees (0 = east, 90 = south), x, y]] (each
+    Trinity of Souls cleave)}, times in seconds from the pull. The damage events hold only the hit players'
     positions, so where a missing partner stood needs these."""
+    wings = []
     players, seen, casts, pos = set(f["friendlyPlayers"]), set(), [], []
     xy = lambda r: (round((r["x"] - 10000) / 100, 2), round((r["y"] - 10000) / 100, 2)) if r and "x" in r else None
     for e in events:
@@ -455,10 +458,12 @@ def sc2_compact(f, events, abilities):
         t, nm = round((e["timestamp"] - f["startTime"]) / 1000, 3), abilities.get(str(e.get("abilityGameID")))
         if e["type"] == "cast" and nm in SC2_CASTS and e.get("sourceID") not in players and (p := xy(e.get("sourceResources"))):
             casts.append([t, nm.split()[1], e.get("sourceInstance"), *p])
+        if e["type"] == "cast" and nm == "Trinity of Souls" and e.get("sourceID") not in players and (p := xy(e.get("sourceResources"))):
+            wings.append([t, e["abilityGameID"], round(math.degrees(e["sourceResources"]["facing"] / 100) % 360, 1), *p])
         for side in ("source", "target"):
             if e.get(f"{side}ID") in players and (p := xy(e.get(f"{side}Resources"))): pos.append([t, e[f"{side}ID"], *p])
     beats = sorted({c[0] for c in casts})
-    return dict(casts=sorted(casts, key=lambda c: c[0]), pos=sorted(q for q in pos if any(abs(q[0] - b) <= SC2_NEAR for b in beats)))
+    return dict(casts=sorted(casts, key=lambda c: c[0]), pos=sorted(q for q in pos if any(abs(q[0] - b) <= SC2_NEAR for b in beats)), wings=sorted(wings))
 
 
 def fetch_sc2(data):

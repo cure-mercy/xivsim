@@ -135,7 +135,7 @@ def run(known=False):
                                                                  (("Superchain I", "Dialogos"), "2026-10-06", "2026-09-30"),
                                                                  (("Paradeigma III",), "2026-10-25", "2026-10-18"),
                                                                  (("Superchain IIA", "Superchain IIB"), C.SC2_SINCE, "2026-10-31"))
-                            for m in ms for d, w in ((before, C.AVOIDABLE_ONLY), (since, callable))]:
+                            for m in ms for d, w in ((before, C.GENERIC if m.startswith("Superchain II") else C.AVOIDABLE_ONLY), (since, callable))]:
         got = C.rules_on(day)[mech]
         if not (callable(got) if want is callable else got == want):
             log.append(f"FAIL rule book: {mech} on {day} is {getattr(got, '__name__', got)}, not {'a rule' if want is callable else want}"); bad = True

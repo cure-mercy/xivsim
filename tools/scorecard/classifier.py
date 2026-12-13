@@ -2876,7 +2876,42 @@ def superchain2(p, lp, steps):
     return out
 
 
-superchain2a = lambda p, lp: superchain2(p, lp, SC2_STEPS[:2]) + dialogos(p, 379, 388, "Superchain IIA")
+# Trinity of Souls cleaves the half of the arena on one side of the line through Athena along her facing: her right (ids
+# 33511, 33513, 33515) or her left. The plan has the main tank turn her due north (or south), so the line runs down the middle;
+# she keeps the facing she has at her last auto-attack, 9 s before the first cleave, through all three.
+WING_RIGHT = {33511, 33513, 33515}
+
+
+def sc2_tilt(p):
+    """Superchain IIA's cleaves that hit someone on the half that was safe but for Athena's tilt: the mistake of the tank who
+    held her (the user's rule, 2026-12-13), when the victim stood clear of the untilted line by at least the log's error; any
+    nearer to it, or past it, the hit stays their own. Median tilt 1.0 degrees, 9 in 10 under 2.8 (289 cleaves,
+    scratch/sc2rules/tilt_holder.py): at 14 y, 2.8 degrees move the line by 0.7 y. However many it clips, in however many of
+    the three cleaves, one tilt is one mistake (turned: the fault they all come after)."""
+    out, turned = [], None
+    for t, wing, facing, x, y in (p.sc2 or {}).get("wings", ()):
+        auto = [e for e in p.dmg if e["name"] == "attack" and e["t"] < t]
+        tank = max(auto, key=lambda e: e["t"])["who"] if auto else None
+        if p.job.get(tank) not in TANK_JOBS: continue
+        due = min((90, 270), key=lambda a: abs((facing - a + 180) % 360 - 180))
+        def depth(q, a):   # y into the cleaved half for a facing of a degrees (y points south)
+            a = math.radians(a)
+            return ((q[1] - y) * math.cos(a) - (q[0] - x) * math.sin(a)) * (1 if wing in WING_RIGHT else -1)
+        for e in p.hits("Trinity of Souls", t - 0.3, t + 1.5):
+            v = e["who"]
+            q = next((c["pos"] for c in p.calc if c["who"] == v and c["name"] == "Trinity of Souls" and abs(c["t"] - t) <= 0.3), None)   # as it was cast: the damage lands 0.7 s later
+            if v == tank or not q: continue
+            clear = -depth(q, due) - max(0, -depth(q, facing))   # (a logged spot short of the tilted line is off by at least that: it hit)
+            if clear < pos_err(0): continue
+            tilt = abs((facing - due + 180) % 360 - 180)
+            out.append(fault(e["t"], "Superchain IIA", [tank], [v], f"{tank} had Athena turned {tilt:.0f} degrees off due {'north' if due == 270 else 'south'}, so her cleave "
+                             f"(Trinity of Souls) clipped {v}, {clear:.1f} y inside the safe half", certainty(clear, pos_err(0)), ability="Trinity of Souls", tag="sc2.tilt"))
+            turned = turned or dict(out[0])
+            out[-1]["after"] = turned
+    return out
+
+
+superchain2a = lambda p, lp: sc2_tilt(p) + superchain2(p, lp, SC2_STEPS[:2]) + dialogos(p, 379, 388, "Superchain IIA")
 superchain2b = lambda p, lp: superchain2(p, lp, SC2_STEPS[2:])
 
 
@@ -2929,8 +2964,8 @@ RULEBOOK = {
     "Palladion": [(None, AVOIDABLE_ONLY),   # before the groups played the raidplan's Palladion
                   ("2026-11-11", palladion)],   # the user's start date (2026-11-12: "the 11.11. (included)")
     # the raidplan's Superchain II (made 2026-12-07), from the user's start date (2026-12-13: "9 December", the day included)
-    "Superchain IIA": [(None, AVOIDABLE_ONLY), (SC2_SINCE, superchain2a)],
-    "Superchain IIB": [(None, AVOIDABLE_ONLY), (SC2_SINCE, superchain2b)],
+    "Superchain IIA": [(None, GENERIC), (SC2_SINCE, superchain2a)],   # before it, judged as until then: avoidable hits and what followed from them
+    "Superchain IIB": [(None, GENERIC), (SC2_SINCE, superchain2b)],
 }
 
 
@@ -3077,7 +3112,8 @@ def classify(p, lp, day=None):
         # an avoidable hit just before a death blamed on others (or no one) makes it the victim's own mistake (fallout
         # of that hit's incident, if it had one)
         stung = i["kind"] == "death" and i["ability"] not in AVOIDABLE and not (f and not f["chain"] and f["culprits"] == [i["victim"]]) and next(
-            (e for e in reversed(p.dmg) if e["who"] == i["victim"] and e["name"] in AVOIDABLE and 0 <= i["t"] - e["t"] <= STUNG_S), None)
+            (e for e in reversed(p.dmg) if e["who"] == i["victim"] and e["name"] in AVOIDABLE and 0 <= i["t"] - e["t"] <= STUNG_S
+             and not any(g["ability"] == e["name"] and e["who"] in g["victims"] - set(g["culprits"]) and abs(g["t"] - e["t"]) <= 0.1 for g in faults)), None)   # (one a rule gives to someone else is not)
         if stung:
             hit = next((r for r in reversed(res) if r["victim"] == i["victim"] and r["ability"] == stung["name"] and i["victim"] in r["culprits"]
                         and abs(r["t"] - stung["t"]) <= 0.5), None)
