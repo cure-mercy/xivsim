@@ -2928,8 +2928,7 @@ RULEBOOK = {
     "Glaukopis / Ultima Blade": [(None, AVOIDABLE_ONLY), ("2026-09-29", lambda p, lp: glaukopis(p, 236, 280))],   # the same swap
     "Palladion": [(None, AVOIDABLE_ONLY),   # before the groups played the raidplan's Palladion
                   ("2026-11-11", palladion)],   # the user's start date (2026-11-12: "the 11.11. (included)")
-    # the raidplan's Superchain II (made 2026-12-07, last edited 12-10). PROVISIONAL: 2026-12-09 is a guess, the first raid
-    # day after it was made, until the user gives the date
+    # the raidplan's Superchain II (made 2026-12-07), from the user's start date (2026-12-13: "9 December", the day included)
     "Superchain IIA": [(None, AVOIDABLE_ONLY), (SC2_SINCE, superchain2a)],
     "Superchain IIB": [(None, AVOIDABLE_ONLY), (SC2_SINCE, superchain2b)],
 }
