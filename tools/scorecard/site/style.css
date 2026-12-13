@@ -109,6 +109,8 @@ tr.away td{ background: var(--zone); color: var(--ink-2); }
 .thin-key{ width: 14px; height: 10px; border-radius: 3px; border: 1px dashed var(--muted); box-sizing: border-box; }
 .chart .clear-dot{ fill: var(--muted); stroke: var(--surface); stroke-width: 2; }
 .chart .ceil-tick{ stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+.chart .ceil-tick.bare{ stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 2 4; }
+.bare-key{ width: 0; height: 14px; border-left: 2px dotted var(--ink-2); }
 .chart .ceil-band, .ceil-band-key{ fill: var(--ink); background: var(--ink); opacity: 0.09; }
 .chart .hit.link{ cursor: pointer; }
 .chart .hit.link:hover, .chart .hit.link:focus-visible{ fill: var(--surface-2); }

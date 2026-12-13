@@ -20,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import acts, fflogs
-from scorecard import POT, ROLE, ROLES, P1, SAVAGE, LAST_PHASE_S, WINDOWS
+from scorecard import POT, ROLE, ROLES, P1, SAVAGE, AWAY_S, LAST_PHASE_S, WINDOWS
 
 HERE = Path(__file__).resolve().parent
 CACHE = fflogs.CACHE / "benchmark"
@@ -193,12 +193,14 @@ def kill_whole(k):
 
 
 def kill_players_whole(k):
-    """Per player in one kill: rDPS over the whole of it as played, tinctures left in; players who died in it left out."""
+    """Per player in one kill: rDPS over the whole of it as FFLogs counts it, per second Athena can be hit and with
+    tinctures left in, and whether they used one; players who died in it left out."""
     w = kill_whole(k)
     if not w: print(f"  {k['code']} #{k['fight']}: archived, no whole-kill table", file=sys.stderr); return []
-    kill_phases(k)      # (fills the cache the deaths come from)
-    dead = {x["name"] for x in json.loads((CACHE / f"phases_{k['code']}_{k['fight']}.json").read_text())["deaths"]}
-    return [dict(name=y["name"], job=y["type"], rdps=y["totalRDPS"] / w["dur"])
+    kill_phases(k)      # (fills the cache)
+    d = json.loads((CACHE / f"phases_{k['code']}_{k['fight']}.json").read_text())
+    dead, potted = {x["name"] for x in d["deaths"]}, {a["name"] for a in d["pots"] if any(b["endTime"] > d["start"] for b in a.get("bands", []))}
+    return [dict(name=y["name"], job=y["type"], rdps=y["totalRDPS"] / (w["dur"] - AWAY_S), pot=y["name"] in potted)
             for y in w["whole"] if y["type"] in ROLE and y["name"] not in dead]
 
 
@@ -436,9 +438,11 @@ def build(kills):
         # over the whole kill, each in their own length: for the rotation pages' whole-P1 chart
         wper, weper, whole = collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(list)
         for kk, into in [(k, wper) for k in ks] + [(k, weper) for k in echo_kills]:
-            for p in kill_players_whole(kk): into[(p["name"], p["job"])].append(p)
-        for (n, j), v in wper.items(): whole[j].append({"rdps": st.mean(x["rdps"] for x in v)})
-        wcorrected = echo_fill(whole, weper, ("rdps",))
+            for p in kill_players_whole(kk): into[(p["name"], p["job"], p["pot"])].append(p)
+        for (n, j, pot), v in wper.items(): whole[j].append(dict(name=n, pot=pot, rdps=st.mean(x["rdps"] for x in v)))
+        wcorrected, few = set(), {j for _, j, _ in weper if len({x["name"] for x in whole[j]}) < THIN}   # as echo_fill
+        for (n, j, pot), v in weper.items():
+            if j in few: whole[j].append(dict(name=n, pot=pot, rdps=st.mean(x["rdps"] for x in v) / ECHO)); wcorrected.add(j)
         res["pools"][pool] = dict(kills=len(ks), kill_median_s=round(st.median(k["dur"] for k in ks)) if ks else None,
                                   party_dps_median=round(st.median(parties)) if parties else None,
                                   # 0:00-2:00 party DPS that is on pace to kill at enrage, if the rest goes like a clear
@@ -449,9 +453,11 @@ def build(kills):
                                                 uptime=round(st.mean(x["uptime"] for x in v), 2), players=len(v), echo_corrected=j in corrected,
                                                 rdps_each=sorted(round(x["rdps"]) for x in v))   # each player's, for the site's job chart
                                         for j, v in jobs.items()},
-                                  # rDPS over the whole kill, of the players who lived through it
+                                  # rDPS over the whole kill as FFLogs counts it, of the players who lived through it; each:
+                                  # [a player's mean over their kills with a tincture or those without, 1 or 0]
                                   whole={j: dict(rdps=round(st.mean(x["rdps"] for x in v)), echo_corrected=j in wcorrected,
-                                                 rdps_each=sorted(round(x["rdps"]) for x in v)) for j, v in whole.items()})
+                                                 players=len({x["name"] for x in v}), each=sorted([round(x["rdps"]), int(x["pot"])] for x in v))
+                                         for j, v in whole.items()})
     res["windows"] = phases(kills, echo_kills)
     ratios = given_ratios(kills + echo_kills)
     res["pools"]["clears"]["given_until"] = GIVEN_UNTIL

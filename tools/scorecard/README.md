@@ -457,8 +457,13 @@ role (melee, physical ranged, magical ranged) with job icons and ordered by expe
   ceiling is an expected value (average crits, direct hits and procs), so single pulls beat it on luck: our best pulls
   reach 0.99-1.085 of their own ceiling, medians 0.87-0.98. Summoner's top clear sits ~3% over the band, whose top is our
   stronger Summoner's conversion (our two convert 21% apart): better gear than ours.
-- **The whole-P1 view** (`killsCard`), rDPS as played, tinctures left in (the user's call, 2026-12-14; the 0:00-2:00 view
-  and the phases take them out): a dot per player and P1 kill of ours over the whole
+- **The whole-P1 view** (`killsCard`), rDPS counted as FFLogs counts it, so that it can be set beside its statistics (the
+  user's aim, 2026-12-14): tinctures left in (the 0:00-2:00 view and the phases take them out), and per second Athena can
+  be hit. FFLogs divides by the kill less its `damageDowntime` (44.2-44.3 s at Palladion, `AWAY_S`; checked on six of its
+  ranked kills, within 0.4%, as it starts the clock ~1 s later). The page does the same with every whole-phase DPS on the
+  Rotations pages (`perHit`); the rates in the data stay over the whole window, but for the clears' (`whole.each`).
+  Round marks are kills with a tincture, diamonds without, and a dashed tick is the ceiling without; a kill without one is
+  measured against that. FFLogs' own P12S statistics are from 6.4 and 6.5. It shows a dot per player and P1 kill of ours over the whole
   kill, filled without a death or Damage Down of theirs in it and hollow otherwise, a box over a job's clean ones from
   five on (`BOX_MIN`), and "no kill of ours yet" for a job without one; the clears' players over their whole kills, those
   who died left out (`pools.clears.whole` in `benchmark.json`); and the ceiling over 0:00-7:29, `bis_site.json`'s `full`
@@ -480,9 +485,9 @@ role (melee, physical ranged, magical ranged) with job icons and ordered by expe
   Athena is away, from the clear players who used their raid buff in each burst as the optimized rotations do and lived
   to the kill; `given_ratio_full_all` for a job without clears). Its 0:00-2:00 ceiling column is the best of the job's
   rotations' own 0:00-2:00 searches (`ceiling_2min`, at the median conversion) plus our players' median 0:00-2:00
-  credit, no scaling needed. The whole-phase rotation is not the 0:00-2:00 one: Athena can't be hit for 44 of its 449 s,
-  which counts in its DPS, so it reads 8-15% under the 0:00-2:00 ceiling. Until 2026-12-13 these pages cut the
-  rotations at Palladion (4:41), when no group got further; their DPS read 7-13% higher for it.
+  credit, no scaling needed. The whole-phase rotation is not the 0:00-2:00 one. Its DPS leaves out the 44 of its 449 s in
+  which Athena can't be hit, as FFLogs does (`perHit`, since 2026-12-14; see the whole-P1 view above). Until 2026-12-13
+  these pages cut the rotations at Palladion (4:41), when no group got further.
 - **A job's page**: nDPS and rDPS over the whole of P1 and of the 0:00-2:00 search for each of its GCDs (every GCD it was searched at: our players' and any extra),
   under what P1 asks of the job with our strategy (`ROT_CHALLENGES` in `site/app.js`, from the optimizer's findings:
   update it when a job's rotation or our strategy changes), the fight timeline without a rotation (hovering or tapping a

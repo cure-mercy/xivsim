@@ -140,6 +140,8 @@ def fetch_hp(data, bench):
 WINDOWS_VERSION = 2       # 2: a kill's last phase ends at the kill (until 2026-12-13 it had to last to enrage to count)
 
 
+AWAY_S = 44.3             # Athena can't be hit for this long at Palladion (FFLogs' damageDowntime, 44.2-44.3 s in every kill): FFLogs' DPS
+                          # is over a kill's other seconds (its ranked kills, 2026-12-14: within 0.4%, as it starts the kill ~1 s later)
 LAST_PHASE_S = 20         # a kill's last phase counts from this length on: over a few seconds a rate is one or two hits (a
                           # clear killed 0.7 s into it read 47,842 nDPS for a Gunbreaker)
 
