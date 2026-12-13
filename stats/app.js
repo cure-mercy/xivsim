@@ -241,7 +241,7 @@ const allPulls = () => reports().flatMap(r => r.pulls.map(p => ({ ...p, day: r.d
   .sort((a, c) => (a.at || 0) - (c.at || 0) || a.day.localeCompare(c.day) || a.n - c.n);
 
 // burndown: every pull's boss HP at its end (thin line) and the best so far (steps); dotted lines where a mechanic was
-// first reached; pulls with The Echo are drawn but do not count for the best line
+// first reached, gold dots the clears; pulls with The Echo are drawn but do not count for the best line
 function burndownChart(pulls, mechs = reachMechs()) {
   return width => {
     const H = 314, L = 44, R = 16, T = 40, B = 30, w = width - L - R, h = H - T - B, n = pulls.length;
@@ -267,13 +267,18 @@ function burndownChart(pulls, mechs = reachMechs()) {
     for (let k = 0; k < n; k += step) if (k < n - 1 && X(n - 1) - X(k) > 30) svg.append(sv("text", { x: X(k), y: H - 8, "text-anchor": "middle" }, String(k + 1)));
     svg.append(sv("text", { x: X(n - 1), y: H - 8, "text-anchor": "end" }, String(n)));
     const band = w / Math.max(1, n);
-    pulls.forEach((p, i) => { const hit = sv("rect", { class: "hit", x: X(i) - band / 2, y: T, width: Math.max(band, 3), height: h });
-      hover(hit, `${dayName(p.day)} · ${p.group} · pull ${i + 1} (${p.n} in the group that night)`, [[`${hp(p).toFixed(2)}%`, p.kill ? "kill" : "boss HP left", true],
-        [mmss(p.dur), p.kill ? "" : p.wipe && p.wipe.label || "wipe"], ...(p.echo ? [["Echo", "not counted for the best line"]] : [])]);
-      svg.append(hit); });
+    const tip = (node, p, i) => hover(node, `${dayName(p.day)} · ${p.group} · pull ${i + 1} (${p.n} in the group that night)`, [[`${hp(p).toFixed(2)}%`, p.kill ? "kill" : "boss HP left", true],
+      [mmss(p.dur), p.kill ? "" : p.wipe && p.wipe.label || "wipe"], ...(p.echo ? [["Echo", "not counted for the best line"]] : [])]);
+    pulls.forEach((p, i) => { const hit = sv("rect", { class: "hit", x: X(i) - band / 2, y: T, width: Math.max(band, 3), height: h }); tip(hit, p, i); svg.append(hit); });
+    // a clear within a dot's width of others is stacked on them, so that each can be seen and pointed at
+    const ends = [];
+    pulls.forEach((p, i) => { if (!p.kill) return;
+      let row = ends.findIndex(x => X(i) - x >= 10); if (row < 0) row = ends.length; ends[row] = X(i);
+      const dot = sv("circle", { class: "bd-clear", cx: X(i), cy: Y(hp(p)) - 11 * row, r: 5 }); tip(dot, p, i); svg.append(dot); });
     return svg;
   };
 }
+const clearKey = (pulls, text) => pulls.some(p => p.kill) ? [el("span", {}, el("i", { class: "bd-key" }), text)] : null;   // the burndown's legend, once there is a clear
 const shortMech = m => m.replace("Superchain II (1st)", "SC IIA").replace("Superchain II (2nd)", "SC IIB").replace("Superchain I", "SC I")
   .replace("Paradeigma ", "Para ").replace("Palladion", "Palladion");
 
@@ -963,8 +968,8 @@ function p1Home(app) {
   const series = f => ds.map(d => ({ x: dayName(d.day), y: f(stats(d.groups)), day: d.day }));
   // burndown over every pull, as on tomestone.gg
   const P = allPulls(), ok = P.filter(p => !p.echo && p.boss != null), best = ok.length ? Math.min(...ok.map(p => p.boss)) : null;
-  const bd = card("Burndown", info("Every pull's boss HP at its end, all groups together in the order they were played (thin line), and the best so far (steps); dotted lines mark the first pull that reached each mechanic. Hover a pull for its day, group and how it ended. Pulls with The Echo are drawn but not counted for the best line."),
-    burndownChart(P), () => tableOf(["Pull", "Day", "Group", "Boss HP", "Ended"], P.map((p, i) => [String(i + 1), dayName(p.day), p.group, p.boss != null ? `${p.boss.toFixed(1)}%` : "–", p.kill ? "Kill" : p.wipe ? p.wipe.label || "wipe" : "–"])));
+  const bd = card("Burndown", info("Every pull's boss HP at its end, all groups together in the order they were played (thin line), and the best so far (steps); dotted lines mark the first pull that reached each mechanic, gold dots the clears (stacked where they are too close together). Hover a pull or a dot for its day, group and how it ended. Pulls with The Echo are drawn but not counted for the best line."),
+    burndownChart(P), () => tableOf(["Pull", "Day", "Group", "Boss HP", "Ended"], P.map((p, i) => [String(i + 1), dayName(p.day), p.group, p.boss != null ? `${p.boss.toFixed(1)}%` : "–", p.kill ? "Kill" : p.wipe ? p.wipe.label || "wipe" : "–"])), clearKey(P, "P1 clear"));
   bd.querySelector(".card-head").after(el("p", { class: "summary" }, `${P.length} pulls over ${new Set(P.map(p => p.day)).size} raid days · ${(P.reduce((s, p) => s + p.dur, 0) / 3600).toFixed(1)} hours in combat · ${won.length ? "first clear on pull " : "best pull "}`,
     el("b", {}, won.length ? num(P.findIndex(p => p.kill) + 1) : best != null ? `${best.toFixed(1)}%` : "–"), P.some(p => p.echo) ? " (Echo pulls not counted)" : ""));
   const reach = card("How far pulls get", info("Share of each day's pulls that reached each mechanic (all groups)."),
@@ -1070,7 +1075,7 @@ function p2Reach(caption, cols, days) {
     () => tableOf(["Mechanic", ...cols.map(([c]) => c)], mechs.map((m, i) => [m.name, ...rs.map(r => pct(r[i].share))])));
 }
 const p2Burndown = (title, caption, ps) => card(title, info(`${caption} The thin line is each pull's boss HP at its end, the steps the best so far; dotted lines mark the first pull that reached each mechanic. A pull near 100% ended with the boss already reset, as FFLogs logs it.${ps.some(p => p.echo) ? " Pulls with The Echo are drawn but not counted for the best line." : ""}`),
-  burndownChart(ps, p2Mechs()), () => tableOf(["Pull", "Day", "Group", "Length", "Reached", "Boss HP"], ps.map((p, i) => [pullLink(p, `${i + 1} ↗`), dayName(p.day), p.group, mmss(p.dur), p2Reached(p), p.kill ? "Kill" : `${p.boss.toFixed(1)}%`]), [0, 3, 5]));
+  burndownChart(ps, p2Mechs()), () => tableOf(["Pull", "Day", "Group", "Length", "Reached", "Boss HP"], ps.map((p, i) => [pullLink(p, `${i + 1} ↗`), dayName(p.day), p.group, mmss(p.dur), p2Reached(p), p.kill ? "Kill" : `${p.boss.toFixed(1)}%`]), [0, 3, 5]), clearKey(ps, "P2 clear"));
 function p2Home(app) {
   const s = p2Stats(), ds = byDay(p2Reports()), last = ds[ds.length - 1], now = p2Stats(last.groups), short = d => dayName(d.day).replace(/^\w+ /, "");
   const bd = p2Burndown("P2 burndown", "Every P2 pull's boss HP, all groups together in the order they were played.", s.ps);
