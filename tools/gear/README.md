@@ -106,7 +106,7 @@ without a word. Black Mage's grid, every tier from
 
 `python tools/gear/ceiling.py [--job X]` turns each job's combined optimum (`bis.py --combined` saves it to
 `.cache/bis_<job>.json`) into the scorecard's 0:00-2:00 ceiling (`.cache/bis_site.json`, read by
-`scorecard.rotations()` for the Rotations chart):
+`scorecard.rotations()` for the Rotations chart) and the whole phase's (below):
 
 - the rotation searched over 0:00-2:00 alone at the set's speed factor and rates (our strategy's runs at the role's
   worst slot, as `dps.py`'s ceilings), priced at the set (`bis.value`), in nDPS;
@@ -132,6 +132,35 @@ without a word. Black Mage's grid, every tier from
   together. The band (`lo` / `hi`) is p16-p84 of the draws, each spread by its own crit and direct-hit SD: as many
   pulls as one SD either side, but lopsided like proc luck. Other jobs: ceiling ± spread. Draws cached in
   `.cache/procs/` (delete after a job model changes; ~1.5 h for the four jobs at 400 draws).
+
+**The whole phase** (`full` in each job's entry; `--full` redoes only it, 20 s for all jobs, and leaves the 0:00-2:00 part
+alone): the combined optimum's own whole-phase rotation, replayed from `.cache/rot/` and priced at its set over 449 s, so
+nothing is searched. With it:
+
+- `phases`: its nDPS in each of the scorecard's phases. The models check every hit, swing and DoT tick against the
+  fight's end before they count it, so a replay with that check moved to a phase's end (`record_to`, `Until`) gives the
+  damage up to there as FFLogs' table over the same stretch would; a DoT booked at its application is cut tick by tick.
+  The phases add up to the whole, the running total never falls, and nothing lands while Athena is away
+  (`scratch/p1-chart/cutcheck.py`);
+- `tail`: its damage from the start of Superchain IIB to each second after it, for kills before 7:29;
+- the band: crit and direct-hit luck alone, for every job (0.9-2.0% one SD). Drawing the four jobs' procs over the whole
+  phase is left out.
+
+| Job | Whole-phase ceiling, nDPS +- crit / direct-hit luck |
+|---|---|
+| BLM | 13,958 +-138 |
+| BRD | 9,268 +-144 |
+| DNC | 9,512 +-187 |
+| DRG | 11,852 +-191 |
+| MCH | 12,125 +-165 |
+| MNK | 12,571 +-189 |
+| NIN | 11,969 +-211 |
+| PCT | 12,398 +-234 |
+| RDM | 11,170 +-209 |
+| RPR | 12,352 +-213 |
+| SAM | 13,050 +-150 |
+| SMN | 11,418 +-106 |
+| VPR | 13,211 +-213 |
 
 ## The site's sets (`sheets.py`)
 

@@ -102,6 +102,11 @@ tr.away td{ background: var(--zone); color: var(--ink-2); }
 .chart .box-med{ stroke: var(--surface); stroke-width: 2; }
 .chart .box-whisker{ stroke: var(--series); stroke-width: 1.5; }
 .chart .box-out{ fill: var(--series); stroke: var(--surface); stroke-width: 1.5; }
+.chart .box-hollow{ fill: var(--surface); stroke: var(--series); stroke-width: 1.8; }   /* a kill with a death or Damage Down */
+.hollow-key{ width: 8px; height: 8px; border-radius: 50%; border: 1.8px solid var(--series); box-sizing: border-box; }
+.chart text.no-kill{ font-style: italic; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+.chart .thin-cell{ stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 2; }   /* phases: too few pulls */
+.thin-key{ width: 14px; height: 10px; border-radius: 3px; border: 1px dashed var(--muted); box-sizing: border-box; }
 .chart .clear-dot{ fill: var(--muted); stroke: var(--surface); stroke-width: 2; }
 .chart .ceil-tick{ stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
 .chart .ceil-band, .ceil-band-key{ fill: var(--ink); background: var(--ink); opacity: 0.09; }
@@ -206,6 +211,7 @@ td.wrap{ white-space: normal; min-width: 260px; }
 .tip .t-key.k-whisker{ border-left: 1.5px solid var(--series); border-right: 1.5px solid var(--series);
                        background: linear-gradient(var(--series), var(--series)) center / 100% 1.5px no-repeat; }
 .tip .t-key.k-out{ background: radial-gradient(circle, var(--series) 3.5px, transparent 4px); }
+.tip .t-key.k-hollow{ width: 8px; height: 8px; margin: 0 2px; border-radius: 50%; background: none; border: 1.8px solid var(--series); box-sizing: border-box; align-self: center; }
 .tip .t-key.k-ceil{ background: linear-gradient(var(--ink), var(--ink)) center / 2px 100% no-repeat; height: 14px; margin-top: 2px; }
 .tip .t-key.k-band{ background: color-mix(in srgb, var(--ink) 9%, transparent); border-radius: 2px; height: 12px; margin-top: 3px; }
 .tip .t-key.k-clear{ background: radial-gradient(circle, var(--muted) 3.5px, transparent 4px); }

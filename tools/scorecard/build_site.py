@@ -117,7 +117,7 @@ def mistake_times(codes):
 def benchmark_summary(bench, codes=()):
     return dict(built=bench["built"], hp_checkpoints=bench["hp_checkpoints"],
                 pools={p: dict(kills=v["kills"], kill_median_s=v["kill_median_s"], party_dps_median=v["party_dps_median"], party_dps_min=v.get("party_dps_min"),
-                               role_uptime=v["role_uptime"], jobs=v["jobs"]) for p, v in bench["pools"].items()},
+                               role_uptime=v["role_uptime"], jobs=v["jobs"], whole=v.get("whole", {})) for p, v in bench["pools"].items()},
                 grades=dict(mistakes=S.G_MIST, wipes=S.G_WIPE, damage=S.G_DMG, uptime=S.G_UP), window_s=S.WINDOW,
                 windows=bench.get("windows", []),
                 # seconds of kill time per 1% of boss HP, at the pace of a clear
@@ -131,12 +131,20 @@ def benchmark_summary(bench, codes=()):
 def ours_by_job(reports, rotations):
     """Our players' figures on the rotation pages, per job and without names: every clean 0:00-2:00 pull's rDPS and
     the buffs it gave others, how many players those come from, and each player's rotation ceiling with their clean
-    pulls on it (the first one seen, as the band of the older ceiling uses it)."""
-    out, names, own = {}, {}, {}
+    pulls on it (the first one seen, as the band of the older ceiling uses it). For the whole of P1: `kills`, one entry
+    per player and kill (rDPS over it, its length, clean: no death or Damage Down of theirs), and `phases`, per phase
+    every pull they went through it alive and unweakened (nDPS, where the phase ended) and how many players those are."""
+    out, names, own, killers, inphase = {}, {}, {}, {}, {}
     for r in reports.values():
         for p in r["players"]:
             job, pulls = p["job"], p.get("clean_pulls") or []
-            o = out.setdefault(job, {"rdps": [], "given": [], "players": 0, "own": []})
+            o = out.setdefault(job, {"rdps": [], "given": [], "players": 0, "own": [], "kills": [], "kill_players": 0, "phases": {}})
+            for k in p.get("kill_pulls") or []:
+                o["kills"].append({x: k[x] for x in ("rdps", "dur", "clean")}); killers.setdefault(job, set()).add(p["name"])
+            for ph in p.get("phases") or []:
+                if not ph.get("each"): continue
+                o["phases"].setdefault(ph["window"], {"pulls": [], "players": 0})["pulls"] += ph["each"]
+                inphase.setdefault((job, ph["window"]), set()).add(p["name"])
             for c in pulls:
                 o["rdps"].append(c["rdps"]); o["given"].append(c.get("given") or 0)
                 names.setdefault(job, set()).add(p["name"])
@@ -144,7 +152,9 @@ def ours_by_job(reports, rotations):
                 x = own.setdefault((job, p["name"]), {"ceiling": p["ceiling"], "key": p["ceiling_key"], "n": 0})
                 x["n"] += len(pulls)
     for (job, _), x in own.items(): out[job]["own"].append(x)
-    for job, o in out.items(): o["players"] = len(names.get(job, ()))
+    for job, o in out.items():
+        o["players"], o["kill_players"] = len(names.get(job, ())), len(killers.get(job, ()))
+        for w, x in o["phases"].items(): x["players"] = len(inphase[job, w])
     return out
 
 

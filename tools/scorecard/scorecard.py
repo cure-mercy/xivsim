@@ -37,7 +37,8 @@ RAIDWIDE_S = 5                  # when they come this soon after the collapse be
 UNCLEAR = {"p2.tower.unclear", "sc1.tower.wrong_tilt_unclear"}   # rules that blame without knowing why it failed (lone_start)
 LONE_S = 1.5                     # a death with no other this close leads the collapse alone (see lone_start)
 MISTAKE_AFTER_WIPE = 2           # mistakes are counted up to this long after the one that decided the wipe
-# the fight's phases, each from the start of one major mechanic to the next (the HP checkpoints' boundaries)
+# the fight's phases, each from the start of one major mechanic to the next (the HP checkpoints' boundaries); the last
+# one ends at enrage, or at the kill in a kill (windows_of): no kill of ours has taken as long as enrage
 WINDOWS = [("Opener & Paradeigma I", 0.0, 55.4), ("Paradeigma II", 55.4, 112.4), ("Superchain I & Dialogos", 112.4, 193.9),
            ("Paradeigma III & Ultima Blade", 193.9, 284.0), ("Palladion & Theos's Ultima", 284.0, 349.0),
            ("Superchain IIA", 349.0, 399.1), ("Superchain IIB", 399.1, 458.0)]
@@ -136,11 +137,28 @@ def fetch_hp(data, bench):
     for (f, i), t in zip(jobs, tabs): data["hp"][str(f["id"])][cps[i]["mechanic"]] = sum(y["total"] for y in t["entries"])
 
 
+WINDOWS_VERSION = 2       # 2: a kill's last phase ends at the kill (until 2026-12-13 it had to last to enrage to count)
+
+
+LAST_PHASE_S = 20         # a kill's last phase counts from this length on: over a few seconds a rate is one or two hits (a
+                          # clear killed 0.7 s into it read 47,842 nDPS for a Gunbreaker)
+
+
+def windows_of(f):
+    """[(phase, from, to)] the pull lasted through, in seconds from it. A kill's last phase ends at the kill, and counts
+    when it ran for LAST_PHASE_S or longer."""
+    dur = (f["endTime"] - f["startTime"]) / 1000
+    out = [(n, a, dur if f.get("kill") and n == WINDOWS[-1][0] else b) for n, a, b in WINDOWS]
+    return [(n, a, b) for n, a, b in out if b <= dur and (b - a >= LAST_PHASE_S or n != WINDOWS[-1][0])]
+
+
 def fetch_windows(data):
-    """Each player's damage in every phase window a pull lasted through."""
-    jobs = [(f, w) for f in data["fights"] for w in WINDOWS if (f["endTime"] - f["startTime"]) / 1000 >= w[2]]
-    tabs = fflogs.tables(data["code"], [(f["startTime"] + int(a * 1000), f["startTime"] + int(b * 1000)) for f, (_, a, b) in jobs])
-    data["wtables"] = collections.defaultdict(dict)
+    """Each player's damage in every phase window a pull lasted through. A report cached with an earlier version keeps
+    its tables and only gets the last phase of its kills."""
+    old = data.get("wtables") is not None
+    jobs = [(f, w) for f in data["fights"] for w in windows_of(f) if not old or f.get("kill") and w[0] == WINDOWS[-1][0]]
+    tabs = fflogs.tables(data["code"], [(f["startTime"] + int(a * 1000), f["startTime"] + int(round(b * 1000))) for f, (_, a, b) in jobs])
+    data["wtables"], data["windows_v"] = collections.defaultdict(dict, data.get("wtables") or {}), WINDOWS_VERSION
     for (f, (name, a, b)), t in zip(jobs, tabs):
         span = b - a
         data["wtables"][str(f["id"])][name] = [dict(name=y["name"], job=y["type"], total=y["total"], rdps=y["totalRDPS"] / span,
@@ -149,6 +167,40 @@ def fetch_windows(data):
 
 
 OPENER_S = 20                   # seconds of opener damage compared with the clears
+
+
+def fetch_kills(data):
+    """Each player's damage over the whole of every kill, as rates over its length: {fight id: [rows]}."""
+    kills = [f for f in data["fights"] if f.get("kill")]
+    tabs = fflogs.tables(data["code"], [(f["startTime"], f["endTime"]) for f in kills])
+    data["kills"] = {}
+    for f, t in zip(kills, tabs):
+        dur = (f["endTime"] - f["startTime"]) / 1000
+        data["kills"][str(f["id"])] = [dict(name=y["name"], job=y["type"], total=y["total"], rdps=y["totalRDPS"] / dur, ndps=y["totalNDPS"] / dur,
+                                            given=y.get("totalRDPSGiven", 0) / dur) for y in t["entries"] if y["type"] in ROLE]
+
+
+def fetch_medicated(data):
+    """When each player was under a tincture (Medicated) in every pull: {fight id: {name: [[from, to], ...]}}, seconds
+    from the pull."""
+    fs, out = data["fights"], {}
+    t = fflogs.tables(data["code"], [(fs[0]["startTime"] - 30000, fs[-1]["endTime"])], "Buffs", extra=",abilityID:1000049")[0]
+    for a in t.get("auras", []):
+        for b in a.get("bands", []):
+            for f in fs:
+                lo, hi = max(b["startTime"], f["startTime"]), min(b["endTime"], f["endTime"])
+                if hi > lo: out.setdefault(str(f["id"]), {}).setdefault(a["name"], []).append([round((x - f["startTime"]) / 1000, 2) for x in (lo, hi)])
+    data["medicated"] = out
+
+
+def tincture_dps(pull, bands, name, a, b):
+    """DPS over a..b s that tinctures added to a player: their damage there under one (bands: fetch_medicated's, from
+    the pull's hits, acts.py), times a tincture's share of it. For stretches longer than 0:00-2:00, where pot_gain's
+    0:00-0:38 rate stands for the one tincture."""
+    ids = {int(i): j for i, (n, j) in pull["players"].items() if n == name}
+    if not ids or not bands: return 0.0
+    under = sum(x[3] for x in pull["dmg"] if x[1] in ids and a <= x[0] < b and any(lo <= x[0] < hi for lo, hi in bands))
+    return under * POT["tank" if ROLE.get(next(iter(ids.values()))) == "Tank" else "dps"] / (b - a)
 
 
 def fetch_opener(data):
@@ -495,6 +547,7 @@ def fetch(code, refresh, bench):
         data = json.loads(cf.read_text())
         for key, fill, what in (("hp", lambda: fetch_hp(data, bench), "boss HP at the checkpoints"), ("wtables", lambda: fetch_windows(data), "damage per phase"),
                                 ("otables", lambda: fetch_opener(data), "opener damage"), ("echo_pulls", lambda: fetch_echo(data), "the Echo check"),
+                                ("kills", lambda: fetch_kills(data), "damage over whole kills"), ("medicated", lambda: fetch_medicated(data), "tinctures in every pull"),
                                 ("tables_given", lambda: fetch_tables(data, [f for f in data["fights"] if str(f["id"]) in data["tables"]]),
                                  "the rDPS raid buffs gave others"),
                                 ("pots", lambda: fetch_pots(data), "tinctures"), ("wf", lambda: fetch_wf(data), "positions at White Flame"),
@@ -503,7 +556,7 @@ def fetch(code, refresh, bench):
                                 ("pall", lambda: fetch_pall(data), "casts and positions at Palladion"),
                                 ("sc2", lambda: fetch_sc2(data), "casts and positions at Superchain II"),
                                 ("servers", lambda: fetch_servers(data), "home worlds")):
-            if key not in data or key == "sc1" and data.get("sc1_v") != SC1_VERSION or key == "pall" and data.get("pall_v") != PALL_VERSION or key == "sc2" and data.get("sc2_v") != SC2_VERSION:   # reports cached before this part existed, or changed
+            if key not in data or key == "sc1" and data.get("sc1_v") != SC1_VERSION or key == "pall" and data.get("pall_v") != PALL_VERSION or key == "sc2" and data.get("sc2_v") != SC2_VERSION or key == "wtables" and data.get("windows_v") != WINDOWS_VERSION:   # reports cached before this part existed, or changed
                 if CACHED_ONLY: print(f"  {code}: no {what} in the cache, left out (--cached)", file=sys.stderr); continue
                 print(f"  {code}: fetching {what}", file=sys.stderr); fill(); cf.write_text(json.dumps(data))
         return data
@@ -527,6 +580,8 @@ def fetch(code, refresh, bench):
     print(f"  {code}: fetching boss HP at the checkpoints, damage per phase and opener damage", file=sys.stderr)
     fetch_hp(data, bench)
     fetch_windows(data)
+    fetch_kills(data)
+    fetch_medicated(data)
     fetch_opener(data)
     fetch_echo(data)
     fetch_pots(data)
@@ -698,6 +753,7 @@ def analyse(group, data, bench):
     mconf, wconf = collections.defaultdict(collections.Counter), collections.defaultdict(collections.Counter)
     all_causes, wipe_causes, conf = collections.Counter(), collections.Counter(), collections.Counter()
     pull_rows, lives = [], []        # one record per pull (for build_site.py); each pull's lost time, for the costs below
+    kill_rows = collections.defaultdict(list)  # (player, job) -> their kills, whole
     wsamples = collections.defaultdict(list)   # (player, job, window) -> clean phase samples
     pphase = collections.defaultdict(list)     # (player, job, pull) -> [(window, nDPS, seconds)] clean in that pull
     for n, (p, f) in enumerate(zip(pulls, data["fights"]), 1):
@@ -746,11 +802,22 @@ def analyse(group, data, bench):
         down = downtime(p, res, dur)
         lives.append((row, down, min(cutoff, dur)))
         # a phase is a clean sample for a player when they were alive and unweakened through it, before the pull was lost
-        for wname, a, b in WINDOWS:
+        act, med = A.get(str(f["id"])), data.get("medicated", {}).get(str(f["id"]), {})
+        for wname, a, b in windows_of(f):
             for y in data.get("wtables", {}).get(str(f["id"]), {}).get(wname, []):
                 if b <= cutoff and not any(s < b and e > a for s, e, _, _ in down.get(y["name"], [])):
-                    wsamples[(y["name"], y["job"], wname)].append(dict(y, pull=n))
+                    wsamples[(y["name"], y["job"], wname)].append(dict(y, pull=n, end=b, bare=y["ndps"] - (tincture_dps(act, med.get(y["name"]), y["name"], a, b) if act else 0)))
                     pphase[(y["name"], y["job"], n)].append((wname, y["ndps"], b - a))
+        # a kill, the whole of it: rDPS with tinctures taken out, and whether the player went through it without a death
+        # or Damage Down
+        if f.get("kill") and str(f["id"]) not in echo:
+            hurt = {x.get("targetID") for x in data["deaths"] + [x for x in data["debuffs"] if x.get("abilityGameID") == DD and x["type"] in ("applydebuff", "refreshdebuff")]
+                    if f["startTime"] <= x["timestamp"] <= f["endTime"]}
+            ids = {names[i]: i for i in f["friendlyPlayers"] if i in names}
+            for y in data.get("kills", {}).get(str(f["id"]), []):
+                pot = tincture_dps(act, med.get(y["name"]), y["name"], 0, dur) if act else 0
+                kill_rows[(y["name"], y["job"])].append(dict(n=n, dur=round(dur, 1), rdps=round(y["rdps"] - pot), ndps=round(y["ndps"] - pot),
+                                                             given=round(y["given"]), clean=ids.get(y["name"]) not in hurt))
     # damage lost to deaths, valued at the player's own rDPS in that phase of the fight
     rate = {}
     for (name, job, wname), v in wsamples.items():
@@ -864,10 +931,12 @@ def analyse(group, data, bench):
             for wname, a, b in WINDOWS:   # damage per phase: rotation (nDPS) and GCD uptime against clearers on the job
                 sm = wsamples.get((name, job, wname), [])
                 if not sm: phases.append(dict(window=wname, n=0)); continue
+                # every clean pull's nDPS with tinctures taken out, and where the phase ended in it (the rotation pages' phases)
+                each = [[round(x["bare"]), round(x["end"], 1)] for x in sm]
                 nd, act = st.mean(x["ndps"] for x in sm), st.mean(x["active"] for x in sm)
                 ref = bwin.get(wname, {}).get("pools", {}).get("clears", {}).get("jobs", {}).get(job)
                 rup = bwin.get(wname, {}).get("pools", {}).get("clears", {}).get("role_uptime", {}).get(ROLE.get(job, "Melee"))
-                phases.append(dict(window=wname, n=len(sm), ndps=nd, uptime=act, uptime_diff=act - rup if rup else None,
+                phases.append(dict(window=wname, n=len(sm), each=each, ndps=nd, uptime=act, uptime_diff=act - rup if rup else None,
                                    vs=(nd / ref["ndps"] - 1, ref["players"], ref.get("echo_corrected", False)) if ref else None))
             players.append(dict(group=group, name=name, job=job, role=ROLE.get(job, "Melee"), pulls=attended[name],
                                 # mrate, wrate and the _w counts count each culprit's share; the plain counts every mistake as 1
@@ -883,6 +952,7 @@ def analyse(group, data, bench):
                                 clean_pulls=[dict(n=next(r["n"] for r in pull_rows if str(r["id"]) == fid), rdps=round(y["rdps"]), uptime=round(y["active"], 1),
                                                   given=round(y.get("given", 0)))
                                              for fid, rows in data["tables"].items() for y in rows if y["name"] == name and y["job"] == job],
+                                kill_pulls=kill_rows.get((name, job), []),
                                 ceiling=night_ceil(job, name).get("ceiling"), ceiling_gcd=night_ceil(job, name).get("gcd"),
                                 ceiling_key=night_ceil(job, name).get("rotation_key"),
                                 dead_s=dead_s[name], lost_suffered=suffered[name], lost_caused=caused[name],

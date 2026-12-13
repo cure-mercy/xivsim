@@ -9,7 +9,8 @@
    lower-gear runs are dropped.
 3. Takes rDPS, nDPS and GCD uptime over 0:00-2:00 for each player still alive at 2:00, removes the damage
    gained from tinctures (Medicated: +10.57% damage for DPS and healers, +10.42% for tanks, over its window),
-   and averages per distinct player, then per job, over every clear without The Echo.
+   and averages per distinct player, then per job, over every clear without The Echo. The same rDPS over the whole kill
+   (`whole`), of the players who lived through it, is for the rotation pages' whole-P1 chart.
 
 A full rebuild over two years reads several thousand report pages and can take an hour or more of API
 budget; the script waits out the hourly rate limit on its own. Progress is cached in .cache/benchmark/.
@@ -19,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import acts, fflogs
-from scorecard import POT, ROLE, ROLES, P1, SAVAGE, WINDOWS
+from scorecard import POT, ROLE, ROLES, P1, SAVAGE, LAST_PHASE_S, WINDOWS, tincture_dps
 
 HERE = Path(__file__).resolve().parent
 CACHE = fflogs.CACHE / "benchmark"
@@ -175,9 +176,47 @@ def checkpoints(kills):
     return dict(boss_hp=round(st.median(r[1] for r in rows)), enrage_s=ENRAGE_S, kills=len(rows), mechanics=out)
 
 
+def kill_whole(k):
+    """One kill's damage tables over the whole of it and over its last phase, which ends at the kill, not at enrage:
+    {start, dur, whole, last} (None for a report FFLogs no longer serves: archived)."""
+    def get():
+        try:
+            f = gql_or_archived('query($c:String!){reportData{report(code:$c){fights(fightIDs:[%d]){startTime endTime}}}}' % k["fight"],
+                                {"c": k["code"]})["reportData"]["report"]["fights"][0]
+            s, e = f["startTime"], f["endTime"]
+            whole, last = fflogs.tables(k["code"], [(s, e), (s + int(WINDOWS[-1][1] * 1000), e)])
+        except (Archived, RuntimeError) as x:
+            if "archived" not in str(x).lower(): raise
+            return None
+        return dict(start=s, dur=(e - s) / 1000, whole=whole["entries"], last=last["entries"])
+    return cached(f"whole_{k['code']}_{k['fight']}", get)
+
+
+def kill_medicated(k):
+    """{player: [[from, to], ...]}: when they were under a tincture, seconds from the pull (the bands cached with
+    kill_phases' tables)."""
+    kill_phases(k)
+    d = json.loads((CACHE / f"phases_{k['code']}_{k['fight']}.json").read_text())
+    out = collections.defaultdict(list)
+    for a in d["pots"]:
+        if a.get("type") in ROLE: out[a["name"]] += [[(b["startTime"] - d["start"]) / 1000, (b["endTime"] - d["start"]) / 1000] for b in a.get("bands", [])]
+    return out
+
+
+def kill_players_whole(k):
+    """Per player in one kill: pot-stripped rDPS over the whole of it; players who died in it left out."""
+    w = kill_whole(k)
+    if not w: print(f"  {k['code']} #{k['fight']}: archived, no whole-kill table", file=sys.stderr); return []
+    med, act = kill_medicated(k), kill_acts(k)
+    dead = {x["name"] for x in json.loads((CACHE / f"phases_{k['code']}_{k['fight']}.json").read_text())["deaths"]}
+    return [dict(name=y["name"], job=y["type"], rdps=y["totalRDPS"] / w["dur"] - tincture_dps(act, med.get(y["name"]), y["name"], 0, w["dur"]))
+            for y in w["whole"] if y["type"] in ROLE and y["name"] not in dead]
+
+
 def kill_phases(k):
     """Per player and phase window of one kill: pot-stripped nDPS, the rDPS their buffs gave others, and GCD uptime.
-    Only phases the kill lived through, and only players alive through the whole phase."""
+    Only phases the kill lived through (the last one ends at the kill, after
+    LAST_PHASE_S or more of it), and only players alive through the whole phase."""
     def get():
         f = fflogs.gql('query($c:String!){reportData{report(code:$c){fights(fightIDs:[%d]){startTime endTime}}}}' % k["fight"],
                        {"c": k["code"]})["reportData"]["report"]["fights"][0]
@@ -194,8 +233,10 @@ def kill_phases(k):
     bands = collections.defaultdict(list)
     for a in d["pots"]:
         if a.get("type") in ROLE: bands[a["name"]] += [((b["startTime"] - d["start"]) / 1000, (b["endTime"] - d["start"]) / 1000) for b in a.get("bands", [])]
-    out = []
-    for w in d["wins"]:
+    out, (last, a, _) = [], WINDOWS[-1]
+    wins = [w for w in d["wins"] if w["name"] != last]
+    if (whole := kill_whole(k)) and whole["dur"] - a >= LAST_PHASE_S: wins.append(dict(name=last, a=a, b=whole["dur"], entries=whole["last"]))
+    for w in wins:
         span = w["b"] - w["a"]
         for y in w["entries"]:
             if y["type"] not in ROLE or died.get(y["name"], 1e9) <= w["b"]: continue
@@ -378,7 +419,7 @@ def phases(kills, echo_kills=()):
 def build(kills):
     res = {"built": datetime.date.today().isoformat(), "pools": {},
            "method": "Savage P1 (Athena) clears from FFLogs, level 90, no level-92+ abilities, logger main stat 3400-3560 (capped gear). "
-                     "rDPS/nDPS over 0:00-2:00 with pots stripped (+10.57% DPS/healer, +10.42% tank for the Medicated window); deaths before 2:00 "
+                     "rDPS/nDPS over 0:00-2:00 (and rDPS over the whole kill) with pots stripped (+10.57% DPS/healer, +10.42% tank for the Medicated window); deaths before 2:00 "
                      "excluded. Job values are averages of distinct players over all clears. "
                      "Kills with The Echo (+20% damage) count for casts and timing only, not for damage, HP or kill time, except "
                      "that a job with fewer than three other players also gets its Echo clears, damage divided by 1.2.",
@@ -403,6 +444,12 @@ def build(kills):
         for k in echo_kills:
             for p in kill_players(k)[0]: eper[(p["name"], p["job"])].append(p)
         corrected = echo_fill(jobs, eper, ("rdps", "ndps", "given", "uptime"))
+        # over the whole kill, each in their own length: for the rotation pages' whole-P1 chart
+        wper, weper, whole = collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(list)
+        for kk, into in [(k, wper) for k in ks] + [(k, weper) for k in echo_kills]:
+            for p in kill_players_whole(kk): into[(p["name"], p["job"])].append(p)
+        for (n, j), v in wper.items(): whole[j].append({"rdps": st.mean(x["rdps"] for x in v)})
+        wcorrected = echo_fill(whole, weper, ("rdps",))
         res["pools"][pool] = dict(kills=len(ks), kill_median_s=round(st.median(k["dur"] for k in ks)) if ks else None,
                                   party_dps_median=round(st.median(parties)) if parties else None,
                                   # 0:00-2:00 party DPS that is on pace to kill at enrage, if the rest goes like a clear
@@ -412,7 +459,10 @@ def build(kills):
                                                 given=round(st.mean(x["given"] for x in v)),   # rDPS - nDPS: what their buffs gave others
                                                 uptime=round(st.mean(x["uptime"] for x in v), 2), players=len(v), echo_corrected=j in corrected,
                                                 rdps_each=sorted(round(x["rdps"]) for x in v))   # each player's, for the site's job chart
-                                        for j, v in jobs.items()})
+                                        for j, v in jobs.items()},
+                                  # rDPS over the whole kill, of the players who lived through it
+                                  whole={j: dict(rdps=round(st.mean(x["rdps"] for x in v)), echo_corrected=j in wcorrected,
+                                                 rdps_each=sorted(round(x["rdps"]) for x in v)) for j, v in whole.items()})
     res["windows"] = phases(kills, echo_kills)
     ratios = given_ratios(kills + echo_kills)
     res["pools"]["clears"]["given_until"] = GIVEN_UNTIL

@@ -1,5 +1,5 @@
 {
- "built": "2026-10-25",
+ "built": "2026-12-14",
  "pools": {
   "clears": {
    "kills": 29,
@@ -339,12 +339,210 @@
      ]
     }
    },
+   "whole": {
+    "BlackMage": {
+     "rdps": 12310,
+     "echo_corrected": false,
+     "rdps_each": [
+      11959,
+      12085,
+      12245,
+      12951
+     ]
+    },
+    "Warrior": {
+     "rdps": 7556,
+     "echo_corrected": false,
+     "rdps_each": [
+      7085,
+      7460,
+      7524,
+      7741,
+      7971
+     ]
+    },
+    "Paladin": {
+     "rdps": 7856,
+     "echo_corrected": false,
+     "rdps_each": [
+      7057,
+      8014,
+      8051,
+      8303
+     ]
+    },
+    "Dancer": {
+     "rdps": 11125,
+     "echo_corrected": false,
+     "rdps_each": [
+      10269,
+      10673,
+      10904,
+      10931,
+      11115,
+      11178,
+      11743,
+      12186
+     ]
+    },
+    "Reaper": {
+     "rdps": 11290,
+     "echo_corrected": true,
+     "rdps_each": [
+      9909,
+      11938,
+      12024
+     ]
+    },
+    "Astrologian": {
+     "rdps": 6677,
+     "echo_corrected": false,
+     "rdps_each": [
+      5832,
+      6335,
+      6669,
+      6904,
+      6937,
+      7386
+     ]
+    },
+    "Ninja": {
+     "rdps": 11284,
+     "echo_corrected": false,
+     "rdps_each": [
+      10510,
+      10907,
+      12435
+     ]
+    },
+    "Sage": {
+     "rdps": 6180,
+     "echo_corrected": true,
+     "rdps_each": [
+      5823,
+      6092,
+      6625
+     ]
+    },
+    "WhiteMage": {
+     "rdps": 5692,
+     "echo_corrected": true,
+     "rdps_each": [
+      5057,
+      5729,
+      6291
+     ]
+    },
+    "DarkKnight": {
+     "rdps": 6922,
+     "echo_corrected": false,
+     "rdps_each": [
+      6296,
+      6630,
+      6971,
+      7103,
+      7112,
+      7420
+     ]
+    },
+    "Dragoon": {
+     "rdps": 11703,
+     "echo_corrected": true,
+     "rdps_each": [
+      11250,
+      11768,
+      12091
+     ]
+    },
+    "Pictomancer": {
+     "rdps": 12649,
+     "echo_corrected": true,
+     "rdps_each": [
+      12382,
+      12916
+     ]
+    },
+    "Scholar": {
+     "rdps": 6212,
+     "echo_corrected": false,
+     "rdps_each": [
+      5348,
+      5855,
+      5984,
+      6011,
+      6826,
+      7248
+     ]
+    },
+    "Samurai": {
+     "rdps": 12140,
+     "echo_corrected": true,
+     "rdps_each": [
+      11981,
+      12218,
+      12220
+     ]
+    },
+    "Monk": {
+     "rdps": 12470,
+     "echo_corrected": false,
+     "rdps_each": [
+      11829,
+      12527,
+      12573,
+      12574,
+      12845
+     ]
+    },
+    "Summoner": {
+     "rdps": 11083,
+     "echo_corrected": true,
+     "rdps_each": [
+      10304,
+      11862
+     ]
+    },
+    "Viper": {
+     "rdps": 11222,
+     "echo_corrected": false,
+     "rdps_each": [
+      10664,
+      11139,
+      11864
+     ]
+    },
+    "RedMage": {
+     "rdps": 10776,
+     "echo_corrected": true,
+     "rdps_each": [
+      9833,
+      10965,
+      11530
+     ]
+    },
+    "Gunbreaker": {
+     "rdps": 7157,
+     "echo_corrected": true,
+     "rdps_each": [
+      6521,
+      7458,
+      7493
+     ]
+    },
+    "Machinist": {
+     "rdps": 9916,
+     "echo_corrected": true,
+     "rdps_each": [
+      9916
+     ]
+    }
+   },
    "given_until": 284.0,
    "given_ratio_all": 1.157,
    "given_ratio_full_all": 0.961
   }
  },
- "method": "Savage P1 (Athena) clears from FFLogs, level 90, no level-92+ abilities, logger main stat 3400-3560 (capped gear). rDPS/nDPS over 0:00-2:00 with pots stripped (+10.57% DPS/healer, +10.42% tank for the Medicated window); deaths before 2:00 excluded. Job values are averages of distinct players over all clears. Kills with The Echo (+20% damage) count for casts and timing only, not for damage, HP or kill time, except that a job with fewer than three other players also gets its Echo clears, damage divided by 1.2.",
+ "method": "Savage P1 (Athena) clears from FFLogs, level 90, no level-92+ abilities, logger main stat 3400-3560 (capped gear). rDPS/nDPS over 0:00-2:00 (and rDPS over the whole kill) with pots stripped (+10.57% DPS/healer, +10.42% tank for the Medicated window); deaths before 2:00 excluded. Job values are averages of distinct players over all clears. Kills with The Echo (+20% damage) count for casts and timing only, not for damage, HP or kill time, except that a job with fewer than three other players also gets its Echo clears, damage divided by 1.2.",
  "kills": [
   {
    "code": "Za342LyX8HgdFqNW",
@@ -1565,67 +1763,127 @@
    "pools": {
     "clears": {
      "jobs": {
-      "Warrior": {
-       "ndps": 8110,
-       "uptime": 94.71,
-       "players": 3,
+      "BlackMage": {
+       "ndps": 13144,
+       "uptime": 93.01,
+       "players": 4,
        "echo_corrected": false
       },
-      "BlackMage": {
-       "ndps": 13838,
-       "uptime": 95.02,
-       "players": 2,
+      "Warrior": {
+       "ndps": 7915,
+       "uptime": 93.54,
+       "players": 5,
        "echo_corrected": false
       },
       "Paladin": {
-       "ndps": 7772,
-       "uptime": 97.24,
-       "players": 2,
+       "ndps": 7574,
+       "uptime": 97.57,
+       "players": 4,
        "echo_corrected": false
       },
       "Dancer": {
-       "ndps": 7713,
-       "uptime": 94.18,
+       "ndps": 7923,
+       "uptime": 96.25,
+       "players": 7,
+       "echo_corrected": false
+      },
+      "WhiteMage": {
+       "ndps": 6343,
+       "uptime": 92.06,
        "players": 1,
        "echo_corrected": false
       },
-      "Monk": {
-       "ndps": 12955,
-       "uptime": 98.19,
+      "DarkKnight": {
+       "ndps": 5764,
+       "uptime": 94.51,
+       "players": 6,
+       "echo_corrected": false
+      },
+      "Dragoon": {
+       "ndps": 9480,
+       "uptime": 96.06,
+       "players": 1,
+       "echo_corrected": false
+      },
+      "Pictomancer": {
+       "ndps": 11794,
+       "uptime": 83.31,
        "players": 1,
        "echo_corrected": false
       },
       "Scholar": {
-       "ndps": 3413,
-       "uptime": 51.56,
+       "ndps": 5007,
+       "uptime": 76.16,
+       "players": 6,
+       "echo_corrected": false
+      },
+      "Samurai": {
+       "ndps": 12217,
+       "uptime": 96.44,
        "players": 2,
        "echo_corrected": false
       },
-      "DarkKnight": {
-       "ndps": 6080,
-       "uptime": 97.02,
-       "players": 1,
+      "Monk": {
+       "ndps": 11400,
+       "uptime": 97.12,
+       "players": 5,
        "echo_corrected": false
       },
       "Astrologian": {
-       "ndps": 4274,
-       "uptime": 85.82,
+       "ndps": 5014,
+       "uptime": 87.72,
+       "players": 5,
+       "echo_corrected": false
+      },
+      "Ninja": {
+       "ndps": 8852,
+       "uptime": 97.45,
        "players": 2,
        "echo_corrected": false
       },
+      "Summoner": {
+       "ndps": 11507,
+       "uptime": 93.51,
+       "players": 1,
+       "echo_corrected": false
+      },
+      "Reaper": {
+       "ndps": 14274,
+       "uptime": 92.68,
+       "players": 1,
+       "echo_corrected": false
+      },
+      "Viper": {
+       "ndps": 11444,
+       "uptime": 95.7,
+       "players": 3,
+       "echo_corrected": false
+      },
       "RedMage": {
-       "ndps": 8410,
-       "uptime": 97.72,
+       "ndps": 10297,
+       "uptime": 95.02,
+       "players": 2,
+       "echo_corrected": false
+      },
+      "Sage": {
+       "ndps": 5682,
+       "uptime": 86.66,
+       "players": 1,
+       "echo_corrected": false
+      },
+      "Gunbreaker": {
+       "ndps": 7254,
+       "uptime": 95.96,
        "players": 1,
        "echo_corrected": false
       }
      },
      "role_uptime": {
-      "Tank": 95.94,
-      "Caster": 95.92,
-      "Ranged": 94.18,
-      "Melee": 98.19,
-      "Healer": 68.69
+      "Caster": 92.36,
+      "Tank": 95.07,
+      "Ranged": 96.25,
+      "Healer": 82.64,
+      "Melee": 96.37
      }
     }
    }

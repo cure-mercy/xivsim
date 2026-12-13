@@ -281,8 +281,9 @@ PBKDF2), which a publish now deletes. The old copies stay in git history, readab
 of the time.
 
 `ours` is our players' share of the rotation pages, without names: per job, every clean 0:00–2:00 pull's rDPS and the
-buffs it gave others, how many players those come from, and each player's rotation ceiling (`ours_by_job` in
-`build_site.py`). It stays private, in Supabase. Until it is available, the rotations overview hides its chart of
+buffs it gave others, how many players those come from, and each player's rotation ceiling; for the whole-P1 view
+and the phases, each kill's rDPS, length and whether it was clean, and the nDPS of every clean pull of each phase
+(`ours_by_job` in `build_site.py`). It stays private, in Supabase. Until it is available, the rotations overview hides its chart of
 our players against the ceiling and the clears. rDPS then adds the clears' mean buff credit instead of our players'
 median, and the notes under the tables say which one they use.
 
@@ -442,7 +443,8 @@ Rotations table and chart) adds the job's credit over the whole phase. Opener da
 **The Rotations pages** (`#/rotations`, the Rotations link in the header) list the jobs the optimizer covers, grouped by
 role (melee, physical ranged, magical ranged) with job icons and ordered by expected rDPS:
 
-- **The chart**, all of it over 0:00-2:00: a box over our players' clean rDPS (whiskers to 1.5 times the box's width),
+- **The chart** has two views, switched above it: 0:00-2:00 (the default) and the whole of P1 (next point). 0:00-2:00: a
+  box over our players' clean rDPS (whiskers to 1.5 times the box's width),
   a tick at the job's ceiling with a band behind it, and a dot per clear player (`rdps_each`, each one's mean over their
   kills). The ceiling and band come from the gear model (`tools/gear`; `ceiling.py` writes `tools/gear/.cache/bis_site.json`,
   which `scorecard.rotations()` adds as each job's `bis`): the rotation searched for 0:00-2:00 with the job's best-in-slot
@@ -455,6 +457,20 @@ role (melee, physical ranged, magical ranged) with job icons and ordered by expe
   ceiling is an expected value (average crits, direct hits and procs), so single pulls beat it on luck: our best pulls
   reach 0.99-1.085 of their own ceiling, medians 0.87-0.98. Summoner's top clear sits ~3% over the band, whose top is our
   stronger Summoner's conversion (our two convert 21% apart): better gear than ours.
+- **The whole-P1 view** (`killsCard`), rDPS with tinctures taken out: a dot per player and P1 kill of ours over the whole
+  kill, filled without a death or Damage Down of theirs in it and hollow otherwise, a box over a job's clean ones from
+  five on (`BOX_MIN`), and "no kill of ours yet" for a job without one; the clears' players over their whole kills, those
+  who died left out (`pools.clears.whole` in `benchmark.json`); and the ceiling over 0:00-7:29, `bis_site.json`'s `full`
+  plus the credit for buffs given over the whole phase (as the table's best rDPS adds it). Its band is crit and
+  direct-hit luck alone: the procs of Monk, Bard, Dancer and Red Mage are not drawn over the whole phase, which would
+  take hours. Kills run from 7:07 to 7:37 against the ceiling's 7:29, each with the 44 s without Athena, so the DPS are
+  not quite like for like; the help text says so. Jobs keep the 0:00-2:00 view's order.
+- **Phase by phase** (`phaseCeilingCard`): our players' nDPS in each phase (tinctures taken out) as a share of the same
+  best rotation's in it, the median over every pull, wipes too, they went through the phase alive and unweakened, with the
+  number of pulls under it; `*` and a dashed frame below five (`THIN_PULLS`), `–` without a pull. The ceiling is split by
+  replaying its rotation up to each phase's end (`tools/gear/README.md`). In Superchain IIB, which ends at the kill, each
+  kill is set against the rotation over the same seconds (`tail`). The clears, measured on their own, come to 80-105% of
+  it in nearly every phase; Palladion, with 23 s of hits in 65, spreads the widest.
 - **The table**: each job's best rotation (by expected nDPS) over the whole of P1, 0:00 to the clears' median kill (7:29),
   plus what the job's raid buffs give the others over it, which is our players' median 0:00-2:00 credit (the clears'
   `given` for a job none of ours plays) times the job's `given_ratio_full` in `benchmark.json` (the clears' credit rate
@@ -518,7 +534,10 @@ Any `build_site.py` run picks up new sets.
 
 ### Damage by phase
 
-The fight is split at the HP checkpoints into seven phases (`WINDOWS` in `scorecard.py`). In each phase a
+The fight is split at the HP checkpoints into seven phases (`WINDOWS` in `scorecard.py`). The last, Superchain IIB, ends at
+the kill, for our kills and the clears' alike (`windows_of`), and counts when it ran 20 s or longer (`LAST_PHASE_S`: over
+a few seconds a rate is one or two hits). Until 13 December 2026 it ended at enrage, so no kill of ours and few clears
+counted. In each phase a
 player's nDPS is compared with clearers on the same job in the same phase, pots removed. nDPS leaves out other
 players' buffs, so a phase reads the player's own rotation whatever the party's buffers did. A phase is only
 measured from pulls where the player was alive and unweakened through all of it before the pull was lost, and
@@ -872,8 +891,8 @@ and fast clears was dropped: without The Echo the faster ones were only 6:54-7:0
 nDPS, the rDPS their buffs gave others, uptime, and each player's rDPS), the buffs' credit up to Palladion against
 0:00-2:00 per job (`given_ratio`; `given_ratio_full` over the whole kill, which the Rotations pages use; over every clear, The Echo included since it changes both alike, and only players who
 used their raid buff in each 2-minute burst: about half the clears' Reapers hold the second Arcane Circle to 2:56-3:12,
-leaving two before Palladion) and every phase of the fight (nDPS, uptime; only phases a kill lived through, so Superchain IIB
-comes from the slower clears alone).
+leaving two before Palladion) and every phase of the fight (nDPS, uptime; Superchain IIB up to each kill, from the
+clears that had 20 s or more of it), and per job each player's rDPS over their whole kill (`whole`).
 
 It also holds the boss HP checkpoints. For each mechanic, a line is fitted through every benchmark kill: the
 HP % left when the mechanic began against how long the kill took. Clear is that line at 7:38, Comfy at 7:25.

@@ -2,6 +2,7 @@
 combined optimum's GCD tier (bis.py --combined), and how far crit and direct-hit luck spreads a pull around it.
 
     python tools/gear/ceiling.py [--job blm]          # writes .cache/bis_site.json; build_site.py picks it up
+    python tools/gear/ceiling.py --full               # only the whole phase's part, kept beside the saved 0:00-2:00 one
     python tools/gear/ceiling.py --factors            # check: each job's measured damage per potency against the model's
 
 The ceiling: the job's rotation searched over 0:00-2:00 alone (the scorecard's window, our strategy's runs at the role's
@@ -39,6 +40,12 @@ under draws it is booked as a sure crit or a plain hit (no crit; its direct hit 
 with the chakra's. The band (lo / hi) is the p16-p84 of the draws, each spread by its own crit and direct-hit SD (a
 mixture of normals): as many pulls as one SD either side, but lopsided, as proc luck is. Other jobs: the ceiling +- sd.
 The draws are cached in .cache/procs/ (delete it after a job model changes).
+
+The whole phase (`full`, 0:00 to the clears' median kill): bis.py --combined's own rotation replayed at its set, nothing
+searched. Its damage is also split over the scorecard's phases (`phases`) and, through the last one, by the second (`tail`,
+for kills before or after the rotation's end): the same rotation replayed with every hit, swing and tick from the cut on
+left out (record_to), as FFLogs' table over 0:00 to the cut counts them. Its band is crit and direct-hit luck alone for
+every job: drawing the procs over the whole phase would take the four DRAWN jobs hours.
 """
 import argparse, hashlib, itertools, json, math, statistics as st, sys, time
 from pathlib import Path
@@ -104,11 +111,33 @@ def _tick(job):
     return st.mean(f(n) for n in base) if isinstance(base, dict) else f()
 
 
-def record(jobkey, hist, speed, params, until, draw=None):
+def split_to(job, fight, s, entries, at):
+    """polish.split for the steps that start before `at` s: what follows may no longer be legal (a Bard's song stops
+    giving Repertoire at the cut) and has no hit before it. A step's note may differ at the cut too (it reads the gauge
+    after the step), so there the same actions at the same times are enough."""
+    import polish
+    act = lambda es: [e[:2] for e in es]
+    steps, states, i = [], [s], 0
+    while i < len(entries) and max(states[-1].t, entries[i][0]) < at:
+        kids = polish._kids(job, fight, states[-1])
+        found = [k for k in kids if k[1] == entries[i:i + len(k[1])]] or [k for k in kids if act(k[1]) == act(entries[i:i + len(k[1])])]
+        if not found:     # the step runs over the cut, and what it does after it has changed: what it does before counts
+            before = lambda es: act(e for e in es if e[0] < at)
+            found = [k for k in kids if before(k[1]) == before(entries[i:])]
+            if not found: raise ValueError(f"can't replay the rotation to {at:.1f} s at {entries[i]}")
+            return steps + [found[0][0]], states + [found[0][2]]
+        pick, j = found[0], i + len(found[0][1])
+        if len(found) > 1 and j < len(entries):     # as polish.split: the child the next entries can follow from
+            pick = next((k for k in found if any(act(g) == act(entries[j:j + len(g)]) for _, g, _ in polish._kids(job, fight, k[2]))), pick)
+        steps.append(pick[0]); states.append(pick[2]); i += len(pick[1])
+    return steps, states
+
+
+def record(jobkey, hist, speed, params, until, draw=None, to=None):
     """The rotation's hits over 0:00-`until`, replayed at the speed factor and rates: {kind: (sum, sum of squares)},
     kinds normal, auto, sure, dot (dot's squares as ticks of the model's tick potency) and plain (a hit known not to
     crit: Monk's weaponskills with procs drawn). `draw`: replayed with the procs drawn from this seed (a history
-    montecarlo.play played with it)."""
+    montecarlo.play played with it). `to`: only the steps that start before it (record_to, which also cuts their hits)."""
     dps = bis._rot()
     import polish
     job = dps.JOBS[jobkey][0]
@@ -128,7 +157,7 @@ def record(jobkey, hist, speed, params, until, draw=None):
             for k in ("dmg", "dotp", "critp", "plainp"):
                 if hasattr(s, k): setattr(s, k, Acc(getattr(s, k)))
             dps.engine.DRAW = draw
-            steps, states = polish.split(job, fight, s, hist)
+            steps, states = polish.split(job, fight, s, hist) if to is None else split_to(job, fight, s, hist, to)
             job.State.copy = capture
             del copies[:]
             total = job.final(states[-1], fight)       # the swings and ticks to the window's end, on a copy
@@ -153,6 +182,40 @@ def record(jobkey, hist, speed, params, until, draw=None):
     if abs(sum(v[0] for v in out.values()) - float(total)) > 1e-6 * max(1.0, abs(float(total))):
         raise ValueError(f"{jobkey}: recorded hits {sum(v[0] for v in out.values()):,.1f} != final {float(total):,.1f}")
     return {k: tuple(v) for k, v in out.items()}
+
+
+class Until(float):
+    """The fight's end (its value, which the models' choices near the end read) at which nothing counts from `at` on:
+    every hit, swing and tick a model books is checked as `t < fight.until` first, and that comparison asks this one."""
+
+    def __new__(cls, v, at):
+        o = super().__new__(cls, v)
+        o.at = at
+        return o
+
+    def __gt__(self, t):
+        return t < self.at
+
+
+def phase_ends(until):
+    """[(phase, from, to)]: the scorecard's phase windows as a kill at `until` plays them, the last one to the kill."""
+    from scorecard import WINDOWS
+    return [(n, a, b if n != WINDOWS[-1][0] else until) for n, a, b in WINDOWS]
+
+
+def record_to(jobkey, hist, speed, params, at):
+    """The whole-phase rotation's hits up to `at` s, as FFLogs' table over 0:00-`at` would count them ({kind: (sum, sum
+    of squares)}, see record): the rotation replayed as planned for the whole phase, with every hit, swing and DoT tick
+    from `at` on left out."""
+    dps = bis._rot()
+    job = dps.JOBS[jobkey][0]
+    fight = dps.site_fight(job, dps.FULL)[1]
+    keep, full = fight.until, float(fight.until)
+    if at >= full: return record(jobkey, hist, speed, params, dps.FULL)
+    try:
+        fight.until = Until(full, at)
+        return record(jobkey, hist, speed, params, dps.FULL, to=at)
+    finally: fight.until = keep
 
 
 def spread(job, s, rec):
@@ -294,6 +357,26 @@ def measured(jobkey, log=lambda m: None):
 
 # -------------------------------------------------------------------------------------------------------- export
 
+def full_ceiling(jobkey, log=print):
+    """The job's ceiling over the whole phase, for the site's whole-P1 chart: the combined optimum's rotation at its set
+    (nDPS over 0:00 to the clears' median kill; lo / hi: crit and direct-hit luck alone, one standard deviation), its
+    nDPS in each phase, and `tail`: its damage from the last phase's start to each second after it."""
+    dps = bis._rot()
+    b = json.loads((CACHE / f"bis_{jobkey}.json").read_text(encoding="utf-8"))
+    J, speed, params = jobkey.upper(), b["speed"], b["params"]
+    s = Stats(J, b["totals"], {k: tuple(v) for k, v in b["foodBonus"].items()})
+    hist, f, T = bis.rotation(jobkey, speed, params), factor(jobkey), dps.FULL
+    to = lambda at: f * worth(J, s, record_to(jobkey, hist, speed, params, at)) if at else 0.0
+    rec = record(jobkey, hist, speed, params, T)
+    ceiling, sd = f * worth(J, s, rec) / T, f * spread(J, s, rec) / T
+    phases = [dict(name=n, start=lo, end=hi, ndps=round((to(hi) - to(lo)) / (hi - lo))) for n, lo, hi in phase_ends(T)]
+    last = phases[-1]["start"]
+    log(f"{J}: ceiling 0:00-{T // 60}:{T % 60:02d} {ceiling:,.0f} nDPS, crit / direct-hit luck +-{sd:,.0f} ({sd / ceiling:.2%}); "
+        f"by phase " + " ".join(f"{p['ndps']:,}" for p in phases))
+    return dict(ceiling=round(ceiling), sd=round(sd), lo=round(ceiling - sd), hi=round(ceiling + sd), window=T, phases=phases,
+                tail=[[t, round(to(t) - to(last))] for t in range(math.ceil(last), T + 1)])
+
+
 def job_ceiling(jobkey, seeds=SEEDS, log=print):
     """The site's entry for a job: its 0:00-2:00 ceiling with the combined optimum's set (nDPS), the band luck spreads
     it over (lo / hi: crit and direct hit, and a job's drawn procs; sd: crit and direct hit alone, one standard
@@ -329,13 +412,14 @@ def job_ceiling(jobkey, seeds=SEEDS, log=print):
     return dict(ceiling=round(ceiling), sd=round(sd), lo=round(lo), hi=round(hi), procs=procs, gcd=b["tier"][0],
                 hasted=b["tier"][1] if len(b["tier"]) > 1 else None,
                 crit_rate=s.crit_rate, crit_dmg=s.crit_dmg, dh_rate=s.dh_rate, potency=round(m.total), unit=f,
-                food=b["food"], gear=b["gear"], window=W)
+                food=b["food"], gear=b["gear"], window=W, full=full_ceiling(jobkey, log))
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--job", help="only this job (default: every job with a bis_<job>.json)")
     ap.add_argument("--factors", action="store_true", help="check each job's potency unit against its uploaders' damage")
+    ap.add_argument("--full", action="store_true", help="only the whole phase's ceiling, added to the saved 0:00-2:00 ones")
     ap.add_argument("--seeds", type=int, default=SEEDS, help=f"draws of the procs for {', '.join(DRAWN)} (default {SEEDS})")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
@@ -348,6 +432,8 @@ if __name__ == "__main__":
             print(f"{k}: potency unit x{f:.2f}; measured " + (f"x{m:.4f} over {n} uploaders, {m / f - 1:+.2%}" if m else "-: no uploader"))
     else:
         saved = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
-        for k in keys: saved[dps.JOBS[k][1]] = job_ceiling(k, a.seeds)
+        for k in keys:
+            if a.full: saved[dps.JOBS[k][1]]["full"] = full_ceiling(k)
+            else: saved[dps.JOBS[k][1]] = job_ceiling(k, a.seeds)
         OUT.write_text(json.dumps(saved, indent=1), encoding="utf-8")
         print(f"saved {len(keys)} jobs to {OUT}")
