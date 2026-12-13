@@ -71,6 +71,7 @@ def ours(job, names=None):
     reports = json.loads(SITE.read_text())["reports"]
     out = []
     for r in reports.values():
+        if not r["players"]: continue   # phase 2 pulls only: no phase 1 download
         fights = json.loads((fflogs.CACHE / f"report_{r['code']}.json").read_text())["fights"]
         for p in r["players"]:
             if p["job"] != job or names is not None and p["name"] not in names: continue
@@ -121,6 +122,7 @@ def ours_offline(job, own=lambda p, h: 1.0):
     reports = json.loads(SITE.read_text())["reports"]
     out = []
     for r in reports.values():
+        if not r["players"]: continue   # phase 2 pulls only: no phase 1 download
         fights = json.loads((fflogs.CACHE / f"report_{r['code']}.json").read_text())["fights"]
         pulls = json.loads((ACTS / f"acts_{r['code']}.json").read_text(encoding="utf-8"))
         for p in r["players"]:
@@ -145,6 +147,7 @@ def ours_more(job, own=lambda p, h: 1.0, until=120, names=None):
     reports = json.loads(SITE.read_text())["reports"]
     out = []
     for r in reports.values():
+        if not r["players"]: continue   # phase 2 pulls only: no phase 1 download
         rep = json.loads((fflogs.CACHE / f"report_{r['code']}.json").read_text())
         fights, echo = rep["fights"], {str(i) for i in rep.get("echo_pulls", [])}
         pulls = json.loads((ACTS / f"acts_{r['code']}.json").read_text(encoding="utf-8"))

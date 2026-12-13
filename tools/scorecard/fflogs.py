@@ -187,28 +187,31 @@ def report_state(code):
     return dict(segments=r["segments"], end=r["endTime"], fights=len(r["fights"]))
 
 
-def find_reports(start, end, encounter, difficulty, zone, users=()):
-    """Reports started between start and end (ms) with pulls of the encounter at that difficulty: the zone's reports,
-    and those the given FFLogs users uploaded (FFLogs files a report under one zone, so a night that began elsewhere is
-    under another). FFLogs lists only public reports: unlisted and private ones never turn up. A character's own list
+def find_reports(start, end, encounters, difficulty, zone, users=()):
+    """Reports started between start and end (ms) with pulls of either encounter (two ids: P12S's phases) at that
+    difficulty: the zone's reports, and those the given FFLogs users uploaded (FFLogs files a report under one zone, so a
+    night that began elsewhere is under another). FFLogs lists only public reports: unlisted and private ones never turn up. A character's own list
     (recentReports) is no help: it lags weeks behind and had none of our P12S reports.
-    Returns [dict(code, title, start, end, owner, visibility, pulls, kills, at=[each pull's start, s], players=[(name, server) in those pulls])]."""
+    Returns [dict(code, title, start, end, owner, visibility, pulls and kills of the first encounter, pulls2 and kills2 of
+    the second, at=[each pull's start, s], players=[(name, server) in those pulls])]."""
     # 25 a page: 100 with the players is past the query size FFLogs allows
-    q = '''query($z:Int,$u:Int,$s:Float,$e:Float,$p:Int,$enc:Int){reportData{reports(zoneID:$z,userID:$u,startTime:$s,endTime:$e,limit:25,page:$p){
-        has_more_pages data{code title startTime endTime visibility owner{name} fights(encounterID:$enc){difficulty kill startTime friendlyPlayers}
+    q = '''query($z:Int,$u:Int,$s:Float,$e:Float,$p:Int,$e1:Int,$e2:Int){reportData{reports(zoneID:$z,userID:$u,startTime:$s,endTime:$e,limit:25,page:$p){
+        has_more_pages data{code title startTime endTime visibility owner{name} f1:fights(encounterID:$e1){difficulty kill startTime friendlyPlayers} f2:fights(encounterID:$e2){difficulty kill startTime friendlyPlayers}
         masterData{actors(type:"Player"){id name server subType}}}}}}'''
     out = {}
     for z, u in [(zone, None)] + [(None, u) for u in sorted(set(users))]:
         page = 1
         while True:
-            d = gql(q, {"z": z, "u": u, "s": start, "e": end, "p": page, "enc": encounter})["reportData"]["reports"]
+            d = gql(q, {"z": z, "u": u, "s": start, "e": end, "p": page, "e1": encounters[0], "e2": encounters[1]})["reportData"]["reports"]
             for r in d["data"]:
-                f = [x for x in r["fights"] or [] if x["difficulty"] == difficulty]
+                f1, f2 = ([x for x in r[k] or [] if x["difficulty"] == difficulty] for k in ("f1", "f2"))
+                f = f1 + f2
                 if f and start <= r["startTime"] < end:
                     ids = {i for x in f for i in x["friendlyPlayers"] or []}   # in its P12S pulls, not the rest of the night
                     # the Limit Break is a "Player" actor of its own ("Multiple Players", no server): not a player
                     out[r["code"]] = dict(code=r["code"], title=r["title"], start=r["startTime"], end=r["endTime"], owner=(r["owner"] or {}).get("name"),
-                                          visibility=r["visibility"], pulls=len(f), kills=sum(1 for x in f if x["kill"]), at=[round((r["startTime"] + x["startTime"]) / 1000) for x in f],
+                                          visibility=r["visibility"], pulls=len(f1), kills=sum(1 for x in f1 if x["kill"]),
+                                          pulls2=len(f2), kills2=sum(1 for x in f2 if x["kill"]), at=[round((r["startTime"] + x["startTime"]) / 1000) for x in f],
                                           players=sorted({(a["name"], a["server"] or "") for a in r["masterData"]["actors"] if a["id"] in ids and a.get("subType") != "LimitBreak"}))
             if not d["has_more_pages"]: break
             page += 1

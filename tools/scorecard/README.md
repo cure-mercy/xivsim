@@ -1,9 +1,12 @@
-# P12S P1 scorecard
+# P12S scorecard
 
-Turns FFLogs reports of P12S phase 1 (Athena, Savage) progression into a website you can drill down from raid
+Turns FFLogs reports of P12S (Savage) progression into a website you can drill down from raid
 days to a day's groups to a group's players. For every player it shows how many mistakes they make and how
 many wipes they caused, how much damage their mistakes cost, and how their damage compares with players from
 other groups' clears on the same job, overall and per phase of the fight.
+
+All of that is phase 1 (P1, Athena). Phase 2 (P2, Pallas Athena) is shown as progress only and kept apart: how many
+pulls, and how far they got (see Phase 2).
 
 ## Usage
 
@@ -105,9 +108,9 @@ isn't published there.
 
 | Table | Holds |
 |---|---|
-| `progress` | Per report, what the pages load first (`PROGRESS_KEYS`, `PROGRESS_PULL_KEYS`): group-level figures, mistakes by mechanic, its players' names and its pulls |
+| `progress` | Per report, what the pages load first (`PROGRESS_KEYS`, `PROGRESS_PULL_KEYS`): group-level figures, mistakes by mechanic, its players' names and its pulls, and its P2 pulls (`pallas`) when it has some |
 | `report_full` | The report's whole record, as in `data.json`; a page loads it when it needs it (a group's, pull's or player's page) |
-| `site_meta` | `strategies`, the whole benchmark, `ours` |
+| `site_meta` | `strategies`, the whole benchmark, `ours`, `pallas` (P2's mechanic start times) |
 | `reports` | Which reports exist, with their day and group |
 
 Only what changed since the last upload to that project is sent (hashes in `.cache/supabase_sent.json`). A report
@@ -153,7 +156,7 @@ shared account (`Staff passphrase`), so they don't say who it was.
 `#/admin` (the Admin link in the header, shown to admins) has a note at the top while logins wait for approval, and:
 
 - **Find a raid day's reports on FFLogs.** Pick the day, and optionally characters to look for (`First Last`, or
-  `First Last@World`, comma-separated). The worker lists that day's public P12S Savage reports, each with its pulls,
+  `First Last@World`, comma-separated). The worker lists that day's public P12S Savage reports, each with its pulls (P1, and P2 under it),
   uploader and which of our players (anyone in a report on the site) were in its P12S pulls (of its players: FFLogs' Limit Break actor is left out); characters looked for are
   in bold, and those in none of them are named. A report already on the site or the list says so. One that repeats
   another's pulls (a second upload of the same night: half its pulls or more start within 5 seconds of the other's)
@@ -521,6 +524,8 @@ uptime in the phase against clearers of the role.
 
 ### Progress
 
+These are P1's, under the pages' P1 · Athena heading; P2 has its own (next section).
+
 - **Burndown** (overview): every pull's boss HP at its end, all groups together in the order they were played (groups
   mix players, so there is one burndown), the best so far (steps) and dotted lines at the first pull that reached each
   mechanic, as on tomestone.gg; above it the pull count, hours in combat and best pull. Pulls with The Echo are drawn
@@ -542,6 +547,41 @@ uptime in the phase against clearers of the role.
   further on later days doesn't read as more mistakes. Each row is one mistake in one mechanic (Trinity of Souls in
   Para I and in Dialogos are separate rows). Rotation issues are per minute alive, only on days with the same job. Trend:
   improving or worse when the later days differ from the earlier by 20% or more.
+
+### Phase 2
+
+`pallas.py` reads the pulls on Pallas Athena (FFLogs encounter 92) and the pages show them as progress: no mistakes, wipe
+causes, damage, rotation or player figures. In the code and the data phase 2 is `pallas`, since `p2` there is
+Paradeigma II. No P1 figure counts a P2 pull, and the pages never add the two up.
+
+On the overview, day and group pages P2 comes first, under its own **P2 · Pallas Athena** heading, with everything of
+P1 under **P1 · Athena** below it. The P2 part is left out of a day or group without P2 pulls (and of the overview until
+there is one). Pages that are P1 only (players, pulls) say so in their title. It shows:
+
+- **Tiles:** P2 pulls with the time in combat, the best pull (lowest boss HP), the longest pull with the mechanic it
+  reached, and on day and group pages P1's clear that night (the pull, its length, minutes from the first pull).
+- **Overview:** the burndown over every P2 pull, how far pulls get and where they ended, and the median and longest pull per raid
+  day. The Days table has P2's pulls, best HP and longest pull beside P1's, and counts P1's clears instead of a best HP.
+- **Day:** a table of its groups (pulls, best HP, longest pull, how far, and P1 that night), and how far pulls got and
+  where they ended, side by side per group.
+- **Group:** each pull's length with the mechanics' start times, where pulls ended, and boss HP through the night. The
+  charts' Table view links every pull on FFLogs.
+
+Where a pull got to comes from its length. Boss HP is FFLogs' at the end of the pull, so a pull whose boss had already
+reset reads close to 100%.
+
+**Mechanic start times** are the `MECHANICS` table in `pallas.py`: when the boss's cast bar starts, as medians over the
+cached P2 pulls (65 pulls in five reports on 13 December 2026), named as the trainer names them. The Ultima after
+Classical Concepts I is listed because reaching it means that mechanic was survived; the two earlier ones are not.
+`python tools/scorecard/pallas.py` measures them again, says which entries are off, and lists what the boss casts after
+the last entry. Add a mechanic there when a group first reaches it; a mechanic no pull has reached is left out of the charts.
+
+**Reports** may have pulls of P1, of both, or of P2 only (a night started from an earlier clear). A P2-only report has
+its record's P1 fields empty (`pulls_total` 0, no players), so it adds nothing to a P1 figure and its players don't get a
+night on the Players page; the rotation tools skip it. A report with neither stops with an error, as before. What
+`pallas.py` downloads is cached in `.cache/pallas_<code>.json`, also for reports without P2 pulls, so each is asked for
+once; the P1 cache (`report_<code>.json`) is untouched. A report already on the site gets its P2 part the next time it is
+analysed (`--reanalyse` for all).
 
 ### Focus lists and practice links
 
@@ -855,6 +895,7 @@ resumed. Run `build_site.py --reanalyse` afterwards so the site picks up the new
 | `worker.py`, `worker.service` | Builds what the admin page's report list asks for and watches live reports (runs on the Strato server as `stats-worker`) |
 | `supabase/` | The Supabase project: `config.toml` and the schema with its access rules, roles and audit log (`migrations/`) |
 | `scorecard.py` | The analysis: fetching, mistakes and wipes, damage against clearers, damage lost to deaths, damage per phase |
+| `pallas.py` | Phase 2's pulls as progress: fetching, the report's `pallas` part, the mechanics' start times (run it to measure them again) |
 | `classifier.py` | Mistake attribution, and the rule book of which rules apply from which raid day |
 | `blame_diff.py` | Every attribution that changes between two versions of the classifier, over every cached report |
 | `checks.py` | Rotation checks against the clears |
