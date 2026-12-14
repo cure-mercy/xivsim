@@ -251,6 +251,11 @@ tr.muted td{ color: var(--muted); }
 .help:hover, .help:focus-visible{ color: var(--ink); border-color: var(--ink-2); }
 h3 .help{ width: 16px; height: 16px; margin-left: 6px; font-size: 10px; }
 .tip .t-text{ color: var(--ink); line-height: 1.45; font-size: 13px; }
+.tip .t-text p{ margin: 0 0 8px; }
+.tip .t-text dl{ display: grid; grid-template-columns: max-content 1fr; gap: 5px 12px; margin: 0; }
+.tip .t-text dt{ font-weight: 600; max-width: 110px; }
+.tip .t-text dd{ margin: 0; color: var(--ink-2); }
+.tip .t-text p.last{ margin: 8px 0 0; color: var(--muted); }
 
 /* opener card */
 .opener .summary{ margin: 0 0 8px; font-size: 14px; }

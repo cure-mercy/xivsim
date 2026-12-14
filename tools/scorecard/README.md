@@ -471,8 +471,8 @@ role (melee, physical ranged, magical ranged) with job icons and ordered by expe
   plus two tinctures (`full.pots`, `tools/gear/README.md`) and the credit for buffs given over the whole phase (as the
   table's best rDPS adds it). Its band is crit and
   direct-hit luck alone: the procs of Monk, Bard, Dancer and Red Mage are not drawn over the whole phase, which would
-  take hours. Kills run from 7:07 to 7:37 against the ceiling's 7:29, each with the 44 s without Athena, so the DPS are
-  not quite like for like; the help text says so. Jobs keep the 0:00-2:00 view's order.
+  take hours. Kills run from 7:06 to 7:37 against the ceiling's 7:29, and one can end just after a burst or just before, so
+  the DPS are not quite like for like. Jobs keep the 0:00-2:00 view's order.
 - **Phase by phase** (`phaseCeilingCard`): our players' nDPS in each phase (tinctures taken out) as a share of the same
   best rotation's in it, the median over every pull, wipes too, they went through the phase alive and unweakened, with the
   number of pulls under it; `*` and a dashed frame below five (`THIN_PULLS`), `–` without a pull. The ceiling is split by
