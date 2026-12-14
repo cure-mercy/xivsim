@@ -4,7 +4,6 @@
   GCD gaps         time between GCD starts beyond the player's usual GCD (+0.3 s), while alive, split by what filled
                    it: an interrupted cast, an oGCD weave that pushed the GCD back, or nothing at all
   Casts interrupted  a begun cast that never went off
-  Healing GCDs     healers: GCDs that deal no damage (Eukrasia, raises and Esuna aside)
   Combo / positional  a hit with less bonus (FFLogs' bonusPercent) than the clears usually get on that skill; the
                    damage lost follows from the bonus share: hit x ((1 - got) / (1 - usual) - 1)
   Burst windows    GCDs started inside the player's own damage buff (20 s; Wildfire 10 s), per window
@@ -13,6 +12,9 @@
   DoT gaps         damage-over-time ticks missing after the first one, while alive (jobs whose clears keep a DoT up)
   Gauge            gauge wasted at the cap, replayed from casts (gauges.py; only gauges whose tables replay the clears
                    with under 6% unaffordable spends); Black Mage: Polyglot overcapped
+
+Healing GCDs are no check: healers' are counted per pull and shown as that (`healgcd`), without a cost or a comparison,
+and what they displace is taken out of the other figures (HEAL_EARNED, HEAL_SHARED, expect_healer; the user, 2026-12-14).
 
 Every check runs from 0:00 until the player died or the pull was lost (as in the scorecard; dead time is skipped).
 The clears are measured over the same stretch of fight, 0:00 to the same time, so mechanics that cost everyone uptime
@@ -44,9 +46,17 @@ DOT_COVER = 0.65             # share of 3 s server ticks with a tick, over a cle
 MAX_SHARE = 1.15
 GAUGE_SHORT = 0.06           # a gauge table is trusted when under this share of the clears' spends were unaffordable
 ANIM = 0.65                  # an oGCD's animation lock
-# non-damaging GCDs that cost no damage: Eukrasia, raises and Esuna, and White Mage's lily heals (three lilies make the
-# Blood Lily that Afflatus Misery spends, so they pay their GCD back)
-NEUTRAL = {"Eukrasia", "Raise", "Resurrection", "Ascend", "Egeiro", "Esuna", "Afflatus Solace", "Afflatus Rapture"}
+# Healers: no figure may depend on how much they healed, in either direction (the user, 2026-12-14: our damage is enough to
+# clear, and healers turning healing GCDs into damage can cause wipes).
+# GCDs that deal no direct hit but are damage all the same: the DoTs (their ticks are logged under one shared id)
+DOT_SPELLS = {"Bio II", "Biolysis", "Combust II", "Combust III", "Eukrasian Dosis", "Eukrasian Dosis II", "Eukrasian Dosis III",
+              "Eukrasian Dyskrasia"}
+NOT_HEALS = {"Eukrasia", "Raise", "Resurrection", "Ascend", "Egeiro", "Esuna", "Repose", "Summon Eos", "Summon Selene"}   # neither damage nor a heal
+# damage GCDs that healing pays for (Misery's lilies, Toxikon's broken shields) or that are cast as a heal: how many there
+# are follows from the healing
+HEAL_EARNED = {"Afflatus Misery", "Toxikon II", "Pneuma", "Macrocosmos"}
+# damaging oGCDs that share their button or their stacks with heals: when and how often they are used is a healing decision
+HEAL_SHARED = {"Assize", "Energy Drain", "Dissipation"}
 # statuses on oneself that are not rotation: stances, food, dance partner, Kardia, card and Soulsow states
 NOT_ROTATION = {"Defiance", "Grit", "Royal Guard", "Iron Will", "Well Fed", "Medicated", "Closed Position", "Kardia", "Kardion",
                 "The Balance", "Soulsow", "Esprit", "Sprint", "Swiftcast", "Lucid Dreaming"}
@@ -68,8 +78,8 @@ SPLIT = PHASES[1][1]        # end of Opener & Paradeigma I: before it, compare w
 
 def starts(p, src, busy=False):
     """GCD start times of a player in a pull: the begun cast for hard casts, the cast itself for instants. With `busy`,
-    [(start, seconds the cast kept them busy (0 for instants), the action's own GCD recast relative to 2.5 s)] instead,
-    e.g. 1.32 for Pictomancer's 3.3 s subtractive spells (recasts over 5 s are cooldowns, not the GCD lock)."""
+    [(start, seconds the cast kept them busy (0 for instants), the action's own GCD recast relative to 2.5 s,
+    e.g. 1.32 for Pictomancer's 3.3 s subtractive spells (recasts over 5 s are cooldowns, not the GCD lock), action id]."""
     acts = gamedata.actions({a for _, s, a in p["casts"] if s == src})
     begun = collections.defaultdict(list)
     for t, s, a in p.get("begins", []):
@@ -80,7 +90,7 @@ def starts(p, src, busy=False):
         if not (acts.get(a) or {}).get("gcd"): continue
         b = [x for x in begun[a] if 0 <= t - x < 6 and x > prev]    # instant casts (Swiftcast, Dualcast, procs) have none
         rec = acts[a]["recast"] / 2.5 if acts[a]["recast"] <= 5 else 1.0
-        out.append((b[-1], t - b[-1] + SLIDE + 0.1, rec) if b else (t, 0.0, rec))
+        out.append((b[-1], t - b[-1] + SLIDE + 0.1, rec, a) if b else (t, 0.0, rec, a))
     out.sort()
     return out if busy else [x[0] for x in out]
 
@@ -123,14 +133,15 @@ def capped(uses, recast, charges, alive, until):
     return overlap(spans, [(max(a, 0), min(b, until)) for a, b in alive])
 
 
-def dot_missing(ticks, alive, until):
+def dot_missing(ticks, alive, until, healing=()):
     """Ticks missing after the first one: every gap over 3.5 s between ticks (or to the end) that lies in the alive
-    windows counts its missing 3 s ticks."""
+    windows counts its missing 3 s ticks, less the time a healer spent healing in it (`healing`, spans): the refresh waited
+    for the heals."""
     ts = sorted(t for t in ticks if 0 <= t <= until and any(a <= t <= b for a, b in alive))
     if not ts: return 0
     miss = 0
     for a, b in zip(ts, ts[1:] + [min(until, next(e for s, e in alive if s <= ts[-1] <= e))]):
-        if b - a > 3.5 and any(s <= a and b <= e for s, e in alive): miss += round((b - a) / 3) - 1
+        if b - a > 3.5 and any(s <= a and b <= e for s, e in alive): miss += max(0, round((b - a - overlap(healing, [(a, b)])) / 3) - 1)
     return miss
 
 
@@ -232,7 +243,7 @@ def pull(p, sid, job, alive, until, gcd=None, start=0.0):
     prof = profile(job)
     alive = [(max(start, a), min(b, until)) for a, b in alive if min(b, until) > max(start, a)]
     out = dict(alive=sum(b - a for a, b in alive), alive_early=sum(max(0.0, min(b, SPLIT) - a) for a, b in alive),
-               held={}, gap_idle=0.0, gap_clip=0.0, gap_interrupt=0.0, interrupted=0, healgcd=0, dot=0, gauge={},
+               held={}, gap_idle=0.0, gap_clip=0.0, gap_interrupt=0.0, interrupted=0, healgcd=0, heal_s=0.0, dot=0, gauge={},
                bonus=collections.Counter(), bonus_loss=collections.Counter(), windows={},
                expired=collections.Counter(), overwritten=collections.Counter(), down={},
                casts=collections.Counter(), admg=collections.Counter())
@@ -240,25 +251,41 @@ def pull(p, sid, job, alive, until, gcd=None, start=0.0):
     acts = gamedata.actions({x[2] for x in p["casts"] if x[1] == sid} | {x[2] for x in p.get("begins", []) if x[1] == sid})
     mine = [(t, a) for t, s2, a in p["casts"] if s2 == sid]
     ogcd = sorted(t for t, a in mine if a in acts and not acts[a]["gcd"])
-    cut = sorted(t for t, s2, a in p.get("begins", []) if s2 == sid and not any(x == a and 0 <= tc - t < 6 for tc, x in mine))
+    cuts = sorted((t, a) for t, s2, a in p.get("begins", []) if s2 == sid and not any(x == a and 0 <= tc - t < 6 for tc, x in mine))
+    cut = [t for t, _ in cuts]
     out["interrupted"] = sum(1 for t in cut if inside(t))
     for a, cd in prof["cooldowns"].items():
         uses = [t for t, s, x in p["casts"] if s == sid and x == a]
         out["held"][a] = capped(uses, cd["recast"], cd["charges"], alive, until)
     ss = starts(p, sid, busy=True)
+    healer, healing = ROLE.get(job) == "Healer", []     # healing: the spans of their healing GCDs, raises and Esuna included
+    if healer:
+        dmg_here = prof["damaging"] | {x[2] for x in p["dmg"] if x[1] == sid}
+        spell = {a: i["name"] for a, i in acts.items() if i["gcd"]}
+        support = lambda a: a in spell and a not in dmg_here and spell[a] not in DOT_SPELLS and spell[a] != "Eukrasia"
+        # Eukrasia belongs to the spell after it: its 1 s and that spell's 1.5 s are one GCD
+        heals = [support(x[3]) or spell[x[3]] == "Eukrasia" and i + 1 < len(ss) and support(ss[i + 1][3]) for i, x in enumerate(ss)]
+        out["healgcd"] = sum(1 for t, a in mine if support(a) and spell[a] not in NOT_HEALS and inside(t))
+        for (t, busy, rec, a), h in zip(ss, heals):
+            if not inside(t) or spell[a] == "Eukrasia" or not (h or spell[a] in HEAL_EARNED): continue
+            long = max((gcd or 2.5) * (1.0 if spell[a].startswith("Eukrasian") else rec), busy)
+            out["heal_s"] += long
+            if h: healing.append((t, t + long))
     if gcd:
-        for (a, busy, rec), (b, _, _) in zip(ss, ss[1:]):
+        for i, ((a, busy, rec, _), (b, *_)) in enumerate(zip(ss, ss[1:])):
             if b > until or not any(s <= a and b <= e for s, e in alive): continue
             extra = b - a - max(gcd * rec, busy) - GAP_TOL
             if extra <= 0: continue
+            if healer and (heals[i + 1] or any(a < t < b and support(x) for t, x in cuts)):
+                # waiting to time a heal (0.6 s before one on average, 0.15 s before a damage GCD; the clears too), or a heal
+                # cut short: up to a GCD of it is healing, not idle
+                wait = min(extra, gcd)
+                out["heal_s"] += wait; extra -= wait
+                if extra <= 0: continue
             woven = [t for t in ogcd if a < t < b]
             if any(a < t < b for t in cut): out["gap_interrupt"] += extra
             elif woven and b - (woven[-1] + ANIM) <= GAP_TOL: out["gap_clip"] += extra
             else: out["gap_idle"] += extra
-    if ROLE.get(job) == "Healer":
-        dmg_here = prof["damaging"] | {x[2] for x in p["dmg"] if x[1] == sid}
-        out["healgcd"] = sum(1 for t, a in mine if a in acts and acts[a]["gcd"] and a not in dmg_here
-                             and acts[a]["name"] not in NEUTRAL and inside(t))
     for t, s2, a, amt, tick, bonus in p["dmg"]:
         if s2 != sid or tick or a not in prof["bonus"] or not inside(t) or bonus >= prof["bonus"][a]: continue
         info = gamedata.actions({a}).get(a) or {}
@@ -294,7 +321,7 @@ def pull(p, sid, job, alive, until, gcd=None, start=0.0):
             n += 1; g += sum(1 for y in gstarts if w0 <= y < w1)
         if n: out["windows"][a] = [n, g]
     if prof["dot"]:
-        out["dot"] = dot_missing([x[0] for x in p["dmg"] if x[1] == sid and x[4]], alive, until)
+        out["dot"] = dot_missing([x[0] for x in p["dmg"] if x[1] == sid and x[4]], alive, until, healing)
     if job == "BlackMage": out["gauge"] = blm_gauge(p, sid, until)
     for spec in prof["gauges"]:
         out["gauge"][f"{spec['label']} overcapped"] = gauge_waste(p, sid, spec, alive, until)[0]
@@ -342,7 +369,7 @@ def unit_costs(p, sid):
         (ticks if tick else by[a]).append(amt)
     acts = gamedata.actions(set(by))
     gcds = [a for a in by if (acts.get(a) or {}).get("gcd")]
-    main = max(gcds, key=lambda a: len(by[a])) if gcds else None       # their filler: what a healing GCD replaced
+    main = max(gcds, key=lambda a: len(by[a])) if gcds else None       # their filler
     return dict(ability={a: st.mean(v) for a, v in by.items()}, tick=st.median(ticks) if ticks else 0.0,
                 gcd_hit=st.mean(by[main]) if main else None)
 
@@ -523,7 +550,7 @@ def clear_rates(job, T):
 
 def flat(r):
     """The per-second checks of a pull (burst windows are per window and kept apart)."""
-    out = {k: r[k] for k in ("gap_idle", "gap_clip", "gap_interrupt", "interrupted", "healgcd", "dot")}
+    out = {k: r[k] for k in ("gap_idle", "gap_clip", "gap_interrupt", "interrupted", "heal_s", "dot")}
     out.update({("held", a): v for a, v in r["held"].items()})
     out.update({("gauge", k): v for k, v in r["gauge"].items()})
     out.update({("bonus", k): v for k, v in r["bonus"].items()})
@@ -550,7 +577,7 @@ def summary(job, pulls, gcd=None, who=None):
     """pulls: [(raw counts from pull(), the pull's `until`, unit costs, damage dealt while alive)] for one player (who) on
     one job. Returns the checks with our rate, the clears' rate over the same stretches (or our other players': `source`,
     the entries are named `clears` all the same) and the cost of the difference."""
-    prof, groups = profile(job), source(job) == "groups"
+    prof, healer, groups = profile(job), ROLE.get(job) == "Healer", source(job) == "groups"
     alive = sum(r["alive"] for r, _, _, _ in pulls)
     if alive < 60 or not clear_logs(job): return None
     if groups and group_rates(job, 60, who) is None: return None
@@ -570,13 +597,10 @@ def summary(job, pulls, gcd=None, who=None):
               "gap_interrupt": "GCD gaps: after an interrupted cast"}
     rows, units, names = [], {}, {}
     for k in sorted(set(ours) | set(exp), key=str):
-        if isinstance(k, tuple) and k[0] in ("bonus_loss", "casts"): continue
+        if k == "heal_s" or isinstance(k, tuple) and k[0] in ("bonus_loss", "casts"): continue
         excess = ours[k] - exp[k]
         if k in labels: label, unit, each = labels[k], "s", dps
         elif k == "interrupted": label, unit, each = "Casts interrupted", "times", None     # their time is in the gap above
-        # within our groups healing GCDs are shown but cost nothing: how much healing a party needs is its own matter, and
-        # half of our healers would always be told to heal less than the others
-        elif k == "healgcd": label, unit, each = "Healing GCDs", "gcds", st.mean(gcd_hit) if gcd_hit and not groups else None
         elif k[0] == "bonus":
             lost = ours[("bonus_loss", k[1])] - exp[("bonus_loss", k[1])]
             rows.append(dict(key=str(k), label=k[1], unit="times", ours=ours[k] / alive * 60, clears=exp[k] / alive * 60,
@@ -598,6 +622,7 @@ def summary(job, pulls, gcd=None, who=None):
             label, unit, each = f"{name} down", "s", BUFF_VALUE[name] * dps if name in BUFF_VALUE else None
         elif k[0] == "held":
             cd = prof["cooldowns"][k[1]]
+            if healer and cd["name"] in HEAL_SHARED: continue
             label, unit = f"{cd['name']} held", "s"
             each = st.mean(ability[k[1]]) / cd["recast"] if ability.get(k[1]) else None    # per second held
         else:
@@ -629,24 +654,47 @@ def summary(job, pulls, gcd=None, who=None):
     # GCD skills are compared at the player's own GCD speed: a slower GCD from gear fits fewer casts, which is no mistake
     their_gcd = group_gcd(job, who) if groups else prof.get("gcd")
     speed = their_gcd / gcd if their_gcd and gcd else 1.0
-    # within our groups the GCDs a healer spent healing beyond the others' are no missing casts of their filler either
-    filler = max((a for a in casts if (gamedata.actions({a}).get(a) or {}).get("gcd")), key=casts.get, default=None)
-    healed = max(0.0, ours["healgcd"] - exp["healgcd"]) if groups else 0.0
-    skills = []
+    skills, rows2 = [], {}
     for k in {k for k in set(ours) | set(exp) if isinstance(k, tuple) and k[0] == "casts"}:
         a = k[1]
         info = gamedata.actions({a}).get(a)
         if not info or (ours[k] + exp[k]) / alive * 60 < 0.05: continue
-        ref = exp[k] * (speed if info["gcd"] else 1.0)
-        if a == filler: ref = max(min(ref, ours[k]), ref - healed)
+        rows2[a] = (info, ours[k], exp[k] * (speed if info["gcd"] else 1.0))
+    if healer: rows2 = expect_healer(rows2, (ours["heal_s"] - exp["heal_s"]) / (gcd or 2.5))
+    for a, (info, n, ref) in rows2.items():
         per_cast = admg[a] / casts[a] if casts[a] else None
-        skills.append(dict(name=info["name"], gcd=info["gcd"], ours=ours[k] / alive * 60, clears=ref / alive * 60,
-                           worth=(ref - ours[k]) * per_cast / alive if per_cast else None))
+        free = healer and info["name"] in HEAL_EARNED | HEAL_SHARED
+        skills.append(dict(name=info["name"], gcd=info["gcd"], ours=n / alive * 60, clears=ref / alive * 60,
+                           worth=(ref - n) * per_cast / alive if per_cast and not free else None, **({"heal": True} if free else {})))
     skills.sort(key=lambda x: -abs(x["worth"] or 0))
     return dict(alive_min=alive / 60, pulls=len(pulls), dps=dps, checks=rows, abilities=skills,
                 clears=len([n for n in player_rates(job, 0.0, SPLIT) if n != who]) if groups else len(clear_logs(job, same_kit=True)),
                 **(dict(source="groups", change=B.KIT_CHANGES[job][1]) if groups else {}), clear_gcd=their_gcd,
+                **(dict(heal_gcds=sum(r["healgcd"] for r, _, _, _ in pulls) / len(pulls),
+                        dps_free=dps / max(0.2, 1 - ours["heal_s"] / alive)) if healer else {}),      # damage per second not spent healing
                 per_pull=per_pull(job, pulls, units, names, who))
+
+
+def expect_healer(rows, extra):
+    """A healer's expected casts, over the GCDs they did not spend healing: {action: (info, their casts, the clears' casts)}
+    with the clears' moved by `extra`, the GCDs they spent healing beyond the clears' (below 0: fewer). A healing GCD takes
+    the place of a filler cast (Glare, Broil, Malefic, Dosis), so it leaves the expected fillers; beyond the fillers they are
+    short of, it leaves the other damage GCDs they are short of (a DoT or Phlegma given up for a heal), and what is left
+    the fillers again. So the same casts with a damage GCD swapped for a heal, or the other way round, come out the same,
+    and only GCDs spent on neither are missing."""
+    gcds = [a for a, (i, _, _) in rows.items() if i["gcd"] and i["name"] not in HEAL_EARNED]
+    if not gcds: return rows
+    out, main = dict(rows), max(gcds, key=lambda a: rows[a][2])
+    def take(a, n):
+        info, ours, ref = out[a]
+        n = min(n, ref)
+        out[a] = (info, ours, ref - n)
+        return n
+    if extra > 0:
+        for a in [main] + [a for a in gcds if a != main]:
+            extra -= take(a, min(extra, max(0.0, out[a][2] - out[a][1])))
+    take(main, extra)
+    return out
 
 
 def per_pull(job, pulls, units, names, who=None):
@@ -662,7 +710,8 @@ def per_pull(job, pulls, units, names, who=None):
         parts.update({k: mine.get(("bonus_loss", k[1]), 0) - exp(("bonus_loss", k[1])) for k in names if k[0] == "bonus"})
         top = max(parts, key=parts.get) if parts else None
         out.append(dict(n=r.get("n"), alive=round(r["alive"]), loss=round(sum(parts.values()) / r["alive"]),
-                        top=names[top] if top is not None and parts[top] / r["alive"] >= 10 else None, dps=round(dealt / r["alive"])))
+                        top=names[top] if top is not None and parts[top] / r["alive"] >= 10 else None, dps=round(dealt / r["alive"]),
+                        **({"heal": r["healgcd"]} if ROLE.get(job) == "Healer" else {})))
     return out
 
 
@@ -956,17 +1005,27 @@ def clear_opener_dps():
     return out
 
 
+def opener_aside(job):
+    """(name, gcd) -> whether an opener cast is left out of the comparison: for healers, GCDs that are no damage or that
+    healing pays for, and oGCDs shared with heals (HEAL_SHARED). Nothing for other jobs."""
+    if ROLE.get(job) != "Healer": return lambda n, gcd: False
+    dmg = {i["name"] for i in gamedata.actions(profile(job)["damaging"]).values()} | DOT_SPELLS
+    return lambda n, gcd: n not in dmg or n in HEAL_EARNED if gcd else n in HEAL_SHARED
+
+
 def opener(job, seqs, ratio=1.0, who=None):
     """A player's openers on the job against the clears' best opener (opener_ref): casts per skill in the opener
     against it over the same number of GCDs (GCD order is not compared: swapping two GCDs inside the opener changes
-    nothing), when each oGCD cooldown and raid buff first went out, and their usual opener for showing side by side."""
+    nothing), when each oGCD cooldown and raid buff first went out, and their usual opener for showing side by side.
+    Healers' over as many damage GCDs, their healing left out (opener_aside)."""
     seqs = [x for x in seqs if x]
     source = opener_source(job)
     ref = opener_ref(job, who if source == "groups" else None)
     if not seqs or not ref: return None
-    gcds = sum(1 for x in ref["steps"] if x["gcd"])     # compared over as many GCDs as the clears' opener has, so a
+    aside = opener_aside(job)
+    gcds = sum(1 for x in ref["steps"] if x["gcd"] and not aside(x["name"], True))     # compared over as many GCDs as the clears' opener has, so a
     def cut(sq):                                         # slower GCD from gear does not read as a missing filler
-        k = [i for i, (_, _, g) in enumerate(sq) if g]
+        k = [i for i, (_, n, g) in enumerate(sq) if g and not aside(n, True)]
         return sq[:k[gcds]] if len(k) > gcds else sq
     full, seqs = seqs, [cut(sq) for sq in seqs]
     usual = seqs[medoid(seqs[-40:]) + max(0, len(seqs) - 40)]
@@ -984,6 +1043,7 @@ def opener(job, seqs, ratio=1.0, who=None):
         r["more"] = r["theirs"] - r["clears"] >= 0.5
         r["late"] = (r["name"] in timed and r["t_clears"] is not None and r["t_theirs"] is not None and abs(r["t_theirs"] - r["t_clears"]) >= 1.5
                      and round(r["t_theirs"] - r["t_clears"], 1)) or None
+        if aside(r["name"], r["gcd"]): r.update(fewer=False, more=False, late=None, heal=True)
     rows.sort(key=lambda r: (r["t_clears"] if r["t_clears"] is not None else 99, r["name"]))
     change = (B.KIT_CHANGES[job][1] if job in B.KIT_CHANGES else "No clear in the benchmark plays the job") if source == "groups" else None
     return dict(source=source, change=change, clears=ref["clears"], clears_all=ref["all"], basis=ref["basis"], pulls=len(full), gcds=gcds, best_dmg=ref["dmg"], all_dmg=ref["all_dmg"],

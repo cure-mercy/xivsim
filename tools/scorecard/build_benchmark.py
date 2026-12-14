@@ -45,8 +45,7 @@ ECHO, THIN = 1.20, 3          # The Echo: a flat +20% damage; a job with fewer c
 # while fewer than THIN are left: checks.py, source().
 # Patch 7.4 (the site's dates are UTC days; the last Athena pull logged before its maintenance is of 15 December 2025, the
 # first after it of 17 December) grants White Mages full Lilies and a Blood Lily in bloom at the start of a duty.
-KIT_CHANGES = {"WhiteMage": ("2025-12-16", "Since patch 7.4 (16 December 2025) White Mage starts a duty with full Lilies and a Blood Lily, a free Afflatus Misery "
-                             "at the pull that none of the job's clears has")}
+KIT_CHANGES = {"WhiteMage": ("2025-12-16", "Patch 7.4 (16 December 2025) gave White Mage a free Afflatus Misery at the pull, which all its clears predate")}
 LEVEL92 = ["High Thunder", "High Thunder II", "Flare Star", "Solar Bahamut", "Sunflare", "Lux Solaris", "Necrotize", "Vice of Thorns",
            "Grand Impact", "Prefulgence", "Star Prism", "Rainbow Drip", "Ouroboros", "Leaping Opo", "Rising Raptor", "Pouncing Coeurl",
            "Fire's Reply", "Wind's Reply", "Elixir Burst", "Rise of the Dragon", "Lance Barrage", "Spiral Blow", "Starcross", "Kunai's Bane",

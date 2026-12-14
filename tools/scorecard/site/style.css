@@ -61,7 +61,7 @@ a:hover{ text-decoration: underline; }
 .navlink{ color: var(--ink-2); }
 .navlink[aria-current]{ color: var(--ink); font-weight: 600; }
 tr.moving td{ background: var(--series-wash); }
-.page > figure.card + .grid{ margin-top: 12px; }
+.page > figure.card + .grid, .page > figure.card + figure.card, .page > .card-holder + figure.card{ margin-top: 12px; }
 /* two columns of sections (player page: opener | rotation and abilities), one when narrow */
 .cols{ display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); column-gap: 12px; align-items: start; }
 .col{ min-width: 0; }
@@ -112,6 +112,10 @@ tr.away td{ background: var(--zone); color: var(--ink-2); }
 .chart .ceil-tick.bare{ stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 2 4; }
 .bare-key{ width: 0; height: 14px; border-left: 2px dotted var(--ink-2); }
 .chart .ceil-band, .ceil-band-key{ fill: var(--ink); background: var(--ink); opacity: 0.09; }
+.chart .lane{ fill: color-mix(in srgb, var(--ink) 4%, transparent); }
+.chart .span{ stroke-width: 2; stroke-linecap: round; }
+.chart .span.ours{ stroke: var(--series); opacity: 0.5; }
+.chart .span.clears{ stroke: var(--muted); opacity: 0.5; }
 .chart .hit.link{ cursor: pointer; }
 .chart .hit.link:hover, .chart .hit.link:focus-visible{ fill: var(--surface-2); }
 /* job icons: in the rotations table's Job column, and larger before a job page's title */
@@ -260,7 +264,7 @@ h3 .help{ width: 16px; height: 16px; margin-left: 6px; font-size: 10px; }
 /* opener card */
 .opener .summary{ margin: 0 0 8px; font-size: 14px; }
 .opener table{ width: 100%; }
-.opener .bad{ color: var(--div-neg); font-weight: 600; }
+.opener .bad, .legend .key-bad{ color: var(--div-neg); font-weight: 600; }
 .opener ul.diffs{ margin: 0 0 10px; padding-left: 18px; font-size: 13px; }
 .opener ul.diffs li{ margin: 2px 0; }
 

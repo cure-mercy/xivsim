@@ -950,7 +950,7 @@ def analyse(group, data, bench):
                             died=dict(t=round(death[0], 1), how=cause_label(death[1]["tag"], death[1]["mechanic"]) if death[1].get("culprits")
                                       else death[1].get("ability") or "unattributed") if death else None,
                             dmg=round(sum(v * sec for v, sec in ph) / sum(sec for _, sec in ph), 3) if ph else None, phases=len(ph),
-                            loss=r.get("loss"), top=r.get("top"), dps=r.get("dps")))
+                            loss=r.get("loss"), top=r.get("top"), dps=r.get("dps"), **({"heal": r["heal"]} if "heal" in r else {})))
         return out
     def job_in_pulls(data, name):   # the jobs of their actors in the pulls, else any known one, else "Unknown"
         actors = [a for a in data["masterData"]["actors"] if a["name"] == name]
