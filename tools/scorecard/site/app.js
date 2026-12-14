@@ -1707,7 +1707,7 @@ const offlineNote = job => ((DATA.rotations || {})[job] || {}).offline ? ["Less 
 const ROT_ABOUT = ["The highest-damage rotation the optimizer finds for the whole of P1.",
   ["Assumes", "no raid buffs or tinctures, and the most movement our raidplans can ask of the role"],
   ["nDPS", "your own damage, with our players' median gear"],
-  ["rDPS", "nDPS plus what your raid buffs add for others"],
+  ["Expected rDPS", "nDPS plus the usual credit for your raid buffs: an average, not a maximum"],
   ["0:00–7:29", "about the clears' median kill; per second Athena can be hit, as on FFLogs"]];
 const awayOf = f => f && f.untargetable.length ? f.untargetable[0] : null;
 // DPS over the whole phase, or a whole kill, is counted as FFLogs counts it: per second Athena can be hit. awayS: how long
@@ -1868,10 +1868,10 @@ function rotationsPage() {
   for (const j of jobs) ({ value: rdps[j], from: from[j] } = expectedRdps(j));
   jobs.sort((a, c) => !from[a] - !from[c] || rdps[c] - rdps[a]);   // those with an unknown rDPS last
   app.append(heading("h1", "Optimized rotations", [...ROT_ABOUT, ["0:00–2:00", "a rotation of its own, with best-in-slot gear"]]),
-    el("p", { class: "lede" }, "The optimizer's best rotation per job, at our players' GCDs and a few more, grouped by role, highest rDPS over P1 first."));
+    el("p", { class: "lede" }, "The optimizer's best rotation per job, at our players' GCDs and a few more, grouped by role, highest expected rDPS over P1 first."));
   if (!jobs.length) return app.append(el("p", { class: "empty" }, "No optimized rotations yet: run tools/rotation/dps.py --job <job> --site, then build_site.py."));
   const w = `0:00–${mmss(bestRot(jobs[0]).window)}`;
-  const head = ["Job", "GCDs", "Fastest", "Slowest", "Best-in-slot GCD", `Best nDPS ${w}`, `Best rDPS ${w}`, "Best rDPS 0:00–2:00"], rows = [];
+  const head = ["Job", "GCDs", "Fastest", "Slowest", "Best-in-slot GCD", `Best nDPS ${w}`, `Expected rDPS ${w}`, "Expected rDPS 0:00–2:00"], rows = [];
   for (const role of ROLES) {   // the role's jobs, highest expected rDPS first
     const js = jobs.filter(j => (all[j].role || "Melee") === role);
     if (!js.length) continue;
@@ -1903,14 +1903,14 @@ function expectedRdps(job, x = bestRot(job)) {   // x: one of the job's rotation
 }
 
 const rdpsText = (from, v) => from ? num(v) : "not known";
-const unknownRdps = jobs => `${jobs.map(jobName).join(" and ")}: rDPS not known. Raid buffs add to it, but no clear in the benchmark shows how much.`;
+const unknownRdps = jobs => `${jobs.map(jobName).join(" and ")}: expected rDPS not known. Raid buffs add to it, but no clear in the benchmark shows how much.`;
 
 // under a job page's table: what its rDPS columns add to the nDPS
 function rdpsNote(job, w) {
   const e = expectedRdps(job), who = e.from === "ours" ? "our players' median" : "the clears' mean";
   if (!e.from) return el("p", { class: "note" }, unknownRdps([job]));
   return el("p", { class: "note" }, e.credit
-    ? `The rDPS columns add ${jobName(job)}'s raid buffs at every GCD: ${who} credit over 0:00–2:00, +${num(e.g120)}; for ${w} × ${e.ratio.toFixed(2)}, the clears' credit per second Athena can be hit, against their 0:00–2:00 (later bursts${e.ratioAll ? "; no clears of this job, so all clear players'" : ""}): +${num(e.credit)}.`
+    ? `The expected rDPS columns add ${jobName(job)}'s raid buffs at every GCD: ${who} credit over 0:00–2:00, +${num(e.g120)}; for ${w} × ${e.ratio.toFixed(2)}, the clears' credit per second Athena can be hit, against their 0:00–2:00 (later bursts${e.ratioAll ? "; no clears of this job, so all clear players'" : ""}): +${num(e.credit)}.`
     : `${jobName(job)} gives no raid buffs, so its rDPS is its nDPS.`);
 }
 
@@ -1950,33 +1950,34 @@ function boxOf(s) {   // Tukey's box over a sorted list: whiskers to the last pu
   box.out = s.filter(v => v < box.lo || v > box.hi);
   return box;
 }
-function jobSpread(jobs) {
+// m: "ndps" (their own damage; with the ceiling, which the optimizer finds as a maximum) or "rdps" (with the credit for
+// raid buffs; no ceiling, as the most a job's buffs can give depends on the whole party's damage)
+function jobSpread(jobs, m = "rdps") {
   const cl = DATA.benchmark.pools.clears.jobs || {};
   return jobs.map(job => {
-    const o = oursOf(job), s = [...o.rdps].sort((a, c) => a - c), box = boxOf(s);
+    const o = oursOf(job), s = o.rdps.map((v, i) => m === "ndps" ? v - (o.given[i] || 0) : v).sort((a, c) => a - c), box = boxOf(s), t = m === "ndps" ? ceilingRdps(job) : null;
     return { job, role: (DATA.rotations[job] || {}).role || "Melee", n: s.length, players: o.players, s, box,
-      top: ceilingRdps(job),
-      clears: cl[job] ? (cl[job].rdps_each || []) : [], clearsMean: cl[job] ? cl[job].rdps : null };
+      top: t && { ...t, value: t.ndps, lo: t.lo - t.credit, hi: t.hi - t.credit },
+      clears: (cl[job] || {})[`${m}_each`] || [], clearsMean: cl[job] ? cl[job][m] : null };
   });
 }
 
 // the same over the whole of P1: our players' kills (filled in the chart when they had no death or Damage Down, `hollow`
-// otherwise; a box over the clean ones once there are BOX_MIN), the clears' players over their whole kills, and the
-// ceiling of the whole phase (tools/gear/ceiling.py full_ceiling) plus the credit for buffs given over it, as the
-// rotations' expected rDPS adds it
+// otherwise; a box over the clean ones once there are BOX_MIN), the clears' players over their whole kills, and for nDPS
+// the ceiling of the whole phase (tools/gear/ceiling.py full_ceiling)
 const fullCeil = job => ((DATA.rotations[job] || {}).bis || {}).full;
-function killSpread(jobs) {
+function killSpread(jobs, m = "rdps") {
   const cl = DATA.benchmark.pools.clears.whole || {};
   return jobs.filter(fullCeil).map(job => {
     const hit = perHit(job), off = awayS(job);
-    const o = oursOf(job), kills = (o.kills || []).map(k => ({ ...k, rdps: k.rdps * k.dur / (k.dur - off) })).sort((a, c) => c.rdps - a.rdps), s = kills.filter(k => k.clean).map(k => k.rdps).reverse();
-    const f = fullCeil(job), e = expectedRdps(job), b = DATA.rotations[job].bis, bare = f.ceiling * hit, pot = (f.pots ? f.pots.ndps : 0) * hit, up = hit * (1 + pot / bare);
-    const each = (cl[job] || {}).each || [];
+    const o = oursOf(job), kills = (o.kills || []).map(k => ({ ...k, v: k[m] * k.dur / (k.dur - off) })).sort((a, c) => c.v - a.v), s = kills.filter(k => k.clean).map(k => k.v).reverse();
+    const f = fullCeil(job), b = DATA.rotations[job].bis, bare = f.ceiling * hit, pot = (f.pots ? f.pots.ndps : 0) * hit, up = hit * (1 + pot / bare);
+    const each = ((cl[job] || {}).each || []).map(([rdps, pot, ndps]) => ({ v: m === "ndps" ? ndps : rdps, pot: !!pot })).sort((a, c) => a.v - c.v);
     return { job, role: DATA.rotations[job].role || "Melee", n: s.length, players: o.kill_players || 0, s, box: boxOf(s), kills,
-      hollow: kills.filter(k => !k.clean).map(k => k.rdps),
-      marks: kills.map(k => ({ v: k.rdps, clean: k.clean, pot: k.pots !== 0 })), clearMarks: each.map(([v, pot]) => ({ v, pot: !!pot })),
-      top: { value: bare + pot + e.credit, bare: pot ? bare + e.credit : null, ndps: bare, pot, potAt: f.pots ? f.pots.at : [], credit: e.credit, g120: e.g120, ratio: e.ratio, from: e.from, lo: f.lo * up + e.credit, hi: f.hi * up + e.credit, sd: f.sd * up, gcd: b.gcd, bis: b },
-      clears: each.map(([v]) => v), clearPlayers: cl[job] ? cl[job].players : 0, clearsMean: cl[job] ? cl[job].rdps : null };
+      hollow: kills.filter(k => !k.clean).map(k => k.v),
+      marks: kills.map(k => ({ v: k.v, clean: k.clean, pot: k.pots !== 0 })), clearMarks: each,
+      top: m === "ndps" ? { value: bare + pot, bare: pot ? bare : null, pot, potAt: f.pots ? f.pots.at : [], lo: f.lo * up, hi: f.hi * up, sd: f.sd * up, gcd: b.gcd, bis: b } : null,
+      clears: each.map(x => x.v), clearPlayers: cl[job] ? cl[job].players : 0, clearsMean: cl[job] ? cl[job][m] : null };
   });
 }
 
@@ -1991,31 +1992,37 @@ function jobLanes(rows) {
   return lanes;
 }
 
-let JOBS_VIEW = "2min";   // kept for the visit
+let JOBS_VIEW = "2min", JOBS_METRIC = "ndps";   // kept for the visit
 function jobsCard(jobs) {
-  if (!jobs.some(fullCeil) || !jobs.some(j => DATA.ours && DATA.ours[j] && DATA.ours[j].kills)) return jobsCard2(jobs);   // data from before the whole-P1 view
-  const holder = el("div"), full = mmss(fullCeil(jobs.find(fullCeil)).window), views = [["2min", "0:00–2:00"], ["whole", `Whole P1 (0:00–${full})`]];
-  const show = (view, focus) => {
+  const whole = jobs.some(fullCeil) && jobs.some(j => DATA.ours && DATA.ours[j] && DATA.ours[j].kills);   // (not in data from before the whole-P1 view)
+  const holder = el("div"), full = whole ? mmss(fullCeil(jobs.find(fullCeil)).window) : "";
+  const metrics = [["ndps", "nDPS"], ["rdps", "rDPS"]], views = whole ? [["2min", "0:00–2:00"], ["whole", `Whole P1 (0:00–${full})`]] : [];
+  const show = focus => {
     const before = holder.querySelector(".table-wrap"), table = before && !before.hidden;
-    JOBS_VIEW = view;
-    const f = view === "whole" ? killsCard(jobs) : jobsCard2(jobs);
-    const tabs = el("div", { class: "tabs", role: "group", "aria-label": "Window" }, views.map(([v, label]) =>
-      el("button", { type: "button", class: v === view ? "on" : null, "aria-pressed": String(v === view), on: { click: () => { if (v !== JOBS_VIEW) show(v, true); } } }, label)));
-    f.insertBefore(tabs, f.querySelector(".chart"));
+    const f = whole && JOBS_VIEW === "whole" ? killsCard(jobs, JOBS_METRIC) : jobsCard2(jobs, JOBS_METRIC);
+    const tabs = (name, list, now, set) => el("div", { class: "tabs", role: "group", "aria-label": name }, list.map(([v, label]) =>
+      el("button", { type: "button", class: v === now ? "on" : null, "aria-pressed": String(v === now), on: { click: () => { if (v !== now) { set(v); show(name); } } } }, label)));
+    const row = el("div", { class: "tab-row" }, tabs("Metric", metrics, JOBS_METRIC, v => (JOBS_METRIC = v)), whole ? tabs("Window", views, JOBS_VIEW, v => (JOBS_VIEW = v)) : null);
+    f.insertBefore(row, f.querySelector(".chart"));
     holder.replaceChildren(f);
     if (table) f.querySelector(".card-head > button").click();   // stay on the table
-    if (focus) tabs.querySelector(".on").focus();
+    if (focus) row.querySelector(`[aria-label="${focus}"] .on`).focus();
   };
-  show(JOBS_VIEW);
+  show();
   return holder;
 }
+const METRIC = { ndps: "nDPS", rdps: "rDPS" };
+const jobsTitle = m => m === "ndps" ? "Our players against the ceiling and the clears" : "Our players against the clears";
+// the first points of both views' help
+const metricHelp = m => m === "ndps" ? ["nDPS", "their own damage only. Buffs given don't count, so compare within a job, not between jobs"]
+  : ["rDPS", "their own damage plus what their raid buffs added for others. No ceiling here: it would depend on the whole party"];
 
 // the chart of both views: rows as jobSpread and killSpread give them; a row's `none` is written on it
 function spreadChart(rows, lanes, tip, label) {
   return width => {
-    const vals = rows.flatMap(r => [...(r.box ? [r.box.lo, r.box.hi] : r.s), ...(r.hollow || []), r.top.value, r.top.lo, r.top.hi, ...(r.top.bare ? [r.top.bare] : []), ...r.clears]);
+    const vals = rows.flatMap(r => [...(r.box ? [r.box.lo, r.box.hi] : r.s), ...(r.hollow || []), ...(r.top ? [r.top.value, r.top.lo, r.top.hi, ...(r.top.bare ? [r.top.bare] : [])] : []), ...r.clears]);
     const lab = Math.min(150, width * 0.34), R = 16, T = 6, row = 32, headH = 24, B = 28, w = width - lab - R;
-    const step = [250, 500, 1000, 2000].find(s => w / ((Math.max(...vals) - Math.min(...vals)) / s) >= 56) || 2000;
+    const step = [500, 1000, 2000].find(s => w / ((Math.max(...vals) - Math.min(...vals)) / s) >= 56) || 2000;
     const x0 = Math.floor(Math.min(...vals) / 250) * 250, x1 = Math.ceil(Math.max(...vals) / 250) * 250;   // ticks on the step inside
     const X = v => lab + (v - x0) / (x1 - x0) * w, inside = v => v >= x0 && v <= x1;
     const H = T + sum(lanes.map(l => l.head ? headH : row)) + B;
@@ -2034,7 +2041,7 @@ function spreadChart(rows, lanes, tip, label) {
       const icon = (DATA.rotations[r.job] || {}).job_icon;
       svg.append(hit, ...(icon ? [sv("image", { href: icon, x: 0, y: cy - 9, width: 18, height: 18 })] : []),
         sv("text", { class: "lbl", x: icon ? 24 : 0, y: cy + 4 }, clip(jobName(r.job), lab - 30)),
-        sv("rect", { class: "ceil-band", x: X(Math.max(x0, r.top.lo)), y: cy - 13, width: Math.max(2, X(Math.min(x1, r.top.hi)) - X(Math.max(x0, r.top.lo))), height: 26, rx: 3 }));
+        ...(r.top ? [sv("rect", { class: "ceil-band", x: X(Math.max(x0, r.top.lo)), y: cy - 13, width: Math.max(2, X(Math.min(x1, r.top.hi)) - X(Math.max(x0, r.top.lo))), height: 26, rx: 3 })] : []));
       // marks (whole kills): round with a tincture, a diamond without
       const mark = (cls, m, y, r) => m.pot ? sv("circle", { class: cls, cx: X(m.v), cy: y, r }) : sv("path", { class: cls, d: `M${X(m.v)} ${y - r * 1.3}l${r * 1.3} ${r * 1.3}l${-r * 1.3} ${r * 1.3}l${-r * 1.3} ${-r * 1.3}Z` });
       const ofOurs = r.marks || [...(r.hollow || []).map(v => ({ v, pot: true })), ...r.s.map(v => ({ v, clean: true, pot: true }))];
@@ -2050,95 +2057,95 @@ function spreadChart(rows, lanes, tip, label) {
       } else for (const m of ofOurs) if (m.clean && inside(m.v)) svg.append(mark("box-out", m, by, dot));
       if (r.none) svg.append(sv("text", { class: "no-kill", x: lab + 4, y: by + 4 }, r.none));
       for (const m of r.clearMarks || r.clears.map(v => ({ v, pot: true }))) if (inside(m.v)) svg.append(mark("clear-dot", m, cy + 9, 4));
-      if (r.top.bare && inside(r.top.bare)) svg.append(sv("line", { class: "ceil-tick bare", x1: X(r.top.bare), x2: X(r.top.bare), y1: cy - 13, y2: cy + 13 }));
-      if (inside(r.top.value)) svg.append(sv("line", { class: "ceil-tick", x1: X(r.top.value), x2: X(r.top.value), y1: cy - 13, y2: cy + 13 }));
+      if (r.top && r.top.bare && inside(r.top.bare)) svg.append(sv("line", { class: "ceil-tick bare", x1: X(r.top.bare), x2: X(r.top.bare), y1: cy - 13, y2: cy + 13 }));
+      if (r.top && inside(r.top.value)) svg.append(sv("line", { class: "ceil-tick", x1: X(r.top.value), x2: X(r.top.value), y1: cy - 13, y2: cy + 13 }));
       y += row;
     }
     return svg;
   };
 }
 
-function jobsCard2(jobs) {
-  const rows = jobSpread(jobs), lanes = jobLanes(rows);
+function jobsCard2(jobs, m = "ndps") {
+  const rows = jobSpread(jobs, m), lanes = jobLanes(rows), ceil = m === "ndps";
   const tip = r => [   // each line keyed with its mark in the chart; "k-none" lines break down the line above
     ...(r.box ? [[num(r.box.med), "our median", "k-median"], [`${num(r.box.q1)}–${num(r.box.q3)}`, "middle half of our pulls", "k-box"],
       [`${num(r.s[0])}–${num(r.s[r.s.length - 1])}`, `all ${r.n} clean pulls, ${r.players} player${r.players > 1 ? "s" : ""}`, "k-whisker"]]
       : [r.n ? [`${r.n} pull${r.n > 1 ? "s" : ""}`, "of ours: too few for a box", "k-out"] : ["–", "none of our players plays it", "k-none"]]),
+    ...(!ceil ? [] : [
     [num(r.top.value), r.top.bis ? `ceiling 0:00–2:00 (best-in-slot gear at its best GCD, ${r.top.gcd.toFixed(2)} s${r.top.bis.hasted != null ? `, ${r.top.bis.hasted.toFixed(2)} s hasted` : ""})`
       : `ceiling 0:00–2:00 (${r.top.gcd.toFixed(2)} s GCD${r.top.crit != null ? `, ${pct(r.top.crit)} crit` : ""}, median conversion)`, "k-ceil"],
-    ...(r.top.credit ? [[num(r.top.ndps), "of it nDPS", "k-none"], [`+${num(r.top.credit)}`, `buffs given: ${r.top.from === "ours" ? "our" : "the clears'"} median over 0:00–2:00`, "k-none"]] : []),
     ...(r.box ? [[pct(r.box.med / r.top.value), "of it at our median", "k-none"]] : []),
     ...(r.top.bis ? [[`${num(r.top.lo)}–${num(r.top.hi)}`, `${signed(r.top.lo / r.top.value - 1, 1)} / ${signed(r.top.hi / r.top.value - 1, 1)}: ${r.top.bandFrom}`, "k-band"],
       ...(r.top.bis.procs ? [[`±${num(r.top.bis.sd)}`, "of it crit and direct hit alone, one standard deviation", "k-none"],
         [`${signed(r.top.bis.procs.p16, 1)} / ${signed(r.top.bis.procs.p84, 1)}`, `procs alone${r.job === "Monk" ? " (with the weaponskill crits that open its chakra)" : ""}, two draws in three (mean ${signed(r.top.bis.procs.mean, 1)}; ${r.top.bis.procs.seeds} draws, played re-planning ${r.top.bis.procs.replan} s ahead)`, "k-none"]] : [])]
-      : [[`${num(r.top.lo)}–${num(r.top.hi)}`, `ceiling across ${r.top.bandFrom}`, "k-band"]]),
+      : [[`${num(r.top.lo)}–${num(r.top.hi)}`, `ceiling across ${r.top.bandFrom}`, "k-band"]])]),
     ...(r.clears.length ? [[num(r.clearsMean), `clears' mean, ${r.clears.length} player${r.clears.length > 1 ? "s" : ""}: ${r.clears.map(v => kfmt(v)).join(" · ")}`, "k-clear"]] : [["–", "no clears of this job in the benchmark", "k-clear"]])];
-  const anyBis = rows.some(r => r.top.bis), oldBand = rows.filter(r => !r.top.bis).map(r => jobName(r.job));
-  const drawn = rows.filter(r => r.top.bis && r.top.bis.procs).map(r => jobName(r.job));
-  const table = () => tableOf(["Job", "Our median", "Middle half", "Clean pulls", "Ceiling 0:00–2:00", anyBis ? "Band" : "Across gear", "Our median of it", "Clears' mean", "Clears' players"],
+  const anyBis = ceil && rows.some(r => r.top.bis), oldBand = rows.filter(r => ceil && !r.top.bis).map(r => jobName(r.job));
+  const drawn = rows.filter(r => ceil && r.top.bis && r.top.bis.procs).map(r => jobName(r.job));
+  const table = () => tableOf(["Job", `Our median ${METRIC[m]}`, "Middle half", "Clean pulls", ...(ceil ? ["Ceiling 0:00–2:00", anyBis ? "Band" : "Across gear", "Our median of it"] : []), "Clears' mean", "Clears' players"],
     lanes.filter(l => !l.head).map(r => [jobName(r.job), r.box ? num(r.box.med) : "–", r.box ? `${num(r.box.q1)}–${num(r.box.q3)}` : "–",
-      `${r.n} (${r.players} player${r.players === 1 ? "" : "s"})`, num(r.top.value),
-      r.top.bis ? `−${num(r.top.value - r.top.lo)} / +${num(r.top.hi - r.top.value)} (luck${r.top.bis.procs ? ", procs" : ""})` : `${num(r.top.lo)}–${num(r.top.hi)} (gear)`, r.box ? pct(r.box.med / r.top.value) : "–",
+      `${r.n} (${r.players} player${r.players === 1 ? "" : "s"})`, ...(ceil ? [num(r.top.value),
+      r.top.bis ? `−${num(r.top.value - r.top.lo)} / +${num(r.top.hi - r.top.value)} (luck${r.top.bis.procs ? ", procs" : ""})` : `${num(r.top.lo)}–${num(r.top.hi)} (gear)`, r.box ? pct(r.box.med / r.top.value) : "–"] : []),
       r.clearsMean != null ? num(r.clearsMean) : "–", String(r.clears.length)]));
   const legend = [
     el("span", {}, el("i", { style: "width:16px;height:10px;border-radius:2px;background:var(--series)" }), "our players' clean pulls: middle half, median, whiskers"),
+    ...(!ceil ? [] : [
     el("span", {}, el("i", { style: "width:2px;height:14px;background:var(--ink)" }), anyBis ? "ceiling 0:00–2:00, best-in-slot gear" : "ceiling 0:00–2:00"),
-    el("span", {}, el("i", { class: "ceil-band-key", style: "width:16px;height:12px;border-radius:2px" }), anyBis ? `luck, two pulls in three: crit and direct hit${drawn.length ? `, procs for ${drawn.join(", ")}` : ""}` : "ceiling across players' gear"),
+    el("span", {}, el("i", { class: "ceil-band-key", style: "width:16px;height:12px;border-radius:2px" }), anyBis ? `luck, two pulls in three: crit and direct hit${drawn.length ? `, procs for ${drawn.join(", ")}` : ""}` : "ceiling across players' gear")]),
     el("span", {}, el("i", { style: "width:8px;height:8px;border-radius:50%;background:var(--muted)" }), "clears' players")];
-  const about = anyBis
-    ? [["Ceiling", "the best rotation for 0:00–2:00 with best-in-slot gear, plus our median credit for buffs given"],
+  const about = !ceil ? [] : anyBis
+    ? [["Ceiling", "the best rotation for 0:00–2:00 with best-in-slot gear"],
        ["Luck band", `two in three perfectly played pulls land in it${drawn.length ? `; random procs count for ${drawn.join(", ")}` : ""}`],
        oldBand.length ? ["Not updated", `${oldBand.join(", ")}: an older ceiling, its band across our players' gear`] : null]
-    : [["Ceiling", "the best rotation for 0:00–2:00 with our players' median gear, plus our median credit for buffs given"], ["Band", "that ceiling across our players' gear"]];
-  return card("Our players against the ceiling and the clears", info(["rDPS over the first two minutes, without tinctures.",
+    : [["Ceiling", "the best rotation for 0:00–2:00 with our players' median gear"], ["Band", "that ceiling across our players' gear"]];
+  return card(jobsTitle(m), info([`${METRIC[m]} over the first two minutes, without tinctures.`, metricHelp(m),
     ["Our pulls", "no death or Damage Down before 2:00"], ...about, ["Clears", "each dot is one player's average"], "Click a job for its rotations."]),
-    spreadChart(rows, lanes, tip, "Our players' rDPS per job against the ceiling and the clears"), table, legend);
+    spreadChart(rows, lanes, tip, `Our players' ${METRIC[m]} per job against ${ceil ? "the ceiling and " : ""}the clears`), table, legend);
 }
 
 // the whole-P1 view of the same card (killSpread)
-function killsCard(jobs) {
-  const rows = killSpread(jobs), lanes = jobLanes(rows), w = `0:00–${mmss(fullCeil(rows[0].job).window)}`;
+function killsCard(jobs, m = "ndps") {
+  const ceil = m === "ndps", rows = killSpread(jobs, m), lanes = jobLanes(rows), w = `0:00–${mmss(fullCeil(rows[0].job).window)}`;
   for (const r of rows) if (!r.kills.length) r.none = "no kill of ours yet";
   const potted = k => k.pots == null ? "" : k.pots ? `, ${k.pots} tincture${k.pots > 1 ? "s" : ""}` : ", no tincture";
   const topOf = (r, k) => k.pots === 0 && r.top.bare ? r.top.bare : r.top.value;   // a kill without a tincture: the ceiling without
   const how = k => (k.clean ? "clean" : "with a death or Damage Down") + potted(k);
   const unit = r => `${r.kills.length} kill${r.kills.length === 1 ? "" : "s"}, ${r.players} player${r.players === 1 ? "" : "s"}`;
   const tip = r => [
-    ...(r.box ? [[num(r.box.med), `our median clean kill, ${pct(r.box.med / r.top.value)} of the ceiling`, "k-median"], [`${num(r.box.q1)}–${num(r.box.q3)}`, "middle half of our clean kills", "k-box"],
+    ...(r.box ? [[num(r.box.med), `our median clean kill${ceil ? `, ${pct(r.box.med / r.top.value)} of the ceiling` : ""}`, "k-median"], [`${num(r.box.q1)}–${num(r.box.q3)}`, "middle half of our clean kills", "k-box"],
       [`${num(r.s[0])}–${num(r.s[r.s.length - 1])}`, `all ${r.n} clean kills (${unit(r)} in all)`, "k-whisker"],
       ...(r.hollow.length ? [[`${num(Math.min(...r.hollow))}–${num(Math.max(...r.hollow))}`, `${r.hollow.length} with a death or Damage Down of theirs`, "k-hollow"]] : [])]
-      : r.kills.length ? [...r.kills.slice(0, 6).map(k => [num(k.rdps), `our kill in ${mmss(k.dur)}, ${how(k)}: ${pct(k.rdps / topOf(r, k))} of the ceiling${k.pots === 0 && r.top.bare ? " without" : ""}`, k.clean ? "k-out" : "k-hollow"]),
+      : r.kills.length ? [...r.kills.slice(0, 6).map(k => [num(k.v), `our kill in ${mmss(k.dur)}, ${how(k)}${ceil ? `: ${pct(k.v / topOf(r, k))} of the ceiling${k.pots === 0 && r.top.bare ? " without" : ""}` : ""}`, k.clean ? "k-out" : "k-hollow"]),
         ...(r.kills.length > 6 ? [[`+${r.kills.length - 6}`, "more kills, in the table", "k-none"]] : [])]
       : [["–", "no kill of ours on this job yet", "k-none"]]),
-    [num(r.top.value), `ceiling ${w} (best-in-slot gear at its best GCD, ${r.top.gcd.toFixed(2)} s${r.top.bis.hasted != null ? `, ${r.top.bis.hasted.toFixed(2)} s hasted` : ""})`, "k-ceil"],
-    ...(r.top.credit || r.top.pot ? [[num(r.top.ndps), "of it nDPS without tinctures", "k-none"]] : []),
-    ...(r.top.pot ? [[`+${num(r.top.pot)}`, `two tinctures, at ${r.top.potAt.map(t => mmss(Math.max(0, t))).join(" and ")} (${num(r.top.bare)} without them, the dashed tick)`, "k-none"]] : []),
-    ...(r.top.credit ? [[`+${num(r.top.credit)}`, `buffs given: ${r.top.from === "ours" ? "our median" : "the clears' mean"} over 0:00–2:00, ${num(r.top.g120)}, × ${r.top.ratio.toFixed(2)} for the whole of P1`, "k-none"]] : []),
-    [`±${num(r.top.sd)}`, `crit and direct-hit luck, one standard deviation${r.top.bis.procs ? "; proc luck not in it" : ""}`, "k-band"],
+    ...(!ceil ? [] : [[num(r.top.value), `ceiling ${w} (best-in-slot gear at its best GCD, ${r.top.gcd.toFixed(2)} s${r.top.bis.hasted != null ? `, ${r.top.bis.hasted.toFixed(2)} s hasted` : ""})`, "k-ceil"],
+      ...(r.top.pot ? [[`+${num(r.top.pot)}`, `of it two tinctures, at ${r.top.potAt.map(t => mmss(Math.max(0, t))).join(" and ")} (${num(r.top.bare)} without them, the dashed tick)`, "k-none"]] : []),
+      [`±${num(r.top.sd)}`, `crit and direct-hit luck, one standard deviation${r.top.bis.procs ? "; proc luck not in it" : ""}`, "k-band"]]),
     ...(r.clears.length ? [[num(r.clearsMean), `clears' mean over their whole kills, ${r.clearPlayers} player${r.clearPlayers > 1 ? "s" : ""}: ${r.clearMarks.map(m => kfmt(m.v) + (m.pot ? "" : " (no tincture)")).join(" · ")}`, "k-clear"]] : [["–", "no clears of this job in the benchmark", "k-clear"]])];
-  const drawn = rows.filter(r => r.top.bis.procs).map(r => jobName(r.job));
-  const table = () => tableOf(["Job", "Our kills", "Clean", `Our clean kills' median (* under ${BOX_MIN})`, "Our kills, clean", "Our kills with a death or Damage Down", `Ceiling ${w}`, "Luck (crit, direct hit)", "Our median of it", "Clears' mean", "Clears' players"],
+  const drawn = rows.filter(r => ceil && r.top.bis.procs).map(r => jobName(r.job));
+  const table = () => tableOf(["Job", "Our kills", "Clean", `Our clean kills' median ${METRIC[m]} (* under ${BOX_MIN})`, "Our kills, clean", "Our kills with a death or Damage Down", ...(ceil ? [`Ceiling ${w}`, "Luck (crit, direct hit)", "Our median of it"] : []), "Clears' mean", "Clears' players"],
     lanes.filter(l => !l.head).map(r => [jobName(r.job), r.kills.length ? unit(r) : "none yet", r.kills.length ? String(r.n) : "–", r.n ? `${num(median(r.s))}${r.box ? "" : "*"}` : "–",
       r.n ? [...r.s].reverse().map(v => num(v)).join(" · ") : "–", r.hollow.length ? r.hollow.map(v => num(v)).join(" · ") : "–",
-      num(r.top.value), `±${num(r.top.sd)}`, r.n ? `${pct(median(r.s) / r.top.value)}${r.box ? "" : "*"}` : "–", r.clearsMean != null ? num(r.clearsMean) : "–", String(r.clearPlayers)]));
+      ...(ceil ? [num(r.top.value), `±${num(r.top.sd)}`, r.n ? `${pct(median(r.s) / r.top.value)}${r.box ? "" : "*"}` : "–"] : []), r.clearsMean != null ? num(r.clearsMean) : "–", String(r.clearPlayers)]));
   const anyBox = rows.some(r => r.box), key = (cls, style) => el("i", { class: cls, style });
   const legend = [
     ...(anyBox ? [el("span", {}, key(null, "width:16px;height:10px;border-radius:2px;background:var(--series)"), "our players' clean kills: middle half, median, whiskers")] : []),
     el("span", {}, key(null, "width:8px;height:8px;border-radius:50%;background:var(--series)"), "one of our kills, clean"),
     el("span", {}, key("hollow-key"), "one of our kills, with a death or Damage Down"),
+    ...(!ceil ? [] : [
     el("span", {}, key(null, "width:2px;height:14px;background:var(--ink)"), `ceiling ${w}, best-in-slot gear, two tinctures`),
     el("span", {}, key("bare-key"), "the same without tinctures"),
-    el("span", {}, key("ceil-band-key", "width:16px;height:12px;border-radius:2px"), "crit and direct-hit luck, two pulls in three"),
+    el("span", {}, key("ceil-band-key", "width:16px;height:12px;border-radius:2px"), "crit and direct-hit luck, two pulls in three")]),
     el("span", {}, key(null, "width:8px;height:8px;border-radius:50%;background:var(--muted)"), "clears' players"),
     el("span", {}, key(null, "width:7px;height:7px;transform:rotate(45deg);background:var(--ink-2)"), "diamond: no tincture used")];
   const a = awayOf(fightOf(rows[0].job));
-  return card("Our players against the ceiling and the clears", info([`rDPS over whole kills, counted like FFLogs: tinctures included${a ? `, the ${Math.round(a[1] - a[0])} s without Athena left out` : ""}.`,
+  return card(jobsTitle(m), info([`${METRIC[m]} over whole kills, counted like FFLogs: tinctures included${a ? `, the ${Math.round(a[1] - a[0])} s without Athena left out` : ""}.`, metricHelp(m),
     ["Our kills", `one mark per player and kill; a box from ${BOX_MIN} clean kills on`],
-    ["Ceiling", `the best rotation to ${w.slice(5)} with best-in-slot gear and two tinctures, plus credit for buffs given; dashed: without tinctures`],
-    ["Luck band", `crit and direct hit only${drawn.length ? `; random procs would widen it for ${drawn.join(", ")}` : ""}`],
+    ...(!ceil ? [] : [["Ceiling", `the best rotation to ${w.slice(5)} with best-in-slot gear and two tinctures; dashed: without tinctures`],
+    ["Luck band", `crit and direct hit only${drawn.length ? `; random procs would widen it for ${drawn.join(", ")}` : ""}`]]),
     ["Clears", "each player's average, with and without a tincture apart; those who died are left out"],
     ["FFLogs", "its P12S statistics are from patches 6.4 and 6.5"]]),
-    spreadChart(rows, lanes, tip, "Our players' rDPS per job over whole kills against the ceiling and the clears"), table, legend);
+    spreadChart(rows, lanes, tip, `Our players' ${METRIC[m]} per job over whole kills against ${ceil ? "the ceiling and " : ""}the clears`), table, legend);
 }
 
 // ---------- our players against the best rotation, phase by phase ----------
@@ -2230,9 +2237,9 @@ function rotationJobPage(code) {
   const w = `0:00–${mmss(rs[keys[0]].window)}`, w2 = "0:00–2:00", { g120, from } = expectedRdps(job);
   const whole = `the row's rotation over the whole of P1 (${w}, about the clears' median kill)`, short = `a rotation of its own, the best for ${w2} alone (the scorecard's window, what players' ceilings use) at the row's GCD`;
   const head = [["GCD"], ...(crit ? [["Crit", "the crit rate the row is searched at"]] : []),
-    [`nDPS ${w}`, `${whole}: your own damage, at the median of the players it's converted at`], [`rDPS ${w}`, `${whole}: nDPS plus the credit for your raid buffs`],
+    [`nDPS ${w}`, `${whole}: your own damage, at the median of the players it's converted at`], [`Expected rDPS ${w}`, `${whole}: nDPS plus the credit for your raid buffs`],
     [`vs best nDPS ${w}`, `${whole}, against the row with the most`],
-    [`nDPS ${w2}`, `${short}: your own damage`], [`rDPS ${w2}`, `${short}: nDPS plus the credit for your raid buffs`]];
+    [`nDPS ${w2}`, `${short}: your own damage`], [`Expected rDPS ${w2}`, `${short}: nDPS plus the credit for your raid buffs`]];
   app.append(el("div", { class: "table-wrap" }, el("table", {},
     el("thead", {}, el("tr", {}, head.map(([h, title], i) => el("th", { class: i ? "num" : null, title: title || null }, h)))),
     el("tbody", {}, keys.map(k => { const x = rs[k];

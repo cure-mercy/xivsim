@@ -385,3 +385,4 @@ tr.phases th + th{ border-left: 1px solid var(--grid); }
 .cleared{ color: #3fae5a; }
 @media (prefers-color-scheme: light){ :root:where(:not([data-theme="dark"])) .cleared{ color: #1c7c36; } }
 :root[data-theme="light"] .cleared{ color: #1c7c36; }
+.tab-row{ display: flex; flex-wrap: wrap; gap: 0 20px; }

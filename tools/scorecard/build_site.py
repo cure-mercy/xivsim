@@ -132,7 +132,7 @@ def ours_by_job(reports, rotations):
     """Our players' figures on the rotation pages, per job and without names: every clean 0:00-2:00 pull's rDPS and
     the buffs it gave others, how many players those come from, and each player's rotation ceiling with their clean
     pulls on it (the first one seen, as the band of the older ceiling uses it). For the whole of P1: `kills`, one entry
-    per player and kill (rDPS over it, its length, clean: no death or Damage Down of theirs), and `phases`, per phase
+    per player and kill (rDPS and nDPS over it, its length, clean: no death or Damage Down of theirs), and `phases`, per phase
     every pull they went through it alive and unweakened (nDPS, where the phase ended) and how many players those are."""
     out, names, own, killers, inphase = {}, {}, {}, {}, {}
     for r in reports.values():
@@ -140,7 +140,7 @@ def ours_by_job(reports, rotations):
             job, pulls = p["job"], p.get("clean_pulls") or []
             o = out.setdefault(job, {"rdps": [], "given": [], "players": 0, "own": [], "kills": [], "kill_players": 0, "phases": {}})
             for k in p.get("kill_pulls") or []:
-                o["kills"].append({x: k[x] for x in ("rdps", "dur", "clean", "pots")}); killers.setdefault(job, set()).add(p["name"])
+                o["kills"].append({x: k[x] for x in ("rdps", "ndps", "dur", "clean", "pots")}); killers.setdefault(job, set()).add(p["name"])
             for ph in p.get("phases") or []:
                 if not ph.get("each"): continue
                 o["phases"].setdefault(ph["window"], {"pulls": [], "players": 0})["pulls"] += ph["each"]
