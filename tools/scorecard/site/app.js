@@ -264,8 +264,9 @@ const VS_CLEARS = "rDPS over 0:00–2:00, the best quarter of their clean pulls,
 const SAME_STRETCH = ["Counted", "until they died or the pull was lost; the clears over the same stretch"];
 const PARA1_CLEARS = ["Paradeigma I", "compared with the clears that move there like we do"];
 const GAIN_DOT = ["Dot", "potential gain as a share of their DPS: green under 5%, yellow under 15%"];
-const phaseAbout = (more = "") => [`nDPS in each phase against clearers on the job, without tinctures${more}.`,
-  ["Counted", `pulls they got through it alive and without Weakness, at least ${MIN_PHASE}`], (DATA.benchmark.windows[0] || {}).strategy ? PARA1_CLEARS : null,
+// others: only for jobs that are not compared with the clears (notClears)
+const phaseAbout = (more = "", others = false) => [`nDPS in each phase against ${others ? "others" : "clearers"} on the job, without tinctures${more}.`,
+  ["Counted", `pulls they got through it alive and without Weakness, at least ${MIN_PHASE}`], !others && (DATA.benchmark.windows[0] || {}).strategy ? PARA1_CLEARS : null,
   seenWindows().some(w => w.name === "Superchain IIB") ? ["Superchain IIB", "kills only, up to the kill"] : null];
 
 // ---------- progress: burndown, where pulls end, issues over time ----------
@@ -1420,7 +1421,7 @@ function playerPage(day, group, name) {
       const seen = new Set(seenWindows().map(w => w.name));
       const rows = (e.phases || []).filter(ph => seen.has(ph.window)).map(ph => ({ label: ph.window, v: ph.n >= MIN_PHASE && ph.vs ? ph.vs[0] : null, thin: ph.vs && ph.vs[1] < 3,
         empty: ph.n >= MIN_PHASE ? (notClears(e) ? "too few others to compare" : `no ${JOB[e.job] || e.job} clearers`) : ph.n ? "1 clean sample" : "no clean sample", tip: ph.n >= MIN_PHASE && ph.vs ? phaseTip(ph) : null }));
-      return card([jobMark(e.job), " damage by phase"], info(notClears(e) ? [...phaseAbout().filter(x => x !== PARA1_CLEARS), ...kitNotes("damage")] : phaseAbout()),
+      return card([jobMark(e.job), " damage by phase"], info([...phaseAbout("", notClears(e)), ...(notClears(e) ? kitNotes("damage") : [])]),
         divergingBars(rows, notClears(e) ? { ends: ["← below", "others", "above →"] } : undefined), () => tableOf(["Phase", "Samples", "nDPS", notClears(e) ? `vs ${othersOn(e)}` : "vs clearers", "Uptime", "Uptime vs clearers"],
           (e.phases || []).map(ph => [ph.window, String(ph.n), ph.n ? num(ph.ndps) : "–", ph.vs ? signed(ph.vs[0]) : "–",
             ph.n ? `${ph.uptime.toFixed(1)}%` : "–", ph.uptime_diff != null ? `${ph.uptime_diff >= 0 ? "+" : "−"}${Math.abs(ph.uptime_diff).toFixed(1)}` : "–"])), divLegend(notClears(e) ? othersOn(e) : undefined));
@@ -1474,7 +1475,8 @@ function playerPage(day, group, name) {
       : c.key === "interrupted" && c.ours > c.clears * 1.1 ? "time counted in the gap row"
       : c.unit === "per window" ? (c.ours < c.clears - 0.3 ? `${(c.clears - c.ours).toFixed(1)} fewer (${c.windows} windows)` : "–")
       : c.ours > c.clears * 1.1 && c.cost == null ? "more, uncosted" : "–";
-    right.append(heading("h2", "Rotation", ["Their rotation mistakes against clearers on the job, and the DPS they cost.", SAME_STRETCH, PARA1_CLEARS, GAIN_DOT, ...(rotEntries.some(notClears) ? kitNotes("casts") : [])]),
+    right.append(heading("h2", "Rotation", [...(rotEntries.every(notClears) ? ["Their rotation mistakes against others on the job, and the DPS they cost.", ["Counted", "until they died or the pull was lost; the others over the same stretch"]]
+      : ["Their rotation mistakes against clearers on the job, and the DPS they cost.", SAME_STRETCH, PARA1_CLEARS]), GAIN_DOT, ...(rotEntries.some(notClears) ? kitNotes("casts") : [])]),
       el("div", { class: "grid wide" }, ...rotEntries.map(e => {
         const r = e.rotation, costly = r.checks.filter(c => c.cost > 1).slice(0, 6), g = rotGain(r);
         return card(gainTitle([jobMark(e.job), " rotation"], g), `${r.pulls} pulls, ${r.alive_min.toFixed(0)} min alive; against ${r.source === "groups" ? `our ${r.clears} other players on the job` : `${r.clears} clearers`}. Usual GCD ${r.gcd ? r.gcd.toFixed(2) + " s" : "–"}.${gainNote(g)}${healNote(r)}`,
@@ -1486,7 +1488,7 @@ function playerPage(day, group, name) {
   // abilities against clearers on the job
   const abEntries = entries.filter(e => e.rotation && (e.rotation.abilities || []).length);
   if (abEntries.length) {
-    right.append(heading("h2", "Abilities", ["Casts of each damaging skill against clearers on the job, and the DPS the missing ones would add.", ["Counted", "the same pulls and clears as for Rotation"],
+    right.append(heading("h2", "Abilities", [`Casts of each damaging skill against ${abEntries.every(notClears) ? "others" : "clearers"} on the job, and the DPS the missing ones would add.`, ["Counted", `the same pulls and ${abEntries.every(notClears) ? "players" : "clears"} as for Rotation`],
       ["GCD skills", "compared at their own GCD speed, so slower gear is no mistake"], ["Overlap", "a GCD gap is also missing casts, so don't add this to Rotation"], ...(abEntries.some(notClears) ? kitNotes("casts") : [])]),
       el("div", { class: "grid wide" }, ...abEntries.map(e => {
         const A = e.rotation.abilities, short = A.filter(a => a.worth > 1).slice(0, 8), g = abGain(e.rotation), R = opRef(e.rotation), their = e.rotation.source === "groups" ? "our others'" : "clearers'";
@@ -2741,7 +2743,7 @@ function summaryDamage({ app, entries }) {
   });
   // phases x nights against clearers on the job
   const W = seenWindows().map(w => w.name), withPh = entries.filter(e => (e.phases || []).some(ph => ph.n >= MIN_PHASE && ph.vs));
-  if (withPh.length) cards.push(card("Damage by phase", info([...phaseAbout(", night by night"), ...(withPh.some(notClears) ? kitNotes("damage") : [])]),
+  if (withPh.length) cards.push(card("Damage by phase", info([...phaseAbout(", night by night", withPh.every(notClears)), ...(withPh.some(notClears) ? kitNotes("damage") : [])]),
     divHeatmap(withPh.map(e => `${nightLabel(e.r)} ${JOB[e.job] || e.job}`), W.map(shortPhase), (i, j) => { const ph = (withPh[i].phases || []).find(x => x.window === W[j]);
       return ph && ph.n >= MIN_PHASE && ph.vs ? { v: ph.vs[0], thin: ph.vs[1] < 3, tip: phaseTip(ph) } : null; }),
     () => tableOf(["Night", ...W.map(shortPhase)], withPh.map(e => [`${nightLabel(e.r)} ${JOB[e.job] || e.job}`, ...W.map(w => { const ph = (e.phases || []).find(x => x.window === w);

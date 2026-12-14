@@ -751,7 +751,8 @@ Patch 7.4 (16 December 2025) starts White Mage with full Lilies and a Blood Lily
 of its 12 clears in the benchmark has it (2025-03 to 2025-12-12, four players), and until 2026-12-14 our White Mages read
 19% over them in vs Clears (median over their nights), the other jobs between -6% and +11%; now 6%. `KIT_CHANGES` in `build_benchmark.py` holds such jobs with the
 patch day and the reason the pages show; nothing else names White Mage, so another job needs only an entry there. A clear
-up to the patch day then counts for none of the job's figures. While fewer than three players (`THIN`) have cleared since:
+up to the patch day then counts for none of the job's figures. One has come since (2 December 2026, among the pulls
+below; the clears themselves were last looked for on 25 October). While fewer than three players (`THIN`) have cleared since:
 
 | Figure | Compared with |
 |---|---|
