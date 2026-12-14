@@ -182,7 +182,8 @@ function deathTile(r, p) {
   if (!rdps) return ["One death costs", "–", "needs a clean 0:00–2:00 pull"];   // label below gets the explanation
   const lost = (b.mistake_times.dead_s + b.raise_s * b.raise_penalty.Weakness) * rdps, hp = 100 * lost / b.hp_checkpoints.boss_hp;
   const bud = budget([r]), fits = bud && bud.hp > 0 ? bud.hp / hp : null;
-  const label = el("span", {}, "One death costs", help(`One death of theirs at full length: ${b.mistake_times.dead_s.toFixed(0)} s dead until raised (median over our reports) plus ${b.raise_s} s of Weakness (−${Math.round(100 * b.raise_penalty.Weakness)}% damage), at their average rDPS over clean 0:00–2:00 pulls. Kill time: that damage at the group's party DPS. Budget: how many such deaths fit in the group's mistake budget for a whole kill. A second death within the Weakness gives Brink of Death (−50%) and costs more.`));
+  const label = el("span", {}, "One death costs", help(["What one death of theirs costs at full length.", ["Time dead", `${b.mistake_times.dead_s.toFixed(0)} s until raised, the median over our reports`],
+    ["Weakness", `${b.raise_s} s at −${Math.round(100 * b.raise_penalty.Weakness)}% damage; a second death within it costs more`], ["Budget", "how many such deaths the group can afford in a kill"]]));
   return [label, `${hp.toFixed(2)}% HP`, `≈ ${(lost / r.party).toFixed(1)} s of kill time at their ${kfmt(rdps)} rDPS${fits != null ? ` · budget fits ${fits.toFixed(1)}` : bud ? " · no mistake budget" : ""}`];
 }
 
@@ -193,7 +194,7 @@ const rotGain = r => r && r.dps ? sum(r.checks.map(c => c.cost > 1 ? c.cost : 0)
 const abGain = r => r && r.dps && (r.abilities || []).length ? Math.max(0, sum(r.abilities.map(a => a.worth || 0))) / r.dps : null;
 const gainGrade = v => v == null ? null : v < 0.05 ? "good" : v < 0.15 ? "ok" : "bad";
 const gainTitle = (text, v) => el("span", {}, text, gradeChip(gainGrade(v)));
-const gainNote = (v, what) => v == null ? "" : ` Potential gain ${(100 * v).toFixed(1)}% of their DPS (${what}; green under 5%, yellow under 15%).`;
+const gainNote = v => v == null ? "" : ` Potential gain ${(100 * v).toFixed(1)}% of their DPS.`;
 
 // a scorecard row's pulls: a player who changed jobs during the night has a row per job, "28 of 47": the pulls on that
 // job of the night's pulls, which their mistakes and wipes per pull count over (vs Clears and uptime are the job's own)
@@ -228,17 +229,41 @@ function hover(node, title, rows) {
 function help(text) {
   const lines = [].concat(text).filter(Boolean), points = lines.filter(Array.isArray), at = lines.findIndex(Array.isArray), said = lines.map(l => Array.isArray(l) ? l.join(": ") : l).join(" ");
   const body = () => points.length ? [...lines.slice(0, at).map(l => el("p", {}, l)),
-    el("dl", {}, points.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])), ...lines.slice(at).filter(l => !Array.isArray(l)).map(l => el("p", { class: "last" }, l))] : lines;
+    el("dl", {}, points.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])), ...lines.slice(at).filter(l => !Array.isArray(l)).map(l => el("p", { class: "last" }, l))] : [lines.join(" ")];
   const b = el("button", { type: "button", class: "help", "aria-label": "Explain" }, "?", el("span", { class: "sr-only" }, said));
   const show = () => { const r = b.getBoundingClientRect(); const t = tip(); t.replaceChildren(el("div", { class: "t-text" }, body())); t.hidden = false;
     const w = t.offsetWidth, h = t.offsetHeight; t.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
-    t.style.top = `${r.bottom + 8 + h > innerHeight ? r.top - h - 8 : r.bottom + 8}px`; };
+    t.style.top = `${r.bottom + 8 + h > innerHeight ? Math.max(8, r.top - h - 8) : r.bottom + 8}px`; };
   b.addEventListener("pointerenter", show); b.addEventListener("focus", show); b.addEventListener("click", show);
   b.addEventListener("pointerleave", () => { if (document.activeElement !== b) hideTip(); }); b.addEventListener("blur", hideTip);
   return b;
 }
 const heading = (tag, title, text) => el(tag, {}, title, help(text));
 const info = text => ({ info: text });     // a card caption that goes behind the card title's "?" instead of under it
+
+// points said on several progress pages, so a thing has one label and one wording everywhere. How the figures are
+// calculated is in tools/scorecard/README.md, not in the tooltips
+const PER_MINUTE = ["Per minute", "of time in pulls, so longer pulls don't read as more mistakes"];
+const SHARES = ["Shared blame", "½ where two players can't be told apart, ⅛ where the party's healing or mitigation fell short"];
+const STRATEGY_LINES = ["Vertical lines", "from here on the named strategy decides what a mistake is; before one, only avoidable hits count"];
+const DEATH_COST = () => { const b = DATA.benchmark; return ["Deaths", `time dead, then ${b.raise_s} s of Weakness (−${Math.round(100 * b.raise_penalty.Weakness)}% damage)`]; };
+const DD_COST = () => ["Damage Down", `−${Math.round(100 * DATA.benchmark.dd_penalty)}% damage while it lasts`];
+const TREND = ["Trend", "later nights against earlier ones, 20% or more apart"];
+const PRACTICE = ["Drill, Brief", "practise that mechanic in the trainer, or read up on it"];
+const THIRDS = ["Thirds", "each night's pulls, split by pull order"];
+const CONFIDENCE = ["Confidence", "how sure the reading of the log is"];
+const CLEAN_PULLS = ["Clean pulls", "no death or Damage Down before 2:00"];
+const CEILING = ["Ceiling", "the best rotation at their GCD without raid buffs, plus what theirs gave the others"];
+const OPENER_DAMAGE = ["Opener damage", "nDPS over 0:00–0:20, without tinctures"];
+const BURSTS_COUNTED = ["Counted", "pulls that got through the burst"], SKIPPED = ["Skipped", "alive, but didn't use it"];
+// against the clears (players' rDPS, damage by phase, rotation and abilities)
+const VS_CLEARS = "rDPS over 0:00–2:00, the best quarter of their clean pulls, against clearers on the job";
+const SAME_STRETCH = ["Counted", "until they died or the pull was lost; the clears over the same stretch"];
+const PARA1_CLEARS = ["Paradeigma I", "compared with the clears that move there like we do"];
+const GAIN_DOT = ["Dot", "potential gain as a share of their DPS: green under 5%, yellow under 15%"];
+const phaseAbout = (more = "") => [`nDPS in each phase against clearers on the job, without tinctures${more}.`,
+  ["Counted", `pulls they got through it alive and without Weakness, at least ${MIN_PHASE}`], (DATA.benchmark.windows[0] || {}).strategy ? PARA1_CLEARS : null,
+  seenWindows().some(w => w.name === "Superchain IIB") ? ["Superchain IIB", "kills only, up to the kill"] : null];
 
 // ---------- progress: burndown, where pulls end, issues over time ----------
 // the mechanics a pull can reach, from the benchmark's checkpoints (name, start s)
@@ -487,7 +512,6 @@ function ticks(max, n = 4) { const step = max / n; return Array.from({ length: n
 const strategyLabel = s => { const ns = [...new Set(s.mechanics.map(m => shortMech(m.split(" / ")[0])))], paras = ns.filter(m => m.startsWith("Para "));
   const names = [...(paras.length > 1 ? [`Para ${paras.map(m => m.slice(5)).join("/")}`] : paras), ...ns.filter(m => !m.startsWith("Para "))];
   return `${names.join(", ")} ${s.kind === "added" ? "strategy" : "changed"}`; };
-const STRATEGY_NOTE = " Dashed vertical lines: from that raid day a mechanic's strategy is blamed; before it, only standing in avoidable hits is.";
 // dated: points carry their raid day (p.day), and each strategy date (DATA.strategies) between two of them gets a dashed line
 function lineChart(points, { yFmt = v => v, yMax, yMin = 0, invert = false, refs = [], second = null, name = null, extra = [], dated = false } = {}) {
   return width => {
@@ -827,14 +851,6 @@ const divLegend = () => [
 const phaseTip = ph => [[signed(ph.vs[0]), `vs clearers (${ph.vs[1]} on the job${ph.vs[2] ? ", some with The Echo, damage ÷1.2" : ""})`],
   [num(ph.ndps), "nDPS"], [`${ph.uptime.toFixed(1)}%`, `uptime${ph.uptime_diff != null ? ` (${ph.uptime_diff >= 0 ? "+" : "−"}${Math.abs(ph.uptime_diff).toFixed(1)} vs clearers)` : ""}`],
   [String(ph.n), "clean samples"]];
-// most clears skip Paradeigma I's movement with tank invulnerabilities; build_benchmark.py adjusts their first-window nDPS by role
-const stratNote = () => {
-  const s = (DATA.benchmark.windows[0] || {}).strategy; if (!s) return "";
-  const f = Object.entries(s.factors).filter(([, v]) => Math.abs(v - 1) >= 0.005)
-    .map(([r, v]) => `${r.toLowerCase()}s ${v >= 1 ? "+" : "−"}${Math.abs((v - 1) * 100).toFixed(1)}%`).join(", ");
-  return ` ${s.invuln} of ${s.invuln + s.moving} clears skip Paradeigma I's movement with two tank invulnerabilities and keep casting; ` +
-    `in the first phase their values are adjusted to the ${s.moving} clears that move like we do (${f}).`;
-};
 // the cards of what each player's mistakes cost (player page: "What their mistakes cost"; group page: "What each
 // player's mistakes cost"), hidden for now; set true to bring them back
 const SHOW_MISTAKE_COST = false;
@@ -888,6 +904,7 @@ function checkpointChart(hp, groups) {
     return svg;
   };
 }
+const HP_ABOUT = ["Boss HP as each mechanic begins, against the pace for a kill at enrage.", ["Comfy", "a kill about 13 s before enrage"]];
 const checkpointLegend = () => [
   el("span", {}, el("i", { style: "width:10px;height:10px;border-radius:50%;background:var(--series)" }), "best pull"),
   el("span", {}, el("i", { style: "width:10px;height:10px;border-radius:50%;border:2px solid var(--series)" }), "median"),
@@ -990,11 +1007,11 @@ function p1Home(app) {
   const series = f => ds.map(d => ({ x: dayName(d.day), y: f(stats(d.groups)), day: d.day }));
   // burndown over every pull, as on tomestone.gg
   const P = allPulls(), ok = P.filter(p => !p.echo && p.boss != null), best = ok.length ? Math.min(...ok.map(p => p.boss)) : null;
-  const bd = card("Burndown", info("Every pull's boss HP at its end, all groups together in the order they were played (thin line), and the best so far (steps); dotted lines mark the first pull that reached each mechanic, gold stars the clears. Hover a pull or a star for its day, group and how it ended. Pulls with The Echo are drawn but not counted for the best line."),
+  const bd = card("Burndown", info(burndownAbout("Every", P)),
     burndownChart(P), () => tableOf(["Pull", "Day", "Group", "Boss HP", "Ended"], P.map((p, i) => [String(i + 1), dayName(p.day), p.group, p.boss != null ? `${p.boss.toFixed(1)}%` : "–", p.kill ? "Kill" : p.wipe ? p.wipe.label || "wipe" : "–"])), clearKey(P, "P1 clear"));
   bd.querySelector(".card-head").after(el("p", { class: "summary" }, `${P.length} pulls over ${new Set(P.map(p => p.day)).size} raid days · ${(P.reduce((s, p) => s + p.dur, 0) / 3600).toFixed(1)} hours in combat · ${won.length ? "first clear on pull " : "best pull "}`,
     el("b", {}, won.length ? num(P.findIndex(p => p.kill) + 1) : best != null ? `${best.toFixed(1)}%` : "–"), P.some(p => p.echo) ? " (Echo pulls not counted)" : ""));
-  const reach = card("How far pulls get", info("Share of each day's pulls that reached each mechanic (all groups)."),
+  const reach = card("How far pulls get", info("Share of each day's pulls that reached each mechanic, all groups together."),
       seqHeatmap(reachMechs().map(m => shortMech(m.name)), ds.map(d => dayName(d.day).replace(/^\w+ /, "")), (i, k) => {
         const P = ds[k].groups.flatMap(r => r.pulls), x = reachRows(P).reach[i]; return { v: x.share, text: pct(x.share), sub: `${x.n} of ${P.length} pulls` }; }, true),
       () => tableOf(["Mechanic", ...ds.map(d => dayName(d.day))], reachMechs().map((m, i) => [m.name, ...ds.map(d => pct(reachRows(d.groups.flatMap(r => r.pulls)).reach[i].share))])));
@@ -1002,31 +1019,35 @@ function p1Home(app) {
   app.append(bd, el("div", { class: "grid" }, reach,
     (() => { const pullsOf = d => d.groups.flatMap(r => r.pulls), latest = ds[ds.length - 1], earlier = ds.slice(0, -1);
       const now = cleanThrough(pullsOf(latest)), before = cleanThrough(earlier.flatMap(pullsOf));
-      return card("Pulls clean through mechanics", info(`For each mechanic, of the pulls that entered it with nobody dead or with Damage Down, the share that also got through it clean. Bars: the latest raid day (${dayName(latest.day)}); marker: all earlier days together. The mechanic where the bar drops is where pulls start to go wrong.`),
+      return card("Pulls clean through mechanics", info("Of the pulls entering a mechanic with nobody dead or with Damage Down, the share that also left it that way."),
         shareBars(now.map((x, i) => ({ label: shortWin(x.name), name: x.name, v: x.share, ref: before[i].share,
           tip: [[x.share != null ? pct(x.share) : "–", `${x.left} of ${x.entered} pulls, ${dayName(latest.day)}`, true],
             [before[i].share != null ? pct(before[i].share) : "–", `${before[i].left} of ${before[i].entered}, earlier days`]] })), { barName: dayName(latest.day), refName: "earlier days" }),
         () => tableOf(["Mechanic", ...ds.map(d => dayName(d.day))], seenWindows().map((w, i) => [w.name, ...ds.map(d => { const x = cleanThrough(pullsOf(d))[i];
           return x.share != null ? `${pct(x.share)} (${x.left}/${x.entered})` : "–"; })])));
     })(),
-    card("Mistakes per pull", info("Per player, counted until each pull was lost. The dashed line divides the same mistakes by the minutes players spent in pulls (up to where each pull was lost), so longer pulls as the groups progress do not read as more mistakes." + STRATEGY_NOTE),
+    card("Mistakes per pull", info(["Mistakes per player and pull, until each pull was lost.", PER_MINUTE, STRATEGY_LINES]),
       lineChart(series(s => s.mistakesPerPull), { yFmt: v => v.toFixed(2), name: "per pull", dated: true, extra: [{ points: series(s => s.mistakesPerMin), name: "per minute", cls: "x-min", color: "#9b6cf2" }] }),
       () => tableOf(["Day", "Mistakes per pull", "Per minute in pulls"], ds.map(d => { const s2 = stats(d.groups); return [dayName(d.day), s2.mistakesPerPull.toFixed(2), s2.mistakesPerMin != null ? s2.mistakesPerMin.toFixed(3) : "–"]; }))),
-    card("Damage lost to mistakes", info("Boss HP per pull lost to mistakes before each pull was lost, valued at the player's own rDPS in that phase. Deaths: time dead and the raise's Weakness (−22% damage for 100 s). Damage Down: −38% damage while it lasts. Both measured from players' own hits in these logs. Reports with The Echo are left out." + STRATEGY_NOTE),
+    card("Damage lost to mistakes", info(["Boss HP mistakes cost per pull, until it was lost.", DEATH_COST(), DD_COST(), ["The Echo", "reports with it are left out"], STRATEGY_LINES]),
       lineChart(series(s => s.lostPerPull), { yFmt: v => `${v.toFixed(1)}%`, name: "combined", dated: true,
         extra: [{ points: series(s => s.lostPerPull != null && s.lostDDPerPull != null ? s.lostPerPull - s.lostDDPerPull : null), name: "deaths", cls: "x-death" },
                 { points: series(s => s.lostDDPerPull), name: "Damage Down", cls: "x-dd" }] }),
       () => tableOf(["Day", "Combined", "Deaths", "Damage Down"], ds.map(d => { const s2 = stats(d.groups);
         return [dayName(d.day), hpfmt(s2.lostPerPull), hpfmt(s2.lostPerPull != null && s2.lostDDPerPull != null ? s2.lostPerPull - s2.lostDDPerPull : null), hpfmt(s2.lostDDPerPull)]; }))),
-    card("Party DPS 0:00–2:00", info(`Clean pulls. Clears ~${kfmt(DATA.benchmark.pools.clears.party_dps_median)}. Minimum to clear ~${kfmt(DATA.benchmark.pools.clears.party_dps_min)}: the 0:00–2:00 party DPS that is on pace to kill just before enrage (7:38), if the rest of the fight goes like a clear's (clears do about 11% more in their first two minutes than their fight average).`),
+    card("Party DPS 0:00–2:00", info(["The party's DPS over the first two minutes, without tinctures.", CLEAN_PULLS,
+        ["Clears", `~${kfmt(DATA.benchmark.pools.clears.party_dps_median)}, their median`],
+        ["Min to clear", `~${kfmt(DATA.benchmark.pools.clears.party_dps_min)}: on pace to kill just before enrage (7:38)`]]),
       lineChart(series(s => s.party), { yFmt: v => kfmt(v), yMin: 60000, yMax: 100000,
         refs: [{ value: DATA.benchmark.pools.clears.party_dps_median, label: "clears" }, { value: DATA.benchmark.pools.clears.party_dps_min, label: "min to clear", cls: "ref-min" }] }), () => tableOf(["Day", "Party DPS"], ds.map(d => [dayName(d.day), kfmt(stats(d.groups).party)]))),
-    card("Pull pacing", info(`Time in combat against the raid time (each group's first pull to the end of its last), all groups of the day together. The table view adds the median reset between pulls (longer breaks included, only the planned one halfway through the three hours left out), pulls per hour and all breaks of 5 minutes or more; group and day pages have them as a tile.`),
+    card("Pull pacing", info(["Share of the raid time spent in combat, all groups together.",
+        ["Raid time", "first pull to the end of the last, breaks included"],
+        ["Median reset", "in the table; leaves out the planned break halfway"]]),
       lineChart(ds.map(d => { const x = pacing(d.groups); return { x: dayName(d.day), y: x ? x.share : null, day: d.day }; }).filter(p => p.y != null), { yFmt: v => pct(v), yMax: 1, name: "in combat" }),
       () => tableOf(["Day", "In combat", "Raid time", "Median reset", "Pulls per hour", "Breaks of 5+ min"], ds.map(d => { const x = pacing(d.groups);
         return x ? [dayName(d.day), pct(x.share), `${(x.span / 3600).toFixed(1)} h`, `${Math.round(x.reset)} s`, x.perHour.toFixed(1), String(x.breaks)] : [dayName(d.day), "–", "–", "–", "–", "–"]; }))),
     (() => { const th = nightThirds(reports());
-      return card("Through the night", info("Each group's pulls of a night split into thirds by pull order, all nights together: mistakes per player per minute in pulls (up to where each pull was lost). Hover for how long the pulls lasted and mistakes per pull. The first pulls of a night are the shortest and the most error-prone."),
+      return card("Through the night", info(["Mistakes per player and minute in pulls, until each was lost, all nights together.", THIRDS]),
         hbarChart(th.map(x => ({ label: x.name, value: x.perMin || 0, tip: [[x.perMin != null ? x.perMin.toFixed(3) : "–", "mistakes per player per minute", true],
           [x.dur != null ? mmss(x.dur) : "–", "average pull"], [x.perPull != null ? x.perPull.toFixed(2) : "–", "mistakes per player per pull"], [String(x.n), "pulls"]] })), { fmt: v => v.toFixed(3) }),
         () => tableOf(["Part of the night", "Pulls", "Average pull", "Mistakes per player per pull", "Per minute"], th.map(x => [x.name, String(x.n), x.dur != null ? mmss(x.dur) : "–",
@@ -1080,30 +1101,33 @@ function p2Tiles(s, where, extra) {   // where: name the pulls' "group", or thei
     ["Best P2 pull", s.kills ? cleared("Cleared") : `${s.best.toFixed(1)}% HP`, `${at(s.top)}, ${mmss(s.top.dur)}`],
     ["Longest P2 pull", mmss(s.longest), `${s.far.kill ? "kill" : p2Reached(s.far)} · ${at(s.far)}`], ...extra]);
 }
-const P2_ABOUT = "Progress only: how far pulls got, by their length and the boss's HP at the end. Mistakes, wipe causes, damage and the player pages are P1 (Athena).";
-const P2_STARTS = "A mechanic begins with the boss's cast (the median over our pulls). Ultima is the one after Classical Concepts I.";
+const P2_ABOUT = "Progress only: how far pulls got, and the boss's HP at the end. Mistakes, damage and the player pages cover P1.";
+const P2_STARTS = ["Mechanics", "begin with the boss's cast; Ultima is the one after Concepts I"];
+// both phases' burndowns; what: "Every" or "Every P2"
+const burndownAbout = (what, ps, ...more) => [`${what} pull's boss HP at its end, in the order played.`, ["Steps", "the best so far"], ["Dotted lines", "the first pull to reach each mechanic"], ...more,
+  ps.some(p => p.echo) ? ["The Echo", "its pulls are drawn, but don't count for the best"] : null];
 // where P2 pulls ended, between which two mechanics
 function p2Ended(pulls) {
-  const R = reachRows(pulls, p2Mechs()), wall = R.seg.reduce((a, s) => s.end > a.end ? s : a, R.seg[0]);
-  return card("Where P2 pulls ended", info(`How many P2 pulls ended between each pair of mechanics (by pull length). The longest bar is the wall: here ${wall.name}. ${P2_STARTS}`),
+  const R = reachRows(pulls, p2Mechs());
+  return card("Where P2 pulls ended", info(["How many P2 pulls ended between each mechanic and the next.", P2_STARTS]),
     hbarChart(R.seg.map(s => ({ label: s.name, value: s.end, tip: [[String(s.end), `of ${R.n} P2 pulls ended here`, true]] })), { fmt: v => String(v) }),
     () => tableOf(["Mechanic", "Begins", "P2 pulls reaching it", "Share"], R.reach.map((x, i) => [x.name, mmss(p2Mechs()[i].t), String(x.n), pct(x.share)])));
 }
 // the share of P2 pulls that reached each mechanic, a column per day or group (cols: [label, pulls])
 function p2Reach(caption, cols, days) {
   const mechs = p2Mechs(), rs = cols.map(([, ps]) => reachRows(ps, mechs).reach);
-  return card("How far P2 pulls get", info(`${caption} ${P2_STARTS}`),
+  return card("How far P2 pulls get", info([caption, P2_STARTS]),
     seqHeatmap(mechs.map(m => m.short), cols.map(([c]) => c), (i, k) => ({ v: rs[k][i].share, text: pct(rs[k][i].share), sub: `${rs[k][i].n} of ${cols[k][1].length} P2 pulls` }), days),
     () => tableOf(["Mechanic", ...cols.map(([c]) => c)], mechs.map((m, i) => [m.name, ...rs.map(r => pct(r[i].share))])));
 }
-const p2Burndown = (title, caption, ps) => card(title, info(`${caption} The thin line is each pull's boss HP at its end, the steps the best so far; dotted lines mark the first pull that reached each mechanic. A pull near 100% ended with the boss already reset, as FFLogs logs it.${ps.some(p => p.echo) ? " Pulls with The Echo are drawn but not counted for the best line." : ""}`),
+const p2Burndown = (title, what, ps) => card(title, info(burndownAbout(what, ps, ["Near 100%", "the boss had already reset"])),
   burndownChart(ps, p2Mechs()), () => tableOf(["Pull", "Day", "Group", "Length", "Reached", "Boss HP"], ps.map((p, i) => [pullLink(p, `${i + 1} ↗`), dayName(p.day), p.group, mmss(p.dur), p2Reached(p), p.kill ? "Kill" : `${p.boss.toFixed(1)}%`]), [0, 3, 5]), clearKey(ps, "P2 clear"));
 function p2Home(app) {
   const s = p2Stats(), ds = byDay(p2Reports()), last = ds[ds.length - 1], now = p2Stats(last.groups), short = d => dayName(d.day).replace(/^\w+ /, "");
-  const bd = p2Burndown("P2 burndown", "Every P2 pull's boss HP, all groups together in the order they were played.", s.ps);
+  const bd = p2Burndown("P2 burndown", "Every P2", s.ps);
   app.append(phaseHead(2, P2_ABOUT), p2Tiles(s, true, [["Latest P2 day", dayName(last.day), `${last.groups.length} group${last.groups.length > 1 ? "s" : ""}, ${now.pulls} P2 pulls`]]), bd,
-    el("div", { class: "grid" }, p2Reach("Share of each day's P2 pulls that reached each mechanic (all groups).", ds.map(d => [short(d), p2Pulls(d.groups)]), true), p2Ended(s.ps),
-      card("P2 pull length", info("The median length of each day's P2 pulls (all groups), and the longest."),
+    el("div", { class: "grid" }, p2Reach("Share of each day's P2 pulls that reached each mechanic, all groups together.", ds.map(d => [short(d), p2Pulls(d.groups)]), true), p2Ended(s.ps),
+      card("P2 pull length", null,
         lineChart(ds.map(d => ({ x: dayName(d.day), y: median(p2Pulls(d.groups).map(p => p.dur)), day: d.day })), { yFmt: mmss, name: "median", yMax: 60 * Math.ceil(s.longest / 60 + 0.2),
           extra: [{ points: ds.map(d => ({ y: p2Stats(d.groups).longest })), name: "longest", color: "#9b6cf2" }] }),
         () => tableOf(["Day", "P2 pulls", "Median length", "Longest", "Best HP"], ds.map(d => { const x = p2Stats(d.groups); return [dayName(d.day), String(x.pulls), mmss(median(x.ps.map(p => p.dur))), mmss(x.longest), `${x.best.toFixed(1)}%`]; })))));
@@ -1121,7 +1145,7 @@ function p2Day(app, d) {
         const tr = linkRow([r.pallas && r.pallas.echo ? `${r.group} (Echo)` : r.group, ...(x ? [String(x.pulls), hpCell(x.best, x.kills), mmss(x.longest), p2Reached(x.far)] : ["–", "–", "–", "–"]), clearNote(r)], `#/day/${d.day}/${encodeURIComponent(r.group)}`);
         tr.children[4].className = tr.children[5].className = ""; return tr; })))),
     el("div", { class: "grid wide after-table" }, p2Reach("Share of each group's P2 pulls that reached each mechanic.", gs.map(r => [r.group, p2Pulls([r])])),
-      gs.length < 2 ? p2Ended(s.ps) : card("Where P2 pulls ended", info(`How many of each group's P2 pulls ended between each pair of mechanics (by pull length). ${P2_STARTS}`),
+      gs.length < 2 ? p2Ended(s.ps) : card("Where P2 pulls ended", info(["How many of each group's P2 pulls ended between each mechanic and the next.", P2_STARTS]),
         heatmap(segs, gs.map(r => r.group), (i, k) => ends[k][i].end), () => tableOf(["Between", ...gs.map(r => r.group)], segs.map((x, i) => [x, ...ends.map(e => String(e[i].end))])))));
 }
 function p2Group(app, r) {
@@ -1130,11 +1154,11 @@ function p2Group(app, r) {
   app.append(phaseHead(2, P2_ABOUT), p2Tiles(s, null, [["P1 cleared", won ? `Pull ${won.n}` : "–", won ? `in ${mmss(won.dur)}${took}` : r.pulls_total ? "no P1 clear in this log" : "no P1 pulls in this log"]]),
     r.pallas.echo ? el("p", { class: "warn" }, `The Echo was on in ${r.pallas.echo} of ${s.pulls} P2 pulls.`) : "",
     el("div", { class: "grid" },
-      card("How far each P2 pull got", info(`Pull length; lines mark when each mechanic begins. Hover a pull for its boss HP; the table links each pull's log. ${P2_STARTS}`),
+      card("How far each P2 pull got", info(["Each pull's length; the lines mark where mechanics begin.", P2_STARTS, "The table links every pull on FFLogs."]),
         columnChart(s.ps.map(p => ({ label: String(p.n), value: p.dur, p })), { yFmt: mmss, refs: mechs.map(m => ({ value: m.t, label: m.short })), tickStep: 60,
           barTip: ({ p }) => [`P2 pull ${p.n} · ${mmss(p.dur)}`, [[p.kill ? "Kill" : `${p.boss.toFixed(1)}%`, p.kill ? "" : "boss HP left", true], [p2Reached(p), "reached"]]] }),
         () => tableOf(["P2 pull", "Length", "Reached", "Boss HP"], s.ps.map(p => [pullLink(p, `${p.n} ↗`), mmss(p.dur), p2Reached(p), p.kill ? "Kill" : `${p.boss.toFixed(1)}%`]), [0, 1, 3])),
-      p2Ended(s.ps), p2Burndown("P2 boss HP through the night", "The night's P2 pulls in order.", s.ps)));
+      p2Ended(s.ps), p2Burndown("P2 boss HP through the night", "Every P2", s.ps)));
 }
 
 // "← Pull 10 · Pull 12 →": links to the neighbours that exist ([label, href] or null)
@@ -1166,7 +1190,7 @@ function p1Day(app, day) {
     el("thead", {}, el("tr", {}, ["Group", "Pulls", "Best HP", "Longest", "Clean ≤2:00", "Party DPS", "Mistakes/pull", "Lost to deaths/pull", "Top wipe cause"].map((h, i) => el("th", { class: i && i < 8 ? "num" : null }, h)))),
     el("tbody", {}, d.groups.map(r => { const g = stats([r]); const tr = linkRow([r.echo ? `${r.group} (Echo)` : r.group, String(r.pulls_total), hpCell(r.best, r.kills, "cleared"), mmss(stats([r]).longest), pct(r.clean2 / r.pulls_total),
       kfmt(r.party), g.mistakesPerPull.toFixed(2), hpfmt(g.lostPerPull), topWipeCell(g)], `#/day/${day}/${r.group}`); tr.lastChild.className = ""; return tr; })))));
-  app.append(heading("h2", "Boss HP checkpoints", "Boss HP when each mechanic begins, as points ahead of or behind the pace for a kill at enrage (Clear). Hover a row for the exact HP."),
+  app.append(heading("h2", "Boss HP checkpoints", HP_ABOUT),
     (() => { const gs = d.groups.map(r => ({ name: r.group, hp: r.hp }));
       return card(d.groups.length > 1 ? "Groups side by side" : d.groups[0].group, `${d.groups.map(r => `${r.group} ${r.pulls_total} pulls`).join(" · ")}`,
         checkpointChart(null, gs), () => checkpointTable(null, gs), checkpointLegend()); })());
@@ -1195,7 +1219,7 @@ function groupPage(day, group) {
     ["Party DPS 0:00–2:00", kfmt(r.party), `clears ~${kfmt(b.pools.clears.party_dps_median)} · min ~${kfmt(b.pools.clears.party_dps_min)}`],
     budgetTile([r]), pacingTile([r]),
   ]));
-  app.append(heading("h2", "Raid leader focus", "The few things worth raising first: the mechanics that ended the most pulls and who failed them, the most common mistake, the costliest rotation issues against the clearers, the latest raid buff, and weak openers. Drill and Brief open the trainer on that mechanic."),
+  app.append(heading("h2", "Raid leader focus", ["What to raise first with the group: wipes, mistakes, rotation, raid buffs and openers.", PRACTICE]),
     el("div", { class: "focus-card" }, focusList(groupFocus(r), "Nothing stands out against the clears.")));
   // scorecard
   const head = ["Player", "Job", "Pulls", "Mistakes/pull", "Deaths/pull", "DD/pull", "Wipes", "vs Clears", "Uptime"];
@@ -1214,7 +1238,9 @@ function groupPage(day, group) {
     ["Mistakes/pull", p => p.mrate, true], ["Deaths/pull", p => (p.mdeath_w ?? p.mdeath ?? 0) / p.pulls, true], ["DD/pull", p => (p.mdd_w ?? p.mdd ?? 0) / p.pulls, true],
     ["Wipes", p => p.wrate, true], ["vs Clears", p => p.vs ? p.vs[0] : null, true], ["Uptime", p => p.uptime, true]], rows, scoreBody, SCORE_SORT,
     { col: 1, of: p => p.role, row: role => el("tr", { class: "role" }, el("td", { colspan: head.length }, role)) });
-  app.append(heading("h2", "Player scorecard", `Pulls: a player who changed jobs during the night has a row per job, with the pulls on that job of the night's ("28 of 47"); their mistakes and wipes count over the whole night, vs Clears and uptime per job. Mistakes per pull counts every mistake until the pull was lost; Deaths/pull and DD/pull split it into mistakes that killed someone and those that only gave Damage Down (one that did neither, like both Superchain I lasers on a player who lived, counts only in the total). Wipes: share of pulls their mistake lost. Both count each mistake in full, or the player's share of it where the classifier could not tell several players apart (½ between two) or the shortfall was the party's (healing / mitigation). vs Clears: rDPS 0:00–2:00 (best quarter of clean pulls) against clearers on the same job (clears without The Echo; a job with fewer than three such players also counts its Echo clears, damage divided by 1.2); * = only 1–2 clearers. Uptime: GCD time vs clearers of the role.`), el("div", { class: "table-wrap" }, el("table", {},
+  app.append(heading("h2", "Player scorecard", ["Each player's night, a row per job they played.",
+      ["Mistakes", "until each pull was lost. Deaths: killed someone; DD: only gave Damage Down"], SHARES,
+      ["Wipes", "share of pulls their mistake lost"], ["vs Clears", `${VS_CLEARS}; * only 1–2 clearers`], ["Uptime", "GCD over 0:00–2:00, against clearers of the role"]]), el("div", { class: "table-wrap" }, el("table", {},
     scoreHead, scoreBody)),
     (r.light_parties || []).length === 2 ? el("p", { class: "note" }, `Light parties inferred from the White Flame baits: LP1 ${r.light_parties[0].join(", ")} · LP2 ${r.light_parties[1].join(", ")}.`) : "");
   // rotation and ability usage, per player
@@ -1231,14 +1257,14 @@ function groupPage(day, group) {
       return { p, total: as.reduce((s, a) => s + a.worth, 0), top: as.slice(0, 3) };
     }).sort((a, c) => c.total - a.total);
     const href = p => `#/day/${day}/${group}/${encodeURIComponent(p.name)}`;
-    app.append(heading("h2", "Rotation", "Each player's rotation checks and skill usage against clearers on their job, over the same stretch of each pull (0:00 until they died or the pull was lost; 0:00–0:55 against clears that move through Paradeigma I), as on their own page. Rotation mistakes adds up the checks that have a cost: GCD gaps, cooldowns held, lost procs, missed DoT ticks, positionals, combos, gauge overcaps. Ability usage adds up the skills they cast less than the clearers, compared at their own GCD speed and worth their own damage per cast. The two overlap: a GCD gap shows up as missing casts too."),
+    app.append(heading("h2", "Rotation", ["Rotation mistakes and missing casts against clearers on the job.", SAME_STRETCH, PARA1_CLEARS, ["Overlap", "a GCD gap is also missing casts, so don't add the two up"]]),
       el("div", { class: "grid wide" },
-        card("Rotation mistakes", info("DPS lost to the costed rotation checks against clearers; hover a player for their biggest three."),
+        card("Rotation mistakes", info("DPS lost to GCD gaps, held cooldowns, procs, DoT ticks, positionals, combos and overcapped gauge."),
           hbarChart(rot.filter(x => x.total > 1).map(x => ({ label: who(x.p), value: x.total,
             tip: [[dps(x.total), "against the clearers", true], ...x.top.map(c => [dps(c.cost), c.label])] })), { fmt: dps }),
           () => tableOf(["Player", "Total", "Biggest", "Second", "Third"], rot.map(x => [el("a", { href: href(x.p) }, who(x.p)), dps(x.total),
             ...[0, 1, 2].map(i => x.top[i] ? `${x.top[i].label} (${dps(x.top[i].cost)})` : "–")]), [1])),
-        card("Ability usage against clearers", info("DPS worth of the skills each player cast less often than clearers on the job; hover for the biggest three."),
+        card("Ability usage against clearers", info("DPS missing from skills they cast less often than the clearers, at their own GCD speed."),
           hbarChart(abil.filter(x => x.total > 1).map(x => ({ label: who(x.p), value: x.total,
             tip: [[dps(x.total), "fewer casts than the clearers", true], ...x.top.map(a => [dps(a.worth), `${a.name} ${a.ours.toFixed(1)} vs ${a.clears.toFixed(1)}/min`])] })), { fmt: dps }),
           () => tableOf(["Player", "Total", "Biggest", "Second", "Third"], abil.map(x => [el("a", { href: href(x.p) }, who(x.p)), dps(x.total),
@@ -1250,17 +1276,17 @@ function groupPage(day, group) {
   const bars = r.pulls.map(p => ({ label: String(p.n), value: p.dur, p }));
   app.append(el("h2", {}, "Pulls"), el("p", { class: "lede" }, el("a", { href: `#/day/${day}/${group}/pulls` }, "Every pull, player by player →")),
     el("div", { class: "grid wide" },
-    card("How far each pull got", info("Pull length; lines mark when each mechanic begins. Hover a pull for its first mistake and what lost it; click it to open the pull."),
+    card("How far each pull got", info(["Each pull's length; the lines mark where mechanics begin.", "Click a pull to open it."]),
       columnChart(bars, { yFmt: v => mmss(v), refs, tickStep: 60, onBar: bar => (location.hash = `#/day/${day}/${group}/pulls/${bar.p.n}`), barTip: bar => { const p = bar.p, wv = p.wipe;
         return [`Pull ${p.n} · ${mmss(p.dur)} · boss ${p.boss?.toFixed(1)}%`, [[mmss(p.first), "first death or Damage Down"],
           [wv ? wv.culprits.join(", ") || "unclear" : (p.kill ? "kill" : "unclear"), wv ? `${wv.label} at ${mmss(wv.t)}` : "", true], [String(p.mistakes.length), "mistakes counted"], [String(p.deaths), "deaths"]]]; } }),
       () => tableOf(["Pull", "Length", "Boss HP", "First mistake", "Lost by", "Cause", "Mistakes"], r.pulls.map(p => [String(p.n), mmss(p.dur), `${p.boss?.toFixed(1)}%`, mmss(p.first),
         p.wipe ? names(p.wipe.culprits) : (p.kill ? "kill" : "–"), p.wipe ? p.wipe.label : "", String(p.mistakes.length)]))),
-    (() => { const R = reachRows(r.pulls), wall = R.seg.reduce((a, s) => s.end > a.end ? s : a, R.seg[0]);
-      return card("Where pulls ended", info(`How many pulls ended between each pair of mechanics (by pull length), and how many reached each mechanic. The longest bar is the wall: here ${wall.name}.`),
+    (() => { const R = reachRows(r.pulls);
+      return card("Where pulls ended", info("How many pulls ended between each mechanic and the next."),
         hbarChart(R.seg.map(s => ({ label: s.name, value: s.end, tip: [[String(s.end), "pulls ended here", true]] })), { fmt: v => String(v) }),
         () => tableOf(["Mechanic", "Pulls reaching it", "Share"], R.reach.map(x => [x.name, String(x.n), pct(x.share)]))); })(),
-    card("Boss HP checkpoints", info("Boss HP when each mechanic begins, as points ahead of or behind the pace for a kill at enrage."), checkpointChart(r.hp), () => checkpointTable(r.hp), checkpointLegend())));
+    card("Boss HP checkpoints", info(HP_ABOUT), checkpointChart(r.hp), () => checkpointTable(r.hp), checkpointLegend())));
   // damage lost to deaths
   const uniq = [...r.players].filter((p, i, a) => a.findIndex(q => q.name === p.name) === i);
   const costRows = uniq.map(p => ({ label: p.name, value: p.lost_caused / p.pulls, p })).sort((a, c) => c.value - a.value);
@@ -1271,7 +1297,7 @@ function groupPage(day, group) {
     const B = r.burst, nb = Math.max(...B.buffs.map(x => x.burst));
     const sp = Object.fromEntries((B.spread || []).map(x => [x.burst, x]));
     const label = x => `${x.buff} · ${x.player}`;
-    app.append(heading("h2", "Burst", "When each raid buff landed in each 2-minute burst against the clears' median for that buff and burst (seconds; positive is later), from pulls that got through the burst. Skipped: the buff's user was alive and did not use it in that burst. Spread: seconds from the party's first raid buff to its last, against the clears."),
+    app.append(heading("h2", "Burst", ["When each raid buff landed, against the clears' median for that buff and burst.", BURSTS_COUNTED, SKIPPED, ["Spread", "from the party's first raid buff to its last"]]),
       el("div", { class: "grid wide" }, ...Array.from({ length: nb }, (_, i) => i + 1).map(k => {
         const xs = B.buffs.filter(x => x.burst === k);
         const s = sp[k];
@@ -1283,8 +1309,8 @@ function groupPage(day, group) {
             String(x.n), String(x.skipped)]), 2));
       })));
   }
-  app.append(heading("h2", "Damage lost to mistakes",
-    `Before each pull was lost, mistakes cost ${hpfmt(s.lostPerPull)} per pull (${secs(s.lostPerPull)}), of which Damage Down ${hpfmt(s.lostDDPerPull)}: time spent dead and the 100 s of Weakness after a raise (−22% damage), and Damage Down (−38% while it lasts), valued at the player's own rDPS in that phase. A mistake counts against whoever caused it. The Mistake budget tile above is how much boss HP the group can lose to mistakes over a whole kill and still kill before enrage: 1 − (minimum party DPS to clear ÷ the group's party DPS), shown as deaths (time dead until raised plus the raise's Weakness) or Damage Downs at full length and the group's average player DPS.`),
+  app.append(heading("h2", "Damage lost to mistakes", [s.lostPerPull == null ? "What mistakes cost the group. No figures here, as The Echo was on." : `Mistakes cost ${hpfmt(s.lostPerPull)} per pull (${secs(s.lostPerPull)}) before it was lost, ${hpfmt(s.lostDDPerPull)} of it through Damage Down.`,
+      DEATH_COST(), DD_COST(), ["Mistake budget", "(tile above) what a whole kill can lose to mistakes and still beat enrage"]]),
     el("div", { class: "grid wide" },
       !SHOW_MISTAKE_COST ? null : card("What each player's mistakes cost", info("Boss HP per pull lost to deaths they caused (their own or others')."),
         hbarChart(costRows, { fmt: v => `${v.toFixed(2)}%` }), () => tableOf(["Player", "Caused per pull", "Own deaths cost per pull", "Dead per pull"],
@@ -1294,7 +1320,7 @@ function groupPage(day, group) {
   // damage per phase
   const W = seenWindows().map(w => w.name);
   const allPh = r.players.map(p => ({ p, ph: Object.fromEntries((p.phases || []).map(x => [x.window, x])) }));
-  app.append(heading("h2", "Damage by phase", "nDPS in each phase against clearers on the same job (pots removed), from pulls where the player was alive and unweakened through that phase; a phase needs two such pulls. Late phases rarely have them. Superchain IIB ends at the kill, so only kills count there, ours and the clears'." + stratNote()),
+  app.append(heading("h2", "Damage by phase", phaseAbout()),
     card("Players against clearers, by phase", null,
       divHeatmap(allPh.map(x => `${x.p.name} ${JOB[x.p.job] || x.p.job}`), W.map(shortPhase), (i, j) => { const ph = allPh[i].ph[W[j]];
         return ph && ph.n >= MIN_PHASE && ph.vs ? { v: ph.vs[0], thin: ph.vs[1] < 3, tip: phaseTip(ph) } : null; }),
@@ -1308,6 +1334,8 @@ function groupPage(day, group) {
 }
 
 // a death's place in the pull: what decided the wipe, the collapse after it, or a death that saved the pull
+const deathsAbout = line => [line, ["None found", "no rule explains it: often healing, mitigation or an earlier death"], CONFIDENCE,
+  ["Saved the pull", "died holding a Superchain I tower that would have lost it"]];
 const wipeCell = d => d.saved && !d.when ? el("td", { class: "good" }, "saved the pull")   // not once the pull was lost
   : el("td", { class: "muted" }, d.when === "lost" ? "decided the wipe" : d.when === "after" ? "after the wipe" : "");
 function playerPage(day, group, name) {
@@ -1332,7 +1360,7 @@ function playerPage(day, group, name) {
       return [[jobMark(e.job), ` opener vs ${R.short}`], d ? signed(d.vs) : "–", d ? `nDPS 0:00–0:20, ${d.n} pulls${d.best ? ` · ${signed(d.vs_best)} vs ${R.whose} opener` : ""}${d.echo_corrected ? " · some clears with The Echo (÷1.2)" : ""}${d.players != null && d.players < 5 ? ` · ${d.players} other players, thin data` : d.clear_players < 3 ? ` · ${d.clear_players} clear players, thin data` : ""}` : "no comparison", d ? grade("damage", d.vs) : null]; }),
     deathTile(r, p),
   ]));
-  app.append(heading("h2", "Work on this", "Their most important points, in order: mechanics whose mistakes lost pulls, their most frequent other mistake, the costliest rotation issues against clearers on the job, a weak opener, and a raid buff they press late or skip. Drill and Brief open the trainer on that mechanic."),
+  app.append(heading("h2", "Work on this", ["Their most important points, the first one first.", PRACTICE]),
     el("div", { class: "focus-card" }, focusList(playerFocus(r, entries, name), "Nothing stands out against the clears.")));
   const mine = r.pulls.flatMap(q => q.mistakes.filter(m => m.who === name).map(m => ({ ...m, pull: q.n })));
   const wiped = r.pulls.filter(q => q.wipe && q.wipe.culprits.includes(name));
@@ -1340,7 +1368,8 @@ function playerPage(day, group, name) {
   const causeRows = Object.entries(mistakeCounts(r, name)).sort((a, c) => c[1] - a[1]).map(([label, value]) => { const of = mine.filter(m => causeName(m.mechanic, m.label) === label);
     return { label, value, values: [of.filter(lostIt).length, ...["death", "DD", "hit"].map(k => of.filter(m => !lostIt(m) && m.kind === k).length)] }; });
   app.append(el("h2", {}, "Mistakes"), el("div", { class: "grid wide" },
-    causeRows.length ? card("Mistakes by cause", { info: `${p.mistakes} mistakes (${p.mdeath || 0} deaths, ${p.mdd || 0} Damage Downs${p.mhit ? `, ${p.mhit} survived` : ""}), counted until each pull was lost. Lost the pull: the mistake that ended a pull (the pull's wipe names them, within 2.5 s), usually a death, sometimes a Damage Down; the rest split into other deaths, Damage Downs and mistakes they survived without either (both Superchain I lasers on one player: it leaves them low for what comes next). A wipe put on them without a recorded mistake of theirs (an unsoaked tower, say) counts in Wipes caused but has no bar here.` },
+    causeRows.length ? card("Mistakes by cause", info(["Their mistakes by cause, until each pull was lost.", ["Lost the pull", "the mistake that ended it"],
+        ["Survived", "no death or Damage Down, like both Superchain I lasers on one player"], ["Not shown", "wipes put on them without a mistake of their own, like an unsoaked tower"]]),
       hbarStackChart(causeRows, KIND_SERIES),
       () => tableOf(["Cause", "Lost the pull", "Other deaths", "Damage Down", "Survived", "Total"], causeRows.map(x => [x.label, ...x.values.map(String), String(x.value)])))
       : el("figure", { class: "card" }, el("div", { class: "card-head" }, el("h3", {}, "Mistakes by cause")), el("div", { class: "empty" }, "No mistakes recorded.")),
@@ -1354,8 +1383,7 @@ function playerPage(day, group, name) {
       const tip = bar => [`Pull ${bar.c.n}`, [[num(bar.c.rdps), "rDPS", true], [`${bar.c.uptime}%`, "uptime"],
         ...(e.ceiling ? [[num(top(bar.c)), "ceiling"], [`${Math.round(100 * bar.c.rdps / top(bar.c))}%`, "of the ceiling"]] : []),
         ...(e.ceiling && bar.c.given ? [[num(bar.c.given), "of it from buffs on others"]] : [])]];
-      return card([jobMark(e.job), " rDPS on clean pulls"], info("0:00–2:00 of every pull with no death or Damage Down before 2:00; lines are other clearers' averages on the job." +
-          (e.ceiling ? " Ticks: the ceiling, the best rotation without raid buffs at their GCD (the same every pull, from the optimizer, with our strategy's runs), plus what that pull's raid buffs gave the other players, which rDPS credits to them." + offlineNote(e.job) : "")),
+      return card([jobMark(e.job), " rDPS on clean pulls"], info(["rDPS over 0:00–2:00 of each clean pull, without tinctures.", CLEAN_PULLS, e.ceiling ? CEILING : null, e.ceiling ? offlineNote(e.job) : null]),
         columnChart(bars, { yFmt: v => kfmt(v), refs, barTip: tip }),
         () => tableOf(["Pull", "rDPS", "Uptime", ...(e.ceiling ? ["Ceiling", "Of ceiling", "Buffs on others"] : [])],
           e.clean_pulls.map(c => [String(c.n), num(c.rdps), `${c.uptime}%`,
@@ -1368,7 +1396,7 @@ function playerPage(day, group, name) {
       const seen = new Set(seenWindows().map(w => w.name));
       const rows = (e.phases || []).filter(ph => seen.has(ph.window)).map(ph => ({ label: ph.window, v: ph.n >= MIN_PHASE && ph.vs ? ph.vs[0] : null, thin: ph.vs && ph.vs[1] < 3,
         empty: ph.n >= MIN_PHASE ? `no ${JOB[e.job] || e.job} clearers` : ph.n ? "1 clean sample" : "no clean sample", tip: ph.n >= MIN_PHASE && ph.vs ? phaseTip(ph) : null }));
-      return card([jobMark(e.job), " damage by phase"], info("nDPS against clearers on the job (tinctures removed from both), from pulls where they were alive through the phase. The first phase is compared with clears that move through Paradeigma I. Superchain IIB ends at the kill, so only kills count there."),
+      return card([jobMark(e.job), " damage by phase"], info(phaseAbout()),
         divergingBars(rows), () => tableOf(["Phase", "Samples", "nDPS", "vs clearers", "Uptime", "Uptime vs clearers"],
           (e.phases || []).map(ph => [ph.window, String(ph.n), ph.n ? num(ph.ndps) : "–", ph.vs ? signed(ph.vs[0]) : "–",
             ph.n ? `${ph.uptime.toFixed(1)}%` : "–", ph.uptime_diff != null ? `${ph.uptime_diff >= 0 ? "+" : "−"}${Math.abs(ph.uptime_diff).toFixed(1)}` : "–"])), divLegend());
@@ -1385,7 +1413,9 @@ function playerPage(day, group, name) {
     const sec = v => v == null ? "–" : `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)} s`;
     const at = t => t == null ? "–" : t < 0 ? `${t.toFixed(1)} s` : mmss(t);
     const casts = v => Number.isInteger(v) ? String(v) : v.toFixed(1);
-    left.append(heading("h2", "Opener", "Their openers (casts from before the pull through as many GCDs as the clears' opener has; potions, Sprint and defensives left out) against the best opener the clears play (casts to 0:22). A job with fewer than three clears to compare with (Bard has none; White Mage now starts the pull with a Blood Lily, which every WHM clear predates) is compared within our own groups instead: every other player on the job counts like one clear, with their usual opener and median opener damage over all raid days; the player themselves is left out. With few players on a job this is thin: the reference may be one other player's opener. Openers within a few casts of each other count as one variant; the reference is the variant most clears play, unless another clearly does more opener damage (ahead by more than 1.5 standard errors, since gear and crits spread players of one opener more than most openers differ). Compared: how often each skill is cast over as many GCDs as the clears' opener has, so a slower GCD from gear does not count as a missing cast (flagged at half a cast or more per pull) and when each oGCD cooldown and raid buff first goes out (flagged at 1.5 s or more). The order of GCDs is not compared, since swapping two inside the opener changes nothing. Times are not adjusted for GCD speed. Opener damage is nDPS over 0:00–0:20 (tinctures removed) from pulls they were alive through. The dot grades it against all clears on the job (or our other players), as on the opener tile: green from −5%, yellow from −12%, red below."),
+    left.append(heading("h2", "Opener", ["Their opener against the best one the clears play.", ["Compared", "casts per skill, and when cooldowns and raid buffs first go out; not the order of GCDs"],
+      ["Listed", "differences of half a cast per pull or 1.5 s and more"], ["Reference", "the opener most clear players use; with fewer than three clears on the job, our other players'"],
+      ["Left out", "tinctures, Sprint and defensives"], OPENER_DAMAGE]),
       el("div", { class: "grid wide" }, ...opEntries.map(e => {
         const o = e.rotation.opener, d = o.dmg, groups = o.source === "groups", them = groups ? "the others" : "the clears";
         const diffs = [
@@ -1403,10 +1433,11 @@ function playerPage(day, group, name) {
           el("div", { class: "table-wrap" }, tableOf(["#", groups ? "Our groups' opener" : "Clears' opener", "At", "Their usual opener", "At"], side, [2, 4])));
         return card(el("span", {}, jobMark(e.job), " opener", gradeChip(d ? grade("damage", d.vs) : null)), `${groups
             ? `${o.change}, so the opener is compared within our groups: ${o.pulls} pulls against the ${o.basis === "damage" ? "highest-damage" : "most played"} opener of our other ${JOB[e.job] || e.job}s (${o.clears} of ${o.clears_all} players play it; their own left out${o.clears_all < 5 ? "; thin data" : ""}).`
-            : `${o.pulls} pulls against the ${o.clears > 1 ? `${o.basis === "damage" ? "highest-damage" : "most played"} clear opener (${o.clears} of ${o.clears_all} players play it)` : `strongest clear opener (the ${o.clears_all} clear players each play their own)`}.`} Their GCD ${e.rotation.gcd ? e.rotation.gcd.toFixed(2) : "–"} s${e.rotation.clear_gcd ? `, clears' ${e.rotation.clear_gcd.toFixed(2)} s` : ""}. · marks an oGCD; red: not in the other opener.`,
+            : `${o.pulls} pulls against the ${o.clears > 1 ? `${o.basis === "damage" ? "highest-damage" : "most played"} clear opener (${o.clears} of ${o.clears_all} players play it)` : `strongest clear opener (the ${o.clears_all} clear players each play their own)`}.`} Their GCD ${e.rotation.gcd ? e.rotation.gcd.toFixed(2) : "–"} s${e.rotation.clear_gcd ? `, clears' ${e.rotation.clear_gcd.toFixed(2)} s` : ""}.`,
           () => body(), () => tableOf(["Skill", "Clears' casts", "Theirs", "Clears' first", "Their first"],
             o.skills.map(s => [s.name + (s.gcd ? "" : " ·"), String(s.clears), el("span", { class: s.fewer || s.more ? "bad" : null }, casts(s.theirs)),
-              at(s.t_clears), el("span", { class: s.late != null ? "bad" : null }, at(s.t_theirs))]), [1, 2, 3, 4]));
+              at(s.t_clears), el("span", { class: s.late != null ? "bad" : null }, at(s.t_theirs))]), [1, 2, 3, 4]),
+          [el("span", {}, "· after a skill: an oGCD"), el("span", {}, el("b", { class: "key-bad" }, "red"), ": not in the other opener")]);
       })));
   }
   // rotation checks against the clears over the same stretch of fight
@@ -1418,10 +1449,10 @@ function playerPage(day, group, name) {
       : c.key === "interrupted" && c.ours > c.clears * 1.1 ? "time counted in the gap row"
       : c.unit === "per window" ? (c.ours < c.clears - 0.3 ? `${(c.clears - c.ours).toFixed(1)} fewer (${c.windows} windows)` : "–")
       : c.ours > c.clears * 1.1 && c.cost == null ? "more, uncosted" : "–";
-    right.append(heading("h2", "Rotation", "Simple rotation mistakes against clearers on the job, measured over the same stretch of each pull (0:00 until they died or the pull was lost) so mechanics that cost everyone time cancel out; 0:00–0:55 is compared with clears that move through Paradeigma I. Cost is the damage the difference is worth, from their own hits. GCD gaps are split by what filled them; burst windows count GCDs started inside their own damage buffs."),
+    right.append(heading("h2", "Rotation", ["Their rotation mistakes against clearers on the job, and the DPS they cost.", SAME_STRETCH, PARA1_CLEARS, GAIN_DOT]),
       el("div", { class: "grid wide" }, ...rotEntries.map(e => {
         const r = e.rotation, costly = r.checks.filter(c => c.cost > 1).slice(0, 6), g = rotGain(r);
-        return card(gainTitle([jobMark(e.job), " rotation"], g), `${r.pulls} pulls, ${r.alive_min.toFixed(0)} min alive; against ${r.clears} clearers. Usual GCD ${r.gcd ? r.gcd.toFixed(2) + " s" : "–"}.${gainNote(g, "all costed checks")}`,
+        return card(gainTitle([jobMark(e.job), " rotation"], g), `${r.pulls} pulls, ${r.alive_min.toFixed(0)} min alive; against ${r.clears} clearers. Usual GCD ${r.gcd ? r.gcd.toFixed(2) + " s" : "–"}.${gainNote(g)}`,
           costly.length ? hbarChart(costly.map(c => ({ label: c.label, value: c.cost })), { fmt: v => `${num(Math.round(v))} DPS` })
             : () => el("div", { class: "empty" }, "Nothing they do notably more often than the clearers."),
           () => tableOf(["Check", "Them", "Clearers", "Cost"], r.checks.map(c => [c.label, rate(c, c.ours), rate(c, c.clears), costText(c)])));
@@ -1430,10 +1461,11 @@ function playerPage(day, group, name) {
   // abilities against clearers on the job
   const abEntries = entries.filter(e => e.rotation && (e.rotation.abilities || []).length);
   if (abEntries.length) {
-    right.append(heading("h2", "Abilities", "Casts per minute of every damaging skill against clearers on the job, over the same stretch of each pull as the rotation checks (0:00–0:55 against clears that move through Paradeigma I). GCD skills are compared at the player's own GCD speed (a slower GCD from gear fits fewer casts, which is no mistake). Worth is the damage the difference in casts comes to, at their own average damage per cast (DoT ticks included); positive means fewer casts than the clearers. It overlaps with the GCD gaps above: those say when time was lost, this says which casts it cost."),
+    right.append(heading("h2", "Abilities", ["Casts of each damaging skill against clearers on the job, and the DPS the missing ones would add.", ["Counted", "the same pulls and clears as for Rotation"],
+      ["GCD skills", "compared at their own GCD speed, so slower gear is no mistake"], ["Overlap", "a GCD gap is also missing casts, so don't add this to Rotation"]]),
       el("div", { class: "grid wide" }, ...abEntries.map(e => {
         const A = e.rotation.abilities, short = A.filter(a => a.worth > 1).slice(0, 8), g = abGain(e.rotation);
-        return card(gainTitle([jobMark(e.job), " casts against clearers"], g), `Their GCD ${e.rotation.gcd ? e.rotation.gcd.toFixed(2) : "–"} s, clearers' ${e.rotation.clear_gcd ? e.rotation.clear_gcd.toFixed(2) : "–"} s; GCD skills compared at their speed.${gainNote(g, "worth of every skill, extra casts offsetting missing ones")}`,
+        return card(gainTitle([jobMark(e.job), " casts against clearers"], g), `Their GCD ${e.rotation.gcd ? e.rotation.gcd.toFixed(2) : "–"} s, clearers' ${e.rotation.clear_gcd ? e.rotation.clear_gcd.toFixed(2) : "–"} s.${gainNote(g)}`,
           short.length ? hbarChart(short.map(a => ({ label: `${a.name} ${a.ours.toFixed(1)} vs ${a.clears.toFixed(1)}/min`, value: a.worth })), { fmt: v => `${num(Math.round(v))} DPS` })
             : () => el("div", { class: "empty" }, "They cast every skill at least as often as the clearers."),
           () => tableOf(["Skill", "", "Them /min", "Clearers /min", "Worth"], A.map(a => [a.name, a.gcd ? "GCD" : "oGCD", a.ours.toFixed(2), a.clears.toFixed(2),
@@ -1443,7 +1475,7 @@ function playerPage(day, group, name) {
   // side by side when both have something, else in the page's one column
   if (left.childNodes.length && right.childNodes.length) app.append(el("div", { class: "cols" }, left, right));
   else app.append(...left.childNodes, ...right.childNodes);
-  app.append(heading("h2", "Every mistake", "Confidence: how sure the classifier's reading of the log is. Mistakes per pull and Wipes count each mistake in full, or their share of it where the classifier could not tell several players apart (shown as ½ share)."),
+  app.append(heading("h2", "Every mistake", ["Each mistake of theirs until the pull was lost.", CONFIDENCE, SHARES]),
     el("div", { class: "table-wrap" }, mine.length ? el("table", {},
     el("thead", {}, el("tr", {}, ["Pull", "Time", "Mechanic", "What happened", "Confidence", "", "Practice"].map((h, i) => el("th", { class: i < 2 ? "num" : null }, h)))),
     el("tbody", {}, mine.map(m => el("tr", {}, el("td", { class: "num" }, el("a", { href: `#/day/${day}/${group}/pulls/${m.pull}` }, String(m.pull))), el("td", { class: "num" }, mmss(m.t)), el("td", {}, shortMech(m.mechanic || "")),
@@ -1457,7 +1489,7 @@ function playerPage(day, group, name) {
   const inGroup = new Set(r.players.map(q => q.name));
   const culprit = d => !d.culprits.length ? el("span", { class: "muted" }, "none found")
     : names(d.culprits.map(c => [c === name ? "self" : inGroup.has(c) ? el("a", { href: `#/day/${day}/${group}/${encodeURIComponent(c)}` }, c) : c, shareOf(d.shares, c)]));
-  app.append(heading("h2", "Deaths", "Every death of theirs, pull by pull: the hit that killed them, what the classifier says happened, and whose mistake it was (self: their own; none found: no rule explains it, often healing or mitigation, or fallout of an earlier death), with how sure it is of the culprit. Decided the wipe: the death, or the mass death, that lost the pull. After the wipe: the collapse once the pull was already lost, where deaths are forced. Saved the pull: they died holding what would otherwise have lost it (a Superchain I tower held in its Strong Soul's place)."),
+  app.append(heading("h2", "Deaths", deathsAbout("Every death of theirs and whose mistake it was.")),
     el("p", { class: "lede" }, r.pulls.some(q => q.death_list) ? `${died.length} deaths in ${p.pulls} pulls; ${before.length} before the pull was lost: ${own} their own mistake, ${others} someone else's, ${before.length - own - others} no culprit found.`
       : "Not recorded for this report yet: rebuild the site (build_site.py --reanalyse)."),
     el("div", { class: "table-wrap" }, died.length ? el("table", {},
@@ -1468,7 +1500,7 @@ function playerPage(day, group, name) {
         el("td", {}, d.culprits.length ? confCell(d.confidence) : ""),
         wipeCell(d)))))
       : el("div", { class: "empty", style: "padding:14px" }, "No deaths recorded.")));
-  app.append(heading("h2", "Across raid days", "Their mistakes by mechanic over every raid day, night by night, and their trends are on their summary page."),
+  app.append(el("h2", {}, "Across raid days"),
     el("p", { class: "lede" }, el("a", { href: playerHref(name) }, `${name} over all raid days →`)));
 }
 
@@ -1487,7 +1519,8 @@ function pullsPage(day, group) {
     return { p, dmg: dm.length ? dm.reduce((s, q) => s + q.x.dmg, 0) / dm.length : null,
       loss: rl.length ? rl.reduce((s, q) => s + q.x.loss, 0) : null, died: ps.filter(q => q.x.died).length };
   });
-  app.append(heading("h1", `P1 pulls · ${group} · ${dayName(day)}`, "Pick a pull to see it player by player. Party damage is the average of the players' nDPS (tinctures removed) against clearers on their jobs over the phases they were alive through; party rotation loss adds up their rotation checks against clearers, in DPS."),
+  app.append(heading("h1", `P1 pulls · ${group} · ${dayName(day)}`, ["Every pull against clearers on the players' jobs.", ["Party damage", "average nDPS without tinctures, in phases they lived through"],
+      ["Rotation loss", "all rotation mistakes added up, in DPS"], "Click a pull to see it player by player."]),
     el("p", { class: "lede" }, `${r.pulls_total} pulls.`));
   const tip = q => [`Pull ${q.p.n} · ${mmss(q.p.dur)}`, [[q.dmg != null ? signed(q.dmg) : "–", "party damage vs clearers", true],
     [q.loss != null ? `${num(q.loss)} DPS` : "–", "party rotation loss"], [pullEnd(q.p), "ended"]]];
@@ -1525,7 +1558,8 @@ function pullPage(day, group, n) {
     ["Lost to deaths", p.lost != null ? hpfmt(p.lost) : "–", p.lost != null ? secs(p.lost) : ""],
   ]));
   ps.sort((a, c) => ROLES.indexOf(a.p.role) - ROLES.indexOf(c.p.role));
-  app.append(heading("h2", "Players", "Damage: nDPS (tinctures removed) against clearers on the job over the phases they were alive through in this pull. Rotation loss: this pull's rotation checks against clearers over the same stretch, in DPS (negative: better than the clearers). Deaths are shown only when they came before the pull was lost."), el("div", { class: "table-wrap" }, el("table", {},
+  app.append(heading("h2", "Players", ["Each player in this pull, against clearers on the job.", ["Died", "only before the pull was lost"], ["Damage", "nDPS without tinctures, in phases they lived through"],
+      ["Rotation loss", "rotation mistakes added up, in DPS; negative: better than the clearers"]]), el("div", { class: "table-wrap" }, el("table", {},
     el("thead", {}, el("tr", {}, ["Player", "Job", "Mistakes", "Died", "Damage", "Rotation loss", "Main rotation issue"]
       .map((h, i) => el("th", { class: i === 4 || i === 5 ? "num" : null }, h)))),
     el("tbody", {}, ps.map(({ p: pl, x }) => el("tr", {},
@@ -1544,7 +1578,7 @@ function pullPage(day, group, n) {
   const died = [...(p.death_list || [])].sort((a, c) => a.t - c.t), inGroup = new Set(r.players.map(q => q.name));
   const link = c => inGroup.has(c) ? el("a", { href: `#/day/${day}/${group}/${encodeURIComponent(c)}` }, c) : c;
   const culprit = d => !d.culprits.length ? el("span", { class: "muted" }, "none found") : names(d.culprits.map(c => [c === d.who ? "self" : link(c), shareOf(d.shares, c)]));
-  app.append(heading("h2", "Deaths in order", "Every death in this pull: the hit that killed them, what the classifier says happened, and whose mistake it was (self: their own; none found: no rule explains it, often healing or mitigation, or fallout of an earlier death), with how sure it is of the culprit. Decided the wipe: the death, or the mass death, that lost the pull. After the wipe: the collapse once the pull was already lost, where deaths are forced. Saved the pull: they died holding what would otherwise have lost it (a Superchain I tower held in its Strong Soul's place)."),
+  app.append(heading("h2", "Deaths in order", deathsAbout("Every death in this pull and whose mistake it was.")),
     el("div", { class: "table-wrap" }, died.length ? el("table", {},
       el("thead", {}, el("tr", {}, ["Time", "Who", "Mechanic", "Killed by", "What happened", "Culprit", "Confidence", ""].map((h, i) => el("th", { class: i === 0 ? "num" : null }, h)))),
       el("tbody", {}, died.map(d => el("tr", { class: d.when === "after" ? "muted" : null },
@@ -2306,7 +2340,8 @@ function optCard(e) {
   const gap = tops.length ? median(tops.map(q => q.c.rdps - q.top)) : null;
   const stat = (label, value, sub) => el("div", {}, el("div", { class: "l" }, label), el("div", { class: "v" }, value), sub ? el("div", { class: "s" }, sub) : null);
   return el("figure", { class: "card" },
-    el("div", { class: "card-head" }, el("h3", {}, `${j} vs optimized rotation`, help("The ceiling: the highest-damage rotation the optimizer (tools/rotation) finds for 0:00–2:00 (the scorecard's window) at their GCD, with the runs our strategy needs and without anyone's raid buffs, converted to their own DPS (their damage per potency and crit / direct-hit gain). Each pull's share adds what its raid buffs gave the other players, which rDPS credits to them. Median and best are over their clean pulls (no death or Damage Down before 2:00). The rotation page shows the best rotation at their GCD over the whole of P1."))),
+    el("div", { class: "card-head" }, el("h3", {}, `${j} vs optimized rotation`, help(["Their clean pulls as a share of the ceiling.", CLEAN_PULLS, CEILING,
+      ["Rotation link", "the best for the whole of P1, not only 0:00–2:00"]]))),
     el("div", { class: "mini" },
       stat("Median pull", tops.length ? pct(median(of)) : "–", gap != null ? `${gap >= 0 ? "+" : "−"}${num(Math.abs(gap))} DPS` : "no clean pull"),
       stat("Best pull", tops.length ? pct(Math.max(...of)) : "–", tops.length ? `of ${tops.length} clean` : ""),
@@ -2557,7 +2592,8 @@ function playerSummary(name) {
   const other = rowOf("Other", 0, x => !x.mechanic || !(x.mechanic in B.mech_start) || x.mechanic === "other");
   if (other.n || other.lost) rows.push(other);
   const worst = rows.filter(x => x.rate != null).reduce((a, x) => !a || x.rate > a.rate ? x : a, null);
-  app.append(heading("h2", "Mechanics", "Their mistakes in each mechanic over all raid days, per pull that reached it (still going when the mechanic began), so getting further on later days does not read as more mistakes. Each mistake counts in full, or their share of it. Clean: the share of those pulls without a mistake of theirs in the mechanic. Pulls lost: pulls whose wipe was put on them there. Trend: their later nights against their earlier ones, 20% or more apart. The mechanic with the most mistakes per pull reaching it is marked. Drill and Brief open the trainer on the mechanic."),
+  app.append(heading("h2", "Mechanics", ["Their mistakes in each mechanic over all raid days.", ["Per pull", "only pulls that reached it, so getting further doesn't read as more mistakes"],
+      ["Clean", "share of those pulls without a mistake of theirs in it"], ["Pulls lost", "wipes put on them there"], TREND]),
     el("div", { class: "table-wrap" }, el("table", {},
       el("thead", {}, el("tr", {}, ["Mechanic", "Pulls reaching it", "Mistakes", "Per pull reaching it", "Clean", "Pulls lost", "Most common", "Trend", "Practice"].map((h, i) => el("th", { class: i >= 1 && i <= 5 ? "num" : null }, h)))),
       el("tbody", {}, rows.map(x => el("tr", { class: x === worst && x.rate > 0 ? "moving" : null },
@@ -2616,7 +2652,8 @@ function pullStrip(items) {
 function summaryPulls({ app, name, pulls }) {
   const items = pulls.map(q => ({ q: { ...q, who: name }, kind: pullKind(q, name) }));
   const counts = countBy(items.map(x => x.kind.kind));
-  app.append(heading("h2", "Pulls", "Every pull they played, night by night: each bar as long as the pull, coloured by how it ended for them. Lost the pull: the wipe was put on them. Died: their death before the pull was lost, by whose mistake it was. Alive: they were still alive when the pull was lost (dying in the collapse that lost it, or after, counts as alive). Click a bar to open the pull."),
+  app.append(heading("h2", "Pulls", ["Every pull they played, coloured by how it ended for them.",
+      ["Alive", "includes dying in the collapse that lost the pull"], "Click a bar to open the pull."]),
     card("Every pull", null, pullStrip(items),
       () => tableOf(["Night", "Pull", "Length", "For them", "Lost to"], items.map(({ q, kind }) => [nightLabel(q.r), String(q.n), mmss(q.dur), PULL_KINDS[kind.kind][0],
         q.wipe ? causeName(q.wipe.mechanic, q.wipe.label) : ""]), [1, 2]),
@@ -2637,7 +2674,8 @@ function summaryDeaths({ app, name, rs, pulls }) {
     { label: "Someone else's mistake", value: other.length, tip: [[String(other.length), per(other.length), true], ...byOthers.map(([n2, k]) => [String(k), n2])] },
     { label: "No culprit found", value: none.length, tip: [[String(none.length), per(none.length), true]] },
     { label: "Others killed by their mistakes", value: caused.length, tip: [[String(caused.length), per(caused.length), true], ...victims.map(([n2, k]) => [String(k), n2])] }];
-  app.append(heading("h2", "Deaths", "Their deaths before each pull was lost, by whose mistake each was, and the deaths of other players their own mistakes caused before it was lost. The deaths that lost a pull and the collapse after it are left out: a raidwide would put every death on one player (the pulls lost on them are in Wipes caused and the Pulls chart). Hover for the players most often involved. A death can come from several players' mistakes, so it can count for each of them."),
+  app.append(heading("h2", "Deaths", ["Whose mistakes killed them, and whom their own mistakes killed.", ["Counted", "deaths before the pull was lost, not those that lost it or came after"],
+      ["Several culprits", "the death counts for each of them"]]),
     el("div", { class: "grid wide" },
       card("Whose mistakes", `${theirs.length} deaths of theirs before a pull was lost, in ${P} pulls; their mistakes killed others ${caused.length} time${caused.length === 1 ? "" : "s"}.`,
         hbarChart(rows, { fmt: v => String(v) }),
@@ -2665,7 +2703,8 @@ function summaryDamage({ app, entries }) {
     const drawn = es.flatMap(e => [val(e, median), val(e, xs => Math.max(...xs)), ceil(e)]).concat(clears ? [clears] : []).filter(v => v != null);
     const lo = Math.floor(Math.min(...drawn) / 1000) * 1000 - 1000, hi = lo + 4 * Math.ceil((Math.max(...drawn) - lo) / 4000) * 1000;
     const spreads = es.map(e => spreadOf(e.clean_pulls.map(c => c.rdps))).filter(v => v != null);
-    return card([jobMark(job), " rDPS on clean pulls"], info(`0:00–2:00 of their pulls with no death or Damage Down before 2:00, night by night: the median and the best pull${es.some(ceil) ? ", and their ceiling (the optimizer's best rotation without raid buffs at their GCD, plus the buffs they gave others)" : ""}${clears ? "; the line is the clearers' average on the job" : ""}. Spread: how far a night's clean pulls scatter around their mean (standard deviation over the mean), from nights with three or more.`),
+    return card([jobMark(job), " rDPS on clean pulls"], info(["rDPS over 0:00–2:00 night by night, without tinctures.", CLEAN_PULLS, es.some(ceil) ? CEILING : null,
+        ["Spread", "how far a night's clean pulls scatter around their average"]]),
       lineChart(pts(e => val(e, median)), { yFmt: kfmt, yMin: lo, yMax: hi, name: "median", refs: clears ? [{ value: clears, label: "clears avg" }] : [],
         extra: [{ points: pts(e => val(e, xs => Math.max(...xs))), name: "best", cls: "x-min", color: "#9b6cf2" }, ...(es.some(ceil) ? [{ points: pts(ceil), name: "ceiling", cls: "x-dd" }] : [])] }),
       () => tableOf(["Night", "Clean pulls", "Median", "Best", "Ceiling", "Median of ceiling", "Spread"], es.map(e => { const m = val(e, median), c = ceil(e), sp = spreadOf(e.clean_pulls.map(x => x.rdps));
@@ -2674,7 +2713,7 @@ function summaryDamage({ app, entries }) {
   });
   // phases x nights against clearers on the job
   const W = seenWindows().map(w => w.name), withPh = entries.filter(e => (e.phases || []).some(ph => ph.n >= MIN_PHASE && ph.vs));
-  if (withPh.length) cards.push(card("Damage by phase", info("nDPS in each phase against clearers on the job, night by night, from pulls where they were alive and unweakened through the phase; a phase needs two such pulls."),
+  if (withPh.length) cards.push(card("Damage by phase", info(phaseAbout(", night by night")),
     divHeatmap(withPh.map(e => `${nightLabel(e.r)} ${JOB[e.job] || e.job}`), W.map(shortPhase), (i, j) => { const ph = (withPh[i].phases || []).find(x => x.window === W[j]);
       return ph && ph.n >= MIN_PHASE && ph.vs ? { v: ph.vs[0], thin: ph.vs[1] < 3, tip: phaseTip(ph) } : null; }),
     () => tableOf(["Night", ...W.map(shortPhase)], withPh.map(e => [`${nightLabel(e.r)} ${JOB[e.job] || e.job}`, ...W.map(w => { const ph = (e.phases || []).find(x => x.window === w);
@@ -2693,18 +2732,18 @@ function summaryRotation({ app, name, rs, entries }) {
     const cost = (e, l) => { const c = e.rotation.checks.find(x => x.label === l); return c && c.cost > 1 ? c.cost : 0; };
     const pts = f => es.map(e => ({ x: nightLabel(e.r), y: f(e), day: e.r.day }));
     const dps = v => `${num(Math.round(v))} DPS`;
-    cards.push(card([jobMark(job), " rotation loss"], info("What the costed rotation checks against clearers on the job add up to, night by night (GCD gaps, cooldowns held, lost procs, missed DoT ticks, positionals, combos, gauge overcaps), with their two costliest checks over all nights on their own."),
+    cards.push(card([jobMark(job), " rotation loss"], info("DPS their rotation mistakes cost against clearers on the job: all of them, and the two costliest on their own."),
       lineChart(pts(e => sum(e.rotation.checks.map(c => c.cost > 1 ? c.cost : 0))), { yFmt: dps, name: "all checks", extra: top.map((l, k) => ({ points: pts(e => cost(e, l)), name: l, cls: k ? "x-dd" : "x-min", color: k ? null : "#9b6cf2" })) }),
       () => tableOf(["Night", "All checks", ...top], es.map(e => [nightLabel(e.r), dps(sum(e.rotation.checks.map(c => c.cost > 1 ? c.cost : 0))), ...top.map(l => dps(cost(e, l)))]))));
   }
   const op = entries.filter(e => e.rotation && e.rotation.opener && e.rotation.opener.dmg);
-  if (op.length >= 2) cards.push(card("Opener against clearers", info("Their opener damage (nDPS over 0:00–0:20, tinctures removed) against the clears on the job, night by night (jobs with fewer than three clears: against our other players)."),
+  if (op.length >= 2) cards.push(card("Opener against clearers", info(["nDPS over 0:00–0:20 against clears on the job, without tinctures.", ["Few clears", "fewer than three: against our other players instead"]]),
     lineChart(op.map(e => ({ x: `${nightLabel(e.r)} ${JOB[e.job] || e.job}`, y: e.rotation.opener.dmg.vs, day: e.r.day })), { yFmt: v => signed(v), yMin: Math.min(-0.15, ...op.map(e => e.rotation.opener.dmg.vs)) - 0.02, yMax: Math.max(0.1, ...op.map(e => e.rotation.opener.dmg.vs)) + 0.02, refs: [{ value: 0, label: "clears" }] }),
     () => tableOf(["Night", "Job", "Opener nDPS", "Against", "Difference"], op.map(e => [nightLabel(e.r), jobMark(e.job), num(e.rotation.opener.dmg.ndps), num(e.rotation.opener.dmg.clears), signed(e.rotation.opener.dmg.vs)]))));
   const buffs = rs.flatMap(r => (r.burst ? r.burst.buffs : []).filter(b => b.player === name).map(b => ({ ...b, r })));
   if (buffs.length) {
     const bursts = [...new Set(buffs.map(b => b.burst))].sort((a, c) => a - c), keys = [...new Set(buffs.map(b => `${b.r.code}|${b.buff}`))];
-    cards.push(card("Raid buff timing", info("When their raid buff landed in each 2-minute burst against the clears' median for that buff and burst, night by night (seconds, + is later), from pulls that got through the burst; skipped: they were alive and did not use it."),
+    cards.push(card("Raid buff timing", info(["When their raid buff landed, against the clears' median for that burst; + is later.", BURSTS_COUNTED, SKIPPED]),
       () => el("div", { class: "table-wrap" }, tableOf(["Night", "Buff", ...bursts.map(burstName)], keys.map(k => { const [code, buff] = k.split("|"), r = rs.find(x => x.code === code);
         return [nightLabel(r), buff, ...bursts.map(n => { const b = buffs.find(x => x.r === r && x.buff === buff && x.burst === n);
           return b ? `${b.delay != null ? secs1(b.delay) : "–"}${b.skipped ? `, skipped ${b.skipped}×` : ""}` : "–"; })]; }))),
@@ -2727,7 +2766,7 @@ function summaryThirds({ app, name, rs }) {
       x.n++; x.m += sum((q.mistakes || []).filter(m => m.who === name).map(m => m.share ?? 1)); x.mins += mins; });
   }
   const rows = t.map((x, i) => ({ label: ["First third", "Middle third", "Last third"][i], value: x.mins ? x.m / x.mins : 0, ref: x.gmins ? x.gm / x.gmins : null, n: x.n }));
-  app.append(heading("h2", "Through the night", "Their mistakes per minute in pulls (up to where each pull was lost) in the first, middle and last third of each of their nights by pull order, all nights together, against everyone in their groups in the same thirds. Shown from four nights on."),
+  app.append(heading("h2", "Through the night", ["Their mistakes per minute in pulls, until each was lost, all nights together.", THIRDS]),
     el("div", { class: "grid" }, card("Their mistakes by part of the night", null,
       hbarChart(rows.map(x => ({ label: x.label, value: x.value, tip: [[x.value.toFixed(3), "their mistakes per minute", true], [x.ref != null ? x.ref.toFixed(3) : "–", "their groups, per player"], [String(x.n), "pulls"]] })), { fmt: v => v.toFixed(3) }),
       () => tableOf(["Part of the night", "Pulls", "Theirs per minute", "Their groups, per player"], rows.map(x => [x.label, String(x.n), x.value.toFixed(3), x.ref != null ? x.ref.toFixed(3) : "–"])))));
@@ -2736,7 +2775,8 @@ function summaryThirds({ app, name, rs }) {
 function acrossNights(app, name) {
   const hist = reports().filter(x => x.players).flatMap(x => x.players.filter(q => q.name === name).map(q => ({ ...q, day: x.day, group: x.group }))).sort((a, c) => a.day.localeCompare(c.day));
   const byDay = Object.values(hist.reduce((a, q) => ((a[q.day + q.group] = a[q.day + q.group] || []).push(q), a), {}));
-  app.append(heading("h2", "Night by night", "Their top issues: the three mistakes they made most over all raid days, each per pull that reached the mechanic it happens in (the pull not yet lost when the mechanic began), so getting further in later raid days does not read as more mistakes. Each row is one mistake in one mechanic, named as in the mistake tables (Trinity of Souls in Para I and in Dialogos are separate rows). Rotation issues: the latest raid day's costliest, per minute alive, on the same job only. Trend: the later half of their raid days against the earlier half, 20% or more apart."));
+  app.append(byDay.length < 2 ? el("h2", {}, "Night by night") : heading("h2", "Night by night", ["Their three most frequent mistakes and the latest night's costliest rotation issues, over their nights.",
+    ["Mistakes", "per pull that reached the mechanic"], ["Rotation", "per minute alive, on the latest night's job only"], TREND]));
   // their top issues, raid day by raid day
   if (byDay.length > 1) {
     const reps = byDay.map(es => findGroup(es[0].day, es[0].group)), dayCounts = reps.map(x => x ? mistakeCounts(x, name) : {});
@@ -2770,10 +2810,10 @@ function acrossNights(app, name) {
       const m = sum(rep.pulls.filter(q => q.players.includes(name)).map(q => Math.min(q.dur, q.wipe ? q.wipe.t + 2 : q.dur) / 60));
       return m ? es[0].mistakes / m : null; };   // mistakes are per player, repeated on each job entry
     app.append(el("div", { class: "grid" },
-      card("Mistakes per pull", info("Counted until each pull was lost. The dashed line divides the same mistakes by the minutes they spent in pulls (up to where each pull was lost), so longer pulls as the groups progress do not read as more mistakes." + STRATEGY_NOTE),
+      card("Mistakes per pull", info(["Their mistakes per pull, until each pull was lost.", PER_MINUTE, STRATEGY_LINES]),
         lineChart(pts(es => es[0].mrate), { yFmt: v => v.toFixed(2), name: "per pull", dated: true, extra: [{ points: pts(perMin), name: "per minute", cls: "x-min", color: "#9b6cf2" }] }),
         () => tableOf(["Day", "Mistakes per pull", "Per minute in pulls"], byDay.map(es => [`${dayName(es[0].day)} ${es[0].group}`, es[0].mrate.toFixed(2), perMin(es) != null ? perMin(es).toFixed(3) : "–"]))),
-      card("Wipes caused", info("Share of pulls." + STRATEGY_NOTE), lineChart(pts(es => es[0].wrate), { yFmt: v => pct(v), dated: true, yMax: Math.max(0.4, ...byDay.map(es => es[0].wrate)) }), () => tableOf(["Day", "Wipes"], byDay.map(es => [`${dayName(es[0].day)} ${es[0].group}`, pct(es[0].wrate)]))),
+      card("Wipes caused", info(["Share of their pulls lost to a mistake of theirs.", STRATEGY_LINES]), lineChart(pts(es => es[0].wrate), { yFmt: v => pct(v), dated: true, yMax: Math.max(0.4, ...byDay.map(es => es[0].wrate)) }), () => tableOf(["Day", "Wipes"], byDay.map(es => [`${dayName(es[0].day)} ${es[0].group}`, pct(es[0].wrate)]))),
     ));
   }
   // a row per night and job: each links to that night's page
@@ -2838,7 +2878,9 @@ function playersPage() {
     .sort((a, c) => c.last.r.day.localeCompare(a.last.r.day) || a.name.localeCompare(c.name));
   const app = document.getElementById("app");
   const find = el("input", { type: "search", class: "filter", placeholder: "Find a player", "aria-label": "Find a player", autocomplete: "off" });
-  app.append(heading("h1", "Players", "Mistakes and wipes per pull count each mistake in full or the player's share of it, as on the scorecard. The arrow after the mistakes' dot compares their latest night with their earlier ones: ▲ more, ▼ fewer (20% and 0.05 per pull or more apart), ▸ about the same. Jobs · vs Clears: every job they played, most played first, with its rDPS over 0:00–2:00 (the best quarter of their clean pulls) against clearers on the job, from the latest night they played it with a clean pull; a job without clears (Bard) against our other players on it instead (its entry says so on hover); * one or two to compare with; – no clean pull on the job. The column sorts by their most played job with a value. Every header sorts its column."),
+  app.append(heading("h1", "Players", ["Every player over all raid days, jobs by most played.", ["vs Clears", `${VS_CLEARS}; the latest night that has any`],
+      ["Bard", "against our other Bards, as no clear has one"], ["* and –", "only 1–2 to compare with; no clean pull"],
+      ["▲ ▼ ▸", "more, fewer or as many mistakes on the latest night as before"]]),
     el("p", { class: "lede" }, `${rows.length} players over ${days().length} raid days, the most recent first, counting their P1 (Athena) pulls. Pick one for their summary over all raid days.`),
     el("p", {}, find));
   const trs = rows.map(x => { const tr = linkRow([x.name, dpsCell(x.dps), String(x.ns.length), x.pulls ? num(x.pulls) : "–",
@@ -3020,9 +3062,11 @@ async function adminPage() {
     || [...box.querySelectorAll("input[type=text], input[type=number]")].some(i => i.value !== i.defaultValue) || box.querySelector("input[type=checkbox]:checked");
   const act = fn => async () => { try { await fn(); } catch (e) { alert(e.message); return; } reportsBox.replaceChildren(); draw(); };
   const waitingNote = el("div");   // logins waiting for approval, at the top where they are seen
-  app.append(waitingNote, el("h2", {}, "Reports"), el("p", { class: "lede" }, "The reports on the site. The worker builds what this list asks for within a minute and uploads it once its players' rotation ceilings are done, a few minutes later (the row says building until then); a live report is checked for new pulls every 3 minutes until its watch ends (12 hours at most)."),
+  app.append(waitingNote, heading("h2", "Reports", ["The reports on the site. The list says what the worker builds.", ["New reports", "started within a minute, on the site a few minutes later; until then the row says building"],
+      ["Live", "checked for new pulls every 3 minutes until the watch ends, 12 hours at most"]]),
     adminTabs([["The list", reportsBox], ["Find a raid day's reports on FFLogs", findBox(act)]]),
-    el("h2", { id: "accounts" }, "Accounts"), people, el("h2", {}, "Audit log"), auditBox());
+    el("h2", { id: "accounts" }, "Accounts"), people, heading("h2", "Audit log", ["What people and the worker did: logins, accounts and roles, the report list, FFLogs searches and builds.",
+      ["Staff passphrase", "logins with it show as its shared account, not who it was"]]), auditBox());
   let lastBuilt = null;
   async function draw() {
     if (location.hash !== "#/admin") return;
@@ -3220,8 +3264,7 @@ function auditBox() {
   }
   more.addEventListener("click", () => load(false)); again.addEventListener("click", () => load(true));
   load(true);
-  return el("div", {}, el("p", { class: "lede" }, "Logins, accounts and their roles, changes to the report list, FFLogs searches, and what the worker and the command line built. Logins with the staff passphrase show as its shared account, not who it was."),
-    el("p", {}, again), el("div", { class: "table-wrap" }, el("table", { class: "admin" },
+  return el("div", {}, el("p", {}, again), el("div", { class: "table-wrap" }, el("table", { class: "admin" },
       el("thead", {}, el("tr", {}, ["When", "Who", "What", "Target", "Details"].map(h => el("th", {}, h)))), body)), msg, el("p", {}, more));
 }
 function header() {   // the header's account button and admin link
