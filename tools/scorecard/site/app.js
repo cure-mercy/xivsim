@@ -229,7 +229,7 @@ function hover(node, title, rows) {
 function help(text) {
   const lines = [].concat(text).filter(Boolean), points = lines.filter(Array.isArray), at = lines.findIndex(Array.isArray), said = lines.map(l => Array.isArray(l) ? l.join(": ") : l).join(" ");
   const body = () => points.length ? [...lines.slice(0, at).map(l => el("p", {}, l)),
-    el("dl", {}, points.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])), ...lines.slice(at).filter(l => !Array.isArray(l)).map(l => el("p", { class: "last" }, l))] : lines;
+    el("dl", {}, points.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])), ...lines.slice(at).filter(l => !Array.isArray(l)).map(l => el("p", { class: "last" }, l))] : [lines.join(" ")];
   const b = el("button", { type: "button", class: "help", "aria-label": "Explain" }, "?", el("span", { class: "sr-only" }, said));
   const show = () => { const r = b.getBoundingClientRect(); const t = tip(); t.replaceChildren(el("div", { class: "t-text" }, body())); t.hidden = false;
     const w = t.offsetWidth, h = t.offsetHeight; t.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
