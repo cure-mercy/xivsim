@@ -435,21 +435,25 @@ links to the rotation at their GCD.
 nDPS = raw damage − what others' buffs added to it (`totalRDPSTaken`); rDPS = nDPS + what the player's own buffs and
 debuffs added to others' damage (`totalRDPSGiven`); aDPS = raw − only the single-target buffs received (Dance Partner,
 cards); cDPS = aDPS + the credit given. A player's own buffs on themselves count as their damage in all four. On the site:
-our players' pulls and the clears are rDPS, with tinctures taken out of both (ours: `fetch_pots` / `pot_gain`, the clears'
+our players' pulls and the clears are rDPS (the Rotations chart has both), with tinctures taken out of both (ours: `fetch_pots` / `pot_gain`, the clears'
 way); the optimizer's ceiling and the rotation pages' expected DPS are nDPS (no one's buffs, no credit given), labelled so;
 the ceiling becomes rDPS on player pages by adding each pull's `given`, and the best rotation's expected rDPS (the
-Rotations table and chart) adds the job's credit over the whole phase. Opener damage and damage by phase are nDPS.
+Rotations tables) adds the job's credit over the whole phase. Opener damage and damage by phase are nDPS.
 
 **The Rotations pages** (`#/rotations`, the Rotations link in the header) list the jobs the optimizer covers, grouped by
 role (melee, physical ranged, magical ranged) with job icons and ordered by expected rDPS:
 
-- **The chart** has two views, switched above it: 0:00-2:00 (the default) and the whole of P1 (next point). 0:00-2:00: a
-  box over our players' clean rDPS (whiskers to 1.5 times the box's width),
-  a tick at the job's ceiling with a band behind it, and a dot per clear player (`rdps_each`, each one's mean over their
+- **The chart** has two switches above it: nDPS (the default) or rDPS, and 0:00-2:00 (the default) or the whole of P1
+  (next point). Only nDPS has the ceiling (the user's call, 2026-12-14): the optimizer finds the most a job deals itself,
+  but an rDPS ceiling was that plus our players' median credit for buffs given, no maximum (a Dancer's credit ran from
+  2,138 at the median to 2,843), and the most a job's buffs can give depends on the whole party. rDPS is our players
+  against the clears, with the title to match. nDPS is for comparing within a job: Dancer's and Bard's buffs don't count in
+  it. Our pulls' nDPS is their rDPS less `given`, the clears' `ndps_each`. 0:00-2:00: a
+  box over our players' clean pulls (whiskers to 1.5 times the box's width),
+  a tick at the job's ceiling with a band behind it, and a dot per clear player (`rdps_each`, `ndps_each`, each one's mean over their
   kills). The ceiling and band come from the gear model (`tools/gear`; `ceiling.py` writes `tools/gear/.cache/bis_site.json`,
   which `scorecard.rotations()` adds as each job's `bis`): the rotation searched for 0:00-2:00 with the job's best-in-slot
-  gear, materia and food at the GCD where gear and rotation together do best over the phase, in nDPS, plus our median
-  credit for buffs given; the band one standard deviation either side from crit and direct-hit luck alone (the rotation's
+  gear, materia and food at the GCD where gear and rotation together do best over the phase, in nDPS; the band one standard deviation either side from crit and direct-hit luck alone (the rotation's
   hits one by one, at the set's rates; Reaper: ±427 on 13,577, 3.1%). A job without a `bis` entry keeps the older ceiling,
   the best of its rotations' own 0:00-2:00 searches at our players' median conversion, its band from the weakest to the
   strongest player's gear (each player's own ceiling over the median's at their GCD, players with 5+ clean pulls,
@@ -457,7 +461,7 @@ role (melee, physical ranged, magical ranged) with job icons and ordered by expe
   ceiling is an expected value (average crits, direct hits and procs), so single pulls beat it on luck: our best pulls
   reach 0.99-1.085 of their own ceiling, medians 0.87-0.98. Summoner's top clear sits ~3% over the band, whose top is our
   stronger Summoner's conversion (our two convert 21% apart): better gear than ours.
-- **The whole-P1 view** (`killsCard`), rDPS counted as FFLogs counts it, so that it can be set beside its statistics (the
+- **The whole-P1 view** (`killsCard`), counted as FFLogs counts it, so that it can be set beside its statistics (the
   user's aim, 2026-12-14): tinctures left in (the 0:00-2:00 view and the phases take them out), and per second Athena can
   be hit. FFLogs divides by the kill less its `damageDowntime` (44.2-44.3 s at Palladion, `AWAY_S`; checked on six of its
   ranked kills, within 0.4%, as it starts the clock ~1 s later). The page does the same with every whole-phase DPS on the
@@ -467,8 +471,7 @@ role (melee, physical ranged, magical ranged) with job icons and ordered by expe
   kill, filled without a death or Damage Down of theirs in it and hollow otherwise, a box over a job's clean ones from
   five on (`BOX_MIN`), and "no kill of ours yet" for a job without one; the clears' players over their whole kills, those
   who died left out (`pools.clears.whole` in `benchmark.json`); and the ceiling over 0:00-7:29, `bis_site.json`'s `full`
-  plus two tinctures (`full.pots`, `tools/gear/README.md`) and the credit for buffs given over the whole phase (as the
-  table's best rDPS adds it). Its band is crit and
+  plus two tinctures (`full.pots`, `tools/gear/README.md`), in nDPS only. Its band is crit and
   direct-hit luck alone: the procs of Monk, Bard, Dancer and Red Mage are not drawn over the whole phase, which would
   take hours. Kills run from 7:06 to 7:37 against the ceiling's 7:29, and one can end just after a burst or just before, so
   the DPS are not quite like for like. Jobs keep the 0:00-2:00 view's order.
