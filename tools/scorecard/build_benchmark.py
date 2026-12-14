@@ -388,10 +388,12 @@ def strategy_factors(kills, min_n=5):
 
 
 def echo_fill(jobs, echo_per, fields):
-    """For jobs with fewer than THIN players, add the Echo clears' players (damage fields divided by ECHO)."""
-    corrected = set()
+    """For jobs with fewer than THIN players, add all the Echo clears' players (damage fields divided by ECHO). Which jobs
+    those are is decided before any is added: until 2026-12-14 a job took Echo players only until it had THIN, so the order
+    the clears are listed in left some out."""
+    corrected, thin = set(), {j for _, j in echo_per if len(jobs.get(j, [])) < THIN}
     for (n, j), v in echo_per.items():
-        if len(jobs.get(j, [])) >= THIN: continue
+        if j not in thin: continue
         jobs[j].append({m: st.mean(x[m] for x in v) / (ECHO if m in ("rdps", "ndps", "given") else 1) for m in fields})
         corrected.add(j)
     return corrected
