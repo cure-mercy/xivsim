@@ -260,7 +260,7 @@ h3 .help{ width: 16px; height: 16px; margin-left: 6px; font-size: 10px; }
 /* opener card */
 .opener .summary{ margin: 0 0 8px; font-size: 14px; }
 .opener table{ width: 100%; }
-.opener .bad{ color: var(--div-neg); font-weight: 600; }
+.opener .bad, .legend .key-bad{ color: var(--div-neg); font-weight: 600; }
 .opener ul.diffs{ margin: 0 0 10px; padding-left: 18px; font-size: 13px; }
 .opener ul.diffs li{ margin: 2px 0; }
 
