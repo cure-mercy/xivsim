@@ -7,7 +7,8 @@
    than the API's 25 pages) for Savage Athena kills that took 5:30-7:50, the speed of a level 90 clear.
 2. Keeps the kills played at level 90 with capped gear, like ours: every player level 90, no ability that
    needs level 92 or higher, and the logging player's main stat 3,400-3,560. Level 100 runs and the many
-   lower-gear runs are dropped.
+   lower-gear runs are dropped, and so are our own groups' kills: our reports, and parties with four or more of
+   our players whoever uploaded them (needs site/data.json).
 3. Takes rDPS, nDPS and GCD uptime over 0:00-2:00 for each player still alive at 2:00, removes the damage
    gained from tinctures (Medicated: +10.57% damage for DPS and healers, +10.42% for tanks, over its window),
    and averages per distinct player, then per job, over every clear without The Echo. A kill uploaded more than once
@@ -102,7 +103,7 @@ def scan(since, until):
             b = datetime.datetime(d.year, d.month, 16) if half == 1 else datetime.datetime(d.year + (d.month == 12), d.month % 12 + 1, 1)
             if b.date() <= since or a.date() > until: continue
             key = f"scan_{a:%Y%m%d}"
-            done = a.date() < datetime.date.today() - datetime.timedelta(days=2)   # recent slices are rescanned
+            done = b.date() < datetime.date.today() - datetime.timedelta(days=2)   # a slice is kept once it is over
             span = (calendar.timegm(a.timetuple()) * 1000, calendar.timegm(b.timetuple()) * 1000)
             if span[0] < DT_START_TS * 1000 < span[1]:   # the slice with the 7.0 release: list only from the release
                 key, span = f"scan_{a:%Y%m%d}_dt", (DT_START_TS * 1000, span[1])
@@ -152,6 +153,24 @@ def kill_tables(k):
 PULL_PACE = (300, 750)        # seconds a whole kill would take at the pull's pace: groups above level 90 kill in 2-4 minutes
 PULL_WINDOWS = [w for w in WINDOWS if w[2] <= WINDOW]   # the phases such a pull covers
 OURS_IN_PARTY = 4             # a party with this many of our players is one of our groups', whoever uploaded it
+
+
+def our_groups():
+    """(our reports' codes, {(name, world)} of everyone in them), from the site's data: our own kills are no benchmark."""
+    f = HERE / "site" / "data.json"
+    if not f.exists(): raise SystemExit(f"{f} is missing: without it our own groups' kills would count as other groups'")
+    site = json.loads(f.read_text(encoding="utf-8"))["reports"]
+    return set(site), {(x["name"], x["world"]) for r in site.values() for x in r.get("roster", [])}
+
+
+def ours_in(k, our_players):
+    """How many of our players (our_groups) are in a kill's party, whoever uploaded it."""
+    def party():
+        r = fflogs.gql("query($c:String!,$f:[Int]!){reportData{report(code:$c){fights(fightIDs:$f){friendlyPlayers} masterData{actors(type:\"Player\"){id name server}}}}}",
+                       {"c": k["code"], "f": [k["fight"]]})["reportData"]["report"]
+        there = set(r["fights"][0]["friendlyPlayers"] or [])
+        return [[a["name"], a["server"]] for a in r["masterData"]["actors"] if a["id"] in there]
+    return sum(tuple(x) in our_players for x in cached(f"party_{k['code']}_{k['fight']}", party))
 
 
 def scan_pulls(since, until):
@@ -691,11 +710,10 @@ def main():
                     "(KIT_CHANGES), from the change to --until, and recompute everything (needs site/data.json, to leave our own groups out)")
     a = ap.parse_args()
     if a.pulls:
-        res, site = json.loads(Path(a.out).read_text()), json.loads((HERE / "site" / "data.json").read_text(encoding="utf-8"))["reports"]
-        roster, found = {(x["name"], x["world"]) for r in site.values() for x in r.get("roster", [])}, []
+        res, (codes, roster), found = json.loads(Path(a.out).read_text()), our_groups(), []
         reports = scan_pulls(min(datetime.date.fromisoformat(d) for d, _ in KIT_CHANGES.values()), datetime.date.fromisoformat(a.until))
         for j in KIT_CHANGES:
-            rows = outside_pulls(j, reports, set(site), roster); found += rows
+            rows = outside_pulls(j, reports, codes, roster); found += rows
             print(f"{j}: {len(rows)} pulls of {len({r['player'] for r in rows})} players", file=sys.stderr)
         res = build(listed(res), found)
         Path(a.out).write_text(json.dumps(res, indent=1)); return
@@ -725,11 +743,16 @@ def main():
         Path(a.out).write_text(json.dumps(res, indent=1))
         print(json.dumps(res["hp_checkpoints"], indent=1)); return
     since, until = max(datetime.date.fromisoformat(a.since), DT_START), datetime.date.fromisoformat(a.until)
-    cand = scan(since, until)
+    codes, roster = our_groups()
+    cand = [k for k in scan(since, until) if k["code"] not in codes]
     print(f"{len(cand)} kills at level 90 speed; checking level and gear", file=sys.stderr)
     kept = [k for k in cand if eligible(k)]
     archived = sum(1 for k in cand if cached(f"check_{k['code']}_{k['fight']}", lambda: {}).get("archived"))
     print(f"{len(kept)} kept ({archived} archived, unreadable)", file=sys.stderr)
+    own = {(k["code"], k["fight"]): n for k in kept if (n := ours_in(k, roster))}
+    kept = [k for k in kept if own.get((k["code"], k["fight"]), 0) < OURS_IN_PARTY]
+    print(f"{sum(n >= OURS_IN_PARTY for n in own.values())} of our own groups' kills left out; others with some of our players in them: "
+          f"{ {k: n for k, n in own.items() if n < OURS_IN_PARTY} or 'none'}", file=sys.stderr)
     kills = kept
     if a.add:   # merge with the kills already in the benchmark
         old = [k for k in listed(json.loads(Path(a.out).read_text())) if k["day"] > DT_START.isoformat() or k.get("ts", 0) >= DT_START_TS * 1000]

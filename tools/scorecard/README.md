@@ -1011,7 +1011,8 @@ python tools/scorecard/build_benchmark.py --pulls                # other groups'
 python tools/scorecard/build_benchmark.py --add --since 2024-06-28 --until 2024-12-31   # add a period's clears
 ```
 
-`--since` is never earlier than 28 June 2024. Clears in archived reports count only after `fflogs.py --login`.
+The search leaves our own groups' kills out (our reports, and parties with four or more of our players, whoever uploaded
+them), so it needs `site/data.json`. `--since` is never earlier than 28 June 2024. Clears in archived reports count only after `fflogs.py --login`.
 
 A full rebuild reads several thousand report pages and can use an hour or more of the API's hourly budget; it
 waits out the rate limit by itself and caches its progress in `.cache/benchmark/`, so it can be stopped and
