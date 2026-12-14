@@ -648,9 +648,12 @@ damaging oGCDs, raid buffs and the other oGCDs planned into openers (`OPENER_ALS
 Lightspeed, Swiftcast, Infuriate, Enshroud, Hypercharge and the like). Potions, Sprint, mitigation, movement, True North
 and Lucid Dreaming are left out. A hard cast is timed from its begun cast, an instant (Swiftcast, Lightspeed, Dualcast,
 procs) from the cast itself. Clears' openers run from before the pull to 0:22; openers within a few casts of each
-other count as one variant. The reference is the variant most clears play, unless another one played by at least three
-clears clearly does more opener damage: its median ahead by more than 1.5 standard errors of the difference. Within one
-opener, gear and crits spread players by about 1,000 nDPS, more than most openers differ, so the highest median alone
+other count as one variant. Players count, not clears (since 2026-12-14: one player has up to 10 of a job's clears, and
+seven of one Reaper's had made the weakest opener the reference): the reference is the variant most players play; of those
+with as many, one seen in two clears or more before a single pull, then the one with more damage, a player's clears at
+their median. Where no two players share one (about half the jobs) that is the strongest repeated opener, and the card
+says so. Another one played by at least three players takes its place if it clearly does more opener damage: its median
+ahead by more than 1.5 standard errors of the difference. Within one opener, gear and crits spread players by about 1,000 nDPS, more than most openers differ, so the highest median alone
 would chase noise. Echo clears count with their damage divided by 1.2.
 
 Compared is what matters, not the order:
@@ -675,9 +678,10 @@ right away, in 98% of our pulls), which none of the 12 WHM clears (2025-03 to 20
 The card lists the flagged differences and shows the reference opener next to their usual one (red: a skill the other
 doesn't have); its table view has the per-skill counts and first casts. Dancer steps count as one step, since they come
 in a random order. Opener damage is nDPS over 0:00-0:20 (tinctures removed), from pulls the player was alive through,
-against the clears playing the reference opener and against all clears on the job. The card's title carries the same colour dot as the opener tile, from the latter: green from −5%, yellow from −12%,
+against the clear players of the reference opener and against all clear players on the job, each at their median. The card's title carries the same colour dot as the opener tile, from the latter: green from −5%, yellow from −12%,
 red below. For the latter, clears with The
-Echo are left out; a job with fewer than three other samples includes them, damage divided by 1.2, and the card says so.
+Echo are left out; a job with fewer than three other clear players includes them, damage divided by 1.2, and the card says so, as it
+does where that still leaves fewer than three (Machinist, Pictomancer).
 
 ### Abilities
 

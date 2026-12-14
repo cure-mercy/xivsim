@@ -862,12 +862,14 @@ def analyse(group, data, bench):
     rotation = checks.report(data, lives)
     ceil = ceilings()
     night_ceil = lambda job, name: ceiling_for(ceil, job, name, data["code"])
-    # opener damage (first OPENER_S seconds, alive throughout) against the clears' median on the job, or our other
+    # opener damage (first OPENER_S seconds, alive throughout, tincture taken out) against the clears' median on the job, or our other
     # players' when a kit change leaves too few clears (checks.KIT_CHANGES)
     odps, oref = collections.defaultdict(list), checks.clear_opener_dps()
     for (row, down, until), f in zip(lives, data["fights"]):
         for y in data.get("otables", {}).get(str(f["id"]), []):
-            if not any(s < OPENER_S for s, e, share, _ in down.get(y["name"], []) if share == 1.0): odps[(y["name"], y["job"])].append(y["ndps"])
+            if not any(s < OPENER_S for s, e, share, _ in down.get(y["name"], []) if share == 1.0):
+                act, med = A.get(str(f["id"])), data.get("medicated", {}).get(str(f["id"]), {})
+                odps[(y["name"], y["job"])].append(y["ndps"] - (tincture_dps(act, med.get(y["name"]), y["name"], 0, OPENER_S) if act else 0))
     for key, rot in rotation.items():
         if rot.get("opener") and odps.get(key) and rot["opener"]["source"] == "groups":   # kit change: our other players
             others = [o["dmg"] for o in checks.group_openers(key[1]) if o["who"] != key[0] and o["dmg"]]
@@ -878,7 +880,7 @@ def analyse(group, data, bench):
         elif rot.get("opener") and odps.get(key) and key[1] in oref:
             ref = oref[key[1]]
             rot["opener"]["dmg"] = dict(ndps=round(st.median(odps[key])), clears=round(ref["ndps"]), n=len(odps[key]),
-                                        vs=round(st.median(odps[key]) / ref["ndps"] - 1, 3), echo_corrected=ref["echo_corrected"])
+                                        vs=round(st.median(odps[key]) / ref["ndps"] - 1, 3), echo_corrected=ref["echo_corrected"], clear_players=ref["players"])
         best = (rot.get("opener") or {}).get("best_dmg")   # the players of the reference opener
         if best and rot["opener"].get("dmg"): rot["opener"]["dmg"].update(best=best, vs_best=round(st.median(odps[key]) / best - 1, 3))
     played = {}                                  # (pull, player) -> job

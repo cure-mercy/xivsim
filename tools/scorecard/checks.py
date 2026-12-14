@@ -666,8 +666,8 @@ ECHO = 1.20                  # The Echo: a flat +20% damage
 
 @functools.lru_cache(maxsize=None)
 def clear_openers(job):
-    """The clears' openers on the job (players alive past OPENER_END): [dict(seq, dmg)], dmg their opener nDPS (first
-    20 s, tincture removed; Echo clears divided by ECHO), None when unknown."""
+    """The clears' openers on the job (players alive past OPENER_END): [dict(seq, dmg, who)], one per clear, dmg their
+    opener nDPS (first 20 s, tincture removed; Echo clears divided by ECHO), None when unknown."""
     prof, out = profile(job), []
     for k in json.loads((HERE / "benchmark.json").read_text())["kills"]:
         p = B.kill_acts(k)
@@ -677,7 +677,7 @@ def clear_openers(job):
         for sid, (name, j) in p["players"].items():
             if j != job or deaths.get(name, 1e9) <= OPENER_END: continue
             seq = opener_seq(p, int(sid), prof)
-            if seq and k["day"] > KIT_CHANGES.get(job, ("",))[0]: out.append(dict(seq=seq, dmg=dmg.get(name)))
+            if seq and k["day"] > KIT_CHANGES.get(job, ("",))[0]: out.append(dict(seq=seq, dmg=dmg.get(name), who=name))
     return out
 
 
@@ -694,10 +694,10 @@ OUR_CODES = None              # our reports, for references from our own groups;
 def group_openers(job):
     """Our groups' openers on the job: one entry per player over all our reports, like one clear player each (so a
     regular on the job does not outweigh the others): their usual opener to OPENER_END over pulls they were alive through
-    to OPENER_LATE, and their median opener nDPS over pulls without The Echo they were alive through to OPENER_S.
-    Returns [dict(seq, dmg, who)]."""
+    to OPENER_LATE, and their median opener nDPS (tincture removed) over pulls without The Echo they were alive through
+    to OPENER_S. Returns [dict(seq, dmg, who)]."""
     import acts, fflogs
-    from scorecard import OPENER_S
+    from scorecard import OPENER_S, tincture_dps
     codes = OUR_CODES if OUR_CODES is not None else list(json.loads((HERE / "site" / "data.json").read_text(encoding="utf-8"))["reports"])
     prof, seqs, dmg = profile(job), collections.defaultdict(list), collections.defaultdict(list)
     for code in codes:
@@ -720,7 +720,7 @@ def group_openers(job):
                     if sq: seqs[name].append(sq)
             if f["id"] not in data.get("echo_pulls", []):
                 for y in data.get("otables", {}).get(str(f["id"]), []):
-                    if y["job"] == job and died.get(y["name"], 1e9) > OPENER_S: dmg[y["name"]].append(y["ndps"])
+                    if y["job"] == job and died.get(y["name"], 1e9) > OPENER_S: dmg[y["name"]].append(y["ndps"] - tincture_dps(p, data.get("medicated", {}).get(str(f["id"]), {}).get(y["name"]), y["name"], 0, OPENER_S))
     out = []
     for name, sq in seqs.items():
         sq = [[x for x in q if x[0] <= OPENER_END] for q in sq]           # to 0:22, like the clears' openers
@@ -736,50 +736,61 @@ def opener_source(job):
 @functools.lru_cache(maxsize=None)
 def opener_ref(job, exclude=None):
     """The best opener the clears play on the job. Variants are openers within a few edits of each other; the one most
-    clears play is the reference unless another (played by at least three) does clearly more opener damage: its median
-    ahead by more than 1.5 standard errors of the difference, as the spread between players of one opener (gear, crits)
-    is larger than most differences between openers. Returned as the variant's most typical sequence, the casts per
-    skill in it, each skill's median first cast, and the damage of the clears that play it."""
+    players play is the reference (of those with as many, one seen in two clears or more before a single pull, then the
+    one with more damage) unless another (played by at least three) does clearly more opener damage: its median ahead by more than 1.5 standard errors of the difference, as the
+    spread between players of one opener (gear, crits) is larger than most differences between openers. Players count,
+    not clears (2026-12-14): one player's eight clears had made theirs the Reapers' reference. A player's clears of one
+    variant count together, at their median. Returned as the variant's most typical sequence, the casts per skill in it,
+    each skill's median first cast, and the damage of the players that play it."""
     ops = clear_openers(job) if opener_source(job) == "clears" else [o for o in group_openers(job) if o["who"] != exclude]
     if len(ops) < 3: return None
     names = [[n for _, n, _ in o["seq"]] for o in ops]
     near = lambda i: max(2, len(names[i]) // 6)
     groups = [[k for k in range(len(ops)) if distance(names[i], names[k]) <= near(i)] for i in range(len(ops))]
+    def per_player(pairs):      # [(opener, value)] -> each player's median
+        by = collections.defaultdict(list)
+        for k, x in pairs: by[ops[k]["who"]].append(x)
+        return [st.median(x) for x in by.values()]
+    players = lambda g: len({ops[k]["who"] for k in g})
     def dmg_of(g):
-        d = [ops[k]["dmg"] for k in g if ops[k]["dmg"]]
+        d = per_player((k, ops[k]["dmg"]) for k in g if ops[k]["dmg"])
         return (st.median(d), st.pstdev(d) / len(d) ** 0.5) if len(d) >= 2 else (None, None)
-    v = max(range(len(ops)), key=lambda i: (len(groups[i]), dmg_of(groups[i])[0] or 0))
+    hit = lambda g: st.median(per_player((k, ops[k]["dmg"] or 0) for k in g))
+    v = max(range(len(ops)), key=lambda i: (players(groups[i]), len(groups[i]) > 1, hit(groups[i]), len(groups[i])))
     basis, (m0, e0) = "played", dmg_of(groups[v])
     if m0 is not None:
-        ahead = [(len(groups[i]), m, i) for i in range(len(ops)) if len(groups[i]) >= 3 for m, e in [dmg_of(groups[i])]
+        ahead = [(players(groups[i]), m, i) for i in range(len(ops)) if players(groups[i]) >= 3 for m, e in [dmg_of(groups[i])]
                  if m is not None and m - m0 > 1.5 * (e * e + e0 * e0) ** 0.5]
         if ahead: v, basis = max(ahead)[2], "damage"
     group = groups[v]
-    centre = min(group, key=lambda i: sum(distance(names[i], names[k]) for k in group))
+    centre = min(group, key=lambda i: sum(per_player((k, distance(names[i], names[k])) for k in group)))
     seq = ops[centre]["seq"]
     times = collections.defaultdict(list)      # first cast of each skill, over the variant's clears
     for k in group:
         first = {}
         for t, n, g in ops[k]["seq"]: first.setdefault(n, t)
-        for n, t in first.items(): times[n].append(t)
-    dmg = [ops[k]["dmg"] for k in group if ops[k]["dmg"]]
+        for n, t in first.items(): times[n].append((k, t))
+    dmg, every = (per_player((k, ops[k]["dmg"]) for k in g if ops[k]["dmg"]) for g in (group, range(len(ops))))
     return dict(steps=[dict(t=t, name=n, gcd=g) for t, n, g in seq], counts=dict(collections.Counter(n for _, n, _ in seq)),
-                first={n: round(st.median(v2), 2) for n, v2 in times.items()}, gcd={n: g for _, n, g in seq},
-                dmg=round(st.median(dmg)) if dmg else None, clears=len(group), all=len(ops), basis=basis,
-                all_dmg=round(st.median([o["dmg"] for o in ops if o["dmg"]])) if any(o["dmg"] for o in ops) else None)
+                first={n: round(st.median(per_player(v2)), 2) for n, v2 in times.items()}, gcd={n: g for _, n, g in seq},
+                dmg=round(st.median(dmg)) if dmg else None, clears=players(group), all=players(range(len(ops))), basis=basis,
+                all_dmg=round(st.median(every)) if every else None)
 
 
 @functools.lru_cache(maxsize=None)
 def clear_opener_dps():
-    """Median opener nDPS (first 20 s, tincture removed) per job over the clears without The Echo; a job with fewer than
-    three such samples also gets the Echo clears, their damage divided by 1.2 (then marked `echo_corrected`)."""
+    """Median opener nDPS (first 20 s, tincture removed) per job over the players of the clears without The Echo, each at
+    the median of their clears; a job with fewer than three such players also gets the Echo clears, their damage divided by 1.2 (then marked `echo_corrected`)."""
     clean, echo = collections.defaultdict(list), collections.defaultdict(list)
     for k in json.loads((HERE / "benchmark.json").read_text())["kills"]:
-        for x in B.kill_opener(k): (echo if B.has_echo(k) else clean)[x["job"]].append(x["ndps"])
+        for x in B.kill_opener(k): (echo if B.has_echo(k) else clean)[x["job"]].append((x["name"], x["ndps"]))
     out = {}
     for j in set(clean) | set(echo):
-        v = clean[j] if len(clean[j]) >= 3 else clean[j] + [x / ECHO for x in echo[j]]
-        if len(v) >= 3: out[j] = dict(ndps=st.median(v), echo_corrected=len(clean[j]) < 3)
+        few = len({n for n, _ in clean[j]}) < B.THIN
+        v = clean[j] + [(n, x / ECHO) for n, x in echo[j]] if few else clean[j]
+        by = collections.defaultdict(list)
+        for n, x in v: by[n].append(x)
+        if len(v) >= 3: out[j] = dict(ndps=st.median(st.median(x) for x in by.values()), echo_corrected=few and bool(echo[j]), players=len(by))
     return out
 
 
