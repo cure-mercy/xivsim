@@ -1,6 +1,7 @@
 """Rebuilds benchmark.json: what other groups' players do over 0:00-2:00 of P12S P1, per job.
 
     python tools/scorecard/build_benchmark.py [--since 2025-01-01] [--until today] [--out benchmark.json]
+    python tools/scorecard/build_benchmark.py --pulls        (a job whose kit changed after its clears: KIT_CHANGES)
 
 1. Scans every Anabaseios report in the date range (half-month slices, split further when a slice has more
    than the API's 25 pages) for Savage Athena kills that took 5:30-7:50, the speed of a level 90 clear.
@@ -21,7 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import acts, fflogs
-from scorecard import POT, ROLE, ROLES, P1, SAVAGE, AWAY_S, LAST_PHASE_S, WINDOWS
+from scorecard import DD, POT, ROLE, ROLES, P1, SAVAGE, AWAY_S, LAST_PHASE_S, WINDOW, WINDOWS, best_quarter
 
 HERE = Path(__file__).resolve().parent
 CACHE = fflogs.CACHE / "benchmark"
@@ -38,6 +39,14 @@ CHECKPOINTS = [("Paradeigma II", 55.4), ("Superchain I", 112.4), ("Paradeigma II
 INVULN = {"Hallowed Ground", "Holmgang", "Living Dead", "Superbolide"}
 ECHO, THIN = 1.20, 3          # The Echo: a flat +20% damage; a job with fewer clear players than THIN without it also gets
                                # its Echo clears, their damage divided by ECHO (marked echo_corrected)
+# Jobs whose kit at level 90 changed after some of the clears: {job: (the patch day, what changed)}. A clear played up to
+# that day can't be compared with the job as it is now, so its player on the job counts for none of the job's figures (they
+# stay in the party's, and in the role's uptime, which the change does not touch). What our players are compared with
+# while fewer than THIN are left: checks.py, source().
+# Patch 7.4 (the site's dates are UTC days; the last Athena pull logged before its maintenance is of 15 December 2025, the
+# first after it of 17 December) grants White Mages full Lilies and a Blood Lily in bloom at the start of a duty.
+KIT_CHANGES = {"WhiteMage": ("2025-12-16", "Since patch 7.4 (16 December 2025) White Mage starts a duty with full Lilies and a Blood Lily, a free Afflatus Misery "
+                             "at the pull that none of the job's clears has")}
 LEVEL92 = ["High Thunder", "High Thunder II", "Flare Star", "Solar Bahamut", "Sunflare", "Lux Solaris", "Necrotize", "Vice of Thorns",
            "Grand Impact", "Prefulgence", "Star Prism", "Rainbow Drip", "Ouroboros", "Leaping Opo", "Rising Raptor", "Pouncing Coeurl",
            "Fire's Reply", "Wind's Reply", "Elixir Burst", "Rise of the Dragon", "Lance Barrage", "Spiral Blow", "Starcross", "Kunai's Bane",
@@ -48,6 +57,11 @@ LEVEL92 = ["High Thunder", "High Thunder II", "Flare Star", "Solar Bahamut", "Su
            "Noble Blood", "Lion Heart", "Fated Brand", "Glare IV", "Divine Caress", "Seraphism", "Concitation", "Accession", "Manifestation",
            "Baneful Impaction", "Oracle", "Sun Sign", "Helios Conjunction", "Philosophia", "Eukrasian Dyskrasia", "Psyche"]
 # (Drakesbane, Supplication, Sepulchre and Blazing Shot were moved below level 90 in 7.0, so they prove nothing.)
+
+
+def same_kit(job, day):
+    """Whether a kill of that day was played with the job's kit as it is now (KIT_CHANGES)."""
+    return job not in KIT_CHANGES or day > KIT_CHANGES[job][0]
 
 
 def cached(name, fn):
@@ -131,6 +145,143 @@ def kill_tables(k):
         deaths = fflogs.tables(k["code"], [(s, s + 120000)], "Deaths")[0]
         return dict(start=s, t120=t120["entries"], t38=t38["entries"], pots=pots.get("auras", []), deaths=deaths.get("entries", []))
     return cached(f"kill_{k['code']}_{k['fight']}", get)
+
+
+# ---------- pulls of other groups, for a job whose kit changed after its clears ----------
+# 0:00-2:00 of a wipe says as much about a job as 0:00-2:00 of a clear, and there are far more of them: while fewer than
+# THIN players of such a job have cleared since the change, its 0:00-2:00 figures come from other groups' pulls.
+PULL_PACE = (300, 750)        # seconds a whole kill would take at the pull's pace: groups above level 90 kill in 2-4 minutes
+PULL_WINDOWS = [w for w in WINDOWS if w[2] <= WINDOW]   # the phases such a pull covers
+OURS_IN_PARTY = 4             # a party with this many of our players is one of our groups', whoever uploaded it
+
+
+def scan_pulls(since, until):
+    """Every report in the zone with Savage Athena pulls, wipes included: {code: {startTime, fights}}; in slices of five
+    days, each cached once it is over (about 130 points of API budget a slice)."""
+    q = '''query($s:Float,$e:Float,$p:Int){reportData{reports(zoneID:%d,startTime:$s,endTime:$e,limit:25,page:$p){has_more_pages
+           data{code startTime fights(encounterID:%d,difficulty:%d){id startTime endTime kill bossPercentage friendlyPlayers}}}}}''' % (ZONE, P1, SAVAGE)
+    ms = lambda d: calendar.timegm(d.timetuple()) * 1000
+    def listing(a, b):
+        rows, page = [], 1
+        while True:
+            r = gql_or_archived(q, {"s": ms(a), "e": ms(b), "p": page})["reportData"]["reports"]
+            rows += [x for x in r["data"] if x["fights"]]
+            if not r["has_more_pages"]: return rows
+            page += 1
+    out, step, a = {}, datetime.timedelta(days=5), since
+    while a < until:
+        b = a + step
+        done = b < datetime.date.today() - datetime.timedelta(days=2)
+        rows = cached(f"pulls_{a:%Y%m%d}", lambda: listing(a, b)) if done else listing(a, b)
+        out.update({x["code"]: x for x in rows}); a = b
+    return out
+
+
+def pull_candidates(report):
+    """[(fight, its length in s)] of a report's pulls that lasted to 2:00 at the pace of a level 90 group."""
+    out = []
+    for f in report["fights"]:
+        dur, done = (f["endTime"] - f["startTime"]) / 1000, 100 - (f["bossPercentage"] or 0)
+        if dur >= WINDOW and done > 0 and PULL_PACE[0] <= dur / done * 100 <= PULL_PACE[1]: out.append((f, dur))
+    return out
+
+
+def outside_pulls(job, reports, ours, our_players):
+    """[dict(code, fight, dur, day, kill, job, player, actor)]: other groups' pulls through 2:00 with the job in them, on
+    the same conditions as the clears (level 90, capped gear, no Echo), the player without a death or Damage Down until
+    then. player: a number of their own, the same over all their nights; actor: their id in the report. A night uploaded twice counts once.
+    reports: scan_pulls'; ours: our reports' codes; our_players: {(name, world)}."""
+    fx = "ability.name IN (" + ",".join('"' + n + '"' for n in LEVEL92) + ")"
+    q = '''query($c:String!,$f:[Int]!,$fx:String){reportData{report(code:$c){masterData{actors(type:"Player"){id name server subType}}
+           dt:events(fightIDs:$f,dataType:Casts,hostilityType:Friendlies,filterExpression:$fx,limit:100){data}
+           ci:events(fightIDs:$f,dataType:CombatantInfo,limit:10000){data}}}}'''
+    def check(code, ids):
+        r = gql_or_archived(q, {"c": code, "f": ids, "fx": fx})["reportData"]["report"]
+        info = collections.defaultdict(lambda: dict(levels=set(), main=None))
+        for e in r["ci"]["data"]:
+            i = info[str(e["fight"])]; i["levels"].add(e.get("level"))
+            if i["main"] is None and "strength" in e: i["main"] = max(e["strength"], e["dexterity"], e["intelligence"], e["mind"])
+        return dict(actors=r["masterData"]["actors"], level92=sorted({e["fight"] for e in r["dt"]["data"]}),
+                    info={k: dict(levels=sorted(v["levels"], key=str), main=v["main"]) for k, v in info.items()})
+    rows, seen, people = [], collections.defaultdict(list), {}
+    for code, rep in sorted(reports.items(), key=lambda x: (x[1]["startTime"], x[0])):
+        day = datetime.datetime.fromtimestamp(rep["startTime"] / 1000, datetime.UTC).strftime("%Y-%m-%d")
+        cand = pull_candidates(rep) if code not in ours and same_kit(job, day) else []
+        if not cand: continue
+        try: c = cached(f"pullcheck_{code}", lambda: check(code, [f["id"] for f, _ in cand]))
+        except Archived: continue
+        who = {a["id"]: a for a in c["actors"]}
+        good = []
+        for f, dur in cand:
+            i, party = c["info"].get(str(f["id"]), {}), [who[x] for x in f["friendlyPlayers"] if x in who]
+            if i.get("levels") != [90] or f["id"] in c["level92"] or not i["main"] or not MAIN_STAT[0] <= i["main"] <= MAIN_STAT[1]: continue
+            if sum((a["name"], a["server"]) in our_players for a in party) >= OURS_IN_PARTY: continue
+            good += [(f, dur, a) for a in party if a["subType"] == job and (a["name"], a["server"]) not in our_players]
+        if not good: continue
+        d = pull_tables(code, [f for f, _, _ in good])
+        for f, dur, a in good:
+            t = d[str(f["id"])]
+            if t["echo"] or a["id"] in t["hurt"]: continue
+            at, key = rep["startTime"] + f["startTime"], (a["name"], a["server"])
+            if any(abs(at - x) <= 10000 for x in seen[key]): continue
+            seen[key].append(at)
+            rows.append(dict(code=code, fight=f["id"], dur=round(dur, 1), day=day, kill=bool(f["kill"]), job=job, player=people.setdefault(key, len(people) + 1), actor=a["id"]))
+    return rows
+
+
+def pull_tables(code, fights):
+    """{fight id: dict(start, echo, invuln=they skipped Paradeigma I's movement (as invuln_strategy), hurt=[ids of who died or
+    got a Damage Down before 2:00], t120, t38, wins=[each of PULL_WINDOWS' entries], pots={actor id: [[from, to], ...]} in
+    s)} of pulls of another group's report."""
+    def get():
+        fs = sorted({f["id"]: f for f in fights}.values(), key=lambda f: f["startTime"])
+        span = (fs[0]["startTime"] - 30000, fs[-1]["endTime"])
+        bad = fflogs.events(code, fs, "Deaths") + [x for x in fflogs.events(code, fs, "Debuffs", filter=f"ability.id={DD}") if x["type"] in ("applydebuff", "refreshdebuff")]
+        inv = fflogs.events(code, fs, "Casts", filter="ability.name IN (" + ",".join(f'"{n}"' for n in sorted(INVULN)) + ")")
+        bands = lambda t, ok: [(a, b["startTime"], b["endTime"]) for a in t.get("auras", []) if ok(a) for b in a.get("bands", [])]
+        echo = bands(fflogs.tables(code, [span], "Buffs")[0], lambda a: "echo" in a["name"].lower())
+        pots = bands(fflogs.tables(code, [span], "Buffs", extra=",abilityID:1000049")[0], lambda a: a.get("type") in ROLE)
+        parts = [(0, WINDOW), (0, 38)] + [(a, b) for _, a, b in PULL_WINDOWS]
+        tabs = iter(fflogs.tables(code, [(f["startTime"] + int(a * 1000), f["startTime"] + int(b * 1000)) for f in fs for a, b in parts]))
+        out = {}
+        for f in fs:
+            s = f["startTime"]
+            t120, t38, *wins = [next(tabs)["entries"] for _ in parts]
+            mine = collections.defaultdict(list)
+            for a, x, y in pots:
+                if x < f["endTime"] and y > s: mine[str(a["id"])].append([(x - s) / 1000, (y - s) / 1000])
+            out[str(f["id"])] = dict(start=s, echo=any(x < f["endTime"] and y > s for _, x, y in echo), t120=t120, t38=t38, wins=wins, pots=mine,
+                                     invuln=any(x["type"] == "cast" and s <= x["timestamp"] < s + 60000 for x in inv),
+                                     hurt=sorted({x["targetID"] for x in bad if s <= x["timestamp"] <= s + WINDOW * 1000 and "targetID" in x}))
+        return out
+    return cached(f"pulltables_{code}", get)
+
+
+def pull_players(job, pulls, factors):
+    """Per player of outside_pulls on the job: dict(rdps, ndps, given, uptime over 0:00-2:00, phases={phase: dict(ndps,
+    uptime)}), tinctures taken out. The rDPS is measured as our players' is who are compared with it (their best quarter of a night's
+    pulls, the median over their nights), the rest is the mean over their pulls. factors: strategy_factors', for the first
+    phase of pulls that skipped Paradeigma I's movement, as in phases()."""
+    pulls, per = [k for k in pulls if k["job"] == job], collections.defaultdict(lambda: dict(nights=collections.defaultdict(list), rows=[], phases=collections.defaultdict(list)))
+    for code in {k["code"] for k in pulls}:      # (fetched again when this machine's cache hasn't got them)
+        if not (CACHE / f"pulltables_{code}.json").exists():
+            pull_tables(code, fflogs.gql("query($c:String!,$f:[Int]!){reportData{report(code:$c){fights(fightIDs:$f){id startTime endTime}}}}",
+                                         {"c": code, "f": [k["fight"] for k in pulls if k["code"] == code]})["reportData"]["report"]["fights"])
+    for k in pulls:
+        d = json.loads((CACHE / f"pulltables_{k['code']}.json").read_text())[str(k["fight"])]
+        row = lambda entries: next(y for y in entries if y["id"] == k["actor"])
+        under = lambda a, b: sum(max(0, min(y, b) - max(x, a)) for x, y in d["pots"].get(str(k["actor"]), []))
+        share, y = POT["tank" if ROLE[job] == "Tank" else "dps"], row(d["t120"])
+        gain = under(0, WINDOW) * row(d["t38"])["total"] / 38 * share / WINDOW       # as kill_players
+        o = per[k["player"]]
+        o["nights"][k["day"]].append(y["totalRDPS"] / WINDOW - gain)
+        o["rows"].append(dict(ndps=y["totalNDPS"] / WINDOW - gain, given=y.get("totalRDPSGiven", 0) / WINDOW, uptime=y["activeTime"] / (10 * WINDOW)))
+        for (w, a, b), entries in zip(PULL_WINDOWS, d["wins"]):
+            y, span, scale = row(entries), b - a, factors[ROLE[job]] if d["invuln"] and w == WINDOWS[0][0] else 1
+            o["phases"][w].append(dict(ndps=(y["totalNDPS"] / span - under(a, b) * (y["total"] / span) * share / span) * scale, uptime=y["activeTime"] / (10 * span)))
+    mean = lambda rows: {m: st.mean(r[m] for r in rows) for m in rows[0]}
+    return [dict(mean(o["rows"]), rdps=st.median(best_quarter(v) for v in o["nights"].values()), pulls=len(o["rows"]),
+                 phases={w: mean(v) for w, v in o["phases"].items()}) for o in per.values()]
 
 
 SAME_DUR_S, SAME_DMG = 2, 0.005   # uploads of one kill: lengths this close, and each player's 0:00-2:00 damage within this share
@@ -414,16 +565,17 @@ def phases(kills, echo_kills=()):
                 for x in kill_phases(k):
                     if x["window"] != name: continue
                     if scale: x = dict(x, ndps=x["ndps"] * factors[ROLE[x["job"]]])
-                    per[(x["name"], x["job"])].append(x)
+                    per[(x["name"], x["job"], same_kit(x["job"], k["day"]))].append(x)
             jobs, roles = collections.defaultdict(list), collections.defaultdict(list)
-            for (n, j), v in per.items():
+            for (n, j, now), v in per.items():
                 m = dict(ndps=st.mean(x["ndps"] for x in v), uptime=st.mean(x["uptime"] for x in v))
-                jobs[j].append(m); roles[ROLE[j]].append(m["uptime"])
+                roles[ROLE[j]].append(m["uptime"])
+                if now: jobs[j].append(m)
             eper = collections.defaultdict(list)
             for k in echo_kills:
                 scale = name == WINDOWS[0][0] and invuln_strategy(k)
                 for x in kill_phases(k):
-                    if x["window"] == name: eper[(x["name"], x["job"])].append(dict(x, ndps=x["ndps"] * (factors[ROLE[x["job"]]] if scale else 1)))
+                    if x["window"] == name and same_kit(x["job"], k["day"]): eper[(x["name"], x["job"])].append(dict(x, ndps=x["ndps"] * (factors[ROLE[x["job"]]] if scale else 1)))
             corrected = echo_fill(jobs, eper, ("ndps", "uptime"))
             entry["pools"][pool] = dict(jobs={j: dict(ndps=round(st.mean(x["ndps"] for x in v)), uptime=round(st.mean(x["uptime"] for x in v), 2),
                                                       players=len(v), echo_corrected=j in corrected) for j, v in jobs.items()},
@@ -433,12 +585,28 @@ def phases(kills, echo_kills=()):
     return res
 
 
+def add_pulls(res):
+    """Put other groups' pulls (res["pulls"]) in for a job whose kit changed after its clears, while fewer than THIN
+    players have cleared since and THIN or more are in the pulls: its figures over 0:00-2:00 and in PULL_WINDOWS."""
+    clears = res["pools"]["clears"]["jobs"]
+    entry = lambda v, ms: dict({m: round(st.mean(x[m] for x in v), 2 if m == "uptime" else None) for m in ms}, players=len(v), echo_corrected=False, source="pulls")
+    for j in KIT_CHANGES:
+        if clears.get(j, {}).get("players", 0) >= THIN and clears[j].get("source") != "pulls": continue
+        them = pull_players(j, res.get("pulls", []), res["windows"][0]["strategy"]["factors"])
+        if len(them) < THIN: continue
+        clears[j] = dict(entry(them, ("rdps", "ndps", "given", "uptime")), pulls=sum(x["pulls"] for x in them),
+                         **{f"{m}_each": sorted(round(x[m]) for x in them) for m in ("rdps", "ndps")})
+        for w in res["windows"]:
+            if w["name"] in them[0]["phases"]: w["pools"]["clears"]["jobs"][j] = entry([x["phases"][w["name"]] for x in them], ("ndps", "uptime"))
+
+
 def listed(res):
     """Every kill a benchmark file lists, further uploads included (build tells them apart again)."""
     return res["kills"] + res.get("duplicates", [])
 
 
-def build(kills):
+def build(kills, pulls=()):
+    """The benchmark of these kills, and for a job whose kit changed since (KIT_CHANGES) of other groups' pulls (outside_pulls)."""
     kills, again = unique_kills(kills)
     row = lambda k: dict(code=k["code"], fight=k["fight"], dur=round(k["dur"], 1), day=k["day"], echo=has_echo(k))
     res = {"built": datetime.date.today().isoformat(), "pools": {},
@@ -447,8 +615,11 @@ def build(kills):
                      "excluded. Job values are averages of distinct players over all clears. "
                      "A kill uploaded more than once counts once (the other uploads are under duplicates). "
                      "Kills with The Echo (+20% damage) count for casts and timing only, not for damage, HP or kill time, except "
-                     "that a job with fewer than three other players also gets its Echo clears, damage divided by 1.2.",
-           "kills": [row(k) for k in kills], "duplicates": [dict(row(k), same_as=k["same_as"]) for k in again]}
+                     "that a job with fewer than three other players also gets its Echo clears, damage divided by 1.2. "
+                     "A job whose kit has changed since (kit_changes) counts only its players from after the change; with fewer than "
+                     "three of them, 0:00-2:00 and the phases in it come from other groups' pulls since, wipes included (pulls; marked source: pulls).",
+           "kills": [row(k) for k in kills], "duplicates": [dict(row(k), same_as=k["same_as"]) for k in again],
+           "pulls": list(pulls)}
     echo_kills = [k for k in kills if has_echo(k)]
     kills = [k for k in kills if not has_echo(k)]       # damage, boss HP and kill time: kills without The Echo only
     res["echo_excluded"] = len(res["kills"]) - len(kills)
@@ -460,19 +631,22 @@ def build(kills):
         for k in ks:
             ps, party = kill_players(k); parties.append(party)
             if party: ratios.append(party / (boss / k["dur"]))     # 0:00-2:00 party DPS over the whole fight's average
-            for p in ps: per[(p["name"], p["job"])].append(p)
-        jobs = collections.defaultdict(list)
-        for (n, j), v in per.items(): jobs[j].append({m: st.mean(x[m] for x in v) for m in ("rdps", "ndps", "given", "uptime")})
-        roles = collections.defaultdict(list)
-        for j, v in jobs.items(): roles[ROLE[j]] += [x["uptime"] for x in v]
+            for p in ps: per[(p["name"], p["job"], same_kit(p["job"], k["day"]))].append(p)
+        jobs, roles = collections.defaultdict(list), collections.defaultdict(list)
+        for (n, j, now), v in per.items():
+            m = {m: st.mean(x[m] for x in v) for m in ("rdps", "ndps", "given", "uptime")}
+            roles[ROLE[j]].append(m["uptime"])
+            if now: jobs[j].append(m)
         eper = collections.defaultdict(list)
         for k in echo_kills:
-            for p in kill_players(k)[0]: eper[(p["name"], p["job"])].append(p)
+            for p in kill_players(k)[0]:
+                if same_kit(p["job"], k["day"]): eper[(p["name"], p["job"])].append(p)
         corrected = echo_fill(jobs, eper, ("rdps", "ndps", "given", "uptime"))
         # over the whole kill, each in their own length: for the rotation pages' whole-P1 chart
         wper, weper, whole = collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(list)
         for kk, into in [(k, wper) for k in ks] + [(k, weper) for k in echo_kills]:
-            for p in kill_players_whole(kk): into[(p["name"], p["job"], p["pot"])].append(p)
+            for p in kill_players_whole(kk):
+                if same_kit(p["job"], kk["day"]): into[(p["name"], p["job"], p["pot"])].append(p)
         for (n, j, pot), v in wper.items(): whole[j].append(dict(name=n, pot=pot, **{m: st.mean(x[m] for x in v) for m in ("rdps", "ndps")}))
         wcorrected, few = set(), {j for _, j, _ in weper if len({x["name"] for x in whole[j]}) < THIN}   # as echo_fill
         for (n, j, pot), v in weper.items():
@@ -492,7 +666,11 @@ def build(kills):
                                   whole={j: dict(rdps=round(st.mean(x["rdps"] for x in v)), ndps=round(st.mean(x["ndps"] for x in v)), echo_corrected=j in wcorrected,
                                                  players=len({x["name"] for x in v}), each=sorted([round(x["rdps"]), int(x["pot"]), round(x["ndps"])] for x in v))
                                          for j, v in whole.items()})
+        # jobs whose clears from before a change to their kit are left out, for the page to say so
+        old = {j: {p["name"] for k in kills + echo_kills for p in kill_players(k)[0] if p["job"] == j and not same_kit(j, k["day"])} for j in KIT_CHANGES}
+        res["pools"][pool]["kit_changes"] = {j: dict(day=day, why=why, left_out=len(old[j])) for j, (day, why) in KIT_CHANGES.items()}
     res["windows"] = phases(kills, echo_kills)
+    add_pulls(res)
     ratios = given_ratios(kills + echo_kills)
     res["pools"]["clears"]["given_until"] = GIVEN_UNTIL
     if "*" in ratios: res["pools"]["clears"]["given_ratio_all"], res["pools"]["clears"]["given_ratio_full_all"] = ratios["*"][0], ratios["*"][2]
@@ -510,9 +688,21 @@ def main():
     ap.add_argument("--add", action="store_true", help="scan only --since..--until and add the eligible kills to those already in --out")
     ap.add_argument("--rebuild", action="store_true", help="recompute everything from the kills already in --out (no scan)")
     ap.add_argument("--acts-only", action="store_true", help="only fetch the casts and outgoing damage of the kills already in --out")
+    ap.add_argument("--pulls", action="store_true", help="look for other groups' pulls with a job whose kit changed after its clears "
+                    "(KIT_CHANGES), from the change to --until, and recompute everything (needs site/data.json, to leave our own groups out)")
     a = ap.parse_args()
+    if a.pulls:
+        res, site = json.loads(Path(a.out).read_text()), json.loads((HERE / "site" / "data.json").read_text(encoding="utf-8"))["reports"]
+        roster, found = {(x["name"], x["world"]) for r in site.values() for x in r.get("roster", [])}, []
+        reports = scan_pulls(min(datetime.date.fromisoformat(d) for d, _ in KIT_CHANGES.values()), datetime.date.fromisoformat(a.until))
+        for j in KIT_CHANGES:
+            rows = outside_pulls(j, reports, set(site), roster); found += rows
+            print(f"{j}: {len(rows)} pulls of {len({r['player'] for r in rows})} players", file=sys.stderr)
+        res = build(listed(res), found)
+        Path(a.out).write_text(json.dumps(res, indent=1)); return
     if a.rebuild:
-        res = build(listed(json.loads(Path(a.out).read_text())))
+        old = json.loads(Path(a.out).read_text())
+        res = build(listed(old), old.get("pulls", []))
         Path(a.out).write_text(json.dumps(res, indent=1))
         print(f"rebuilt {a.out}: " + ", ".join(f"{p} {v['kills']} kills" for p, v in res["pools"].items())
               + f"; {res['echo_excluded']} with The Echo kept out of damage, {len(res['duplicates'])} further uploads left out")
@@ -525,6 +715,7 @@ def main():
         res = json.loads(Path(a.out).read_text())
         kills = unique_kills(res["kills"])[0]       # as build: without The Echo, whose clears only fill thin jobs
         res["windows"] = phases([k for k in kills if not has_echo(k)], [k for k in kills if has_echo(k)])
+        add_pulls(res)
         Path(a.out).write_text(json.dumps(res, indent=1))
         for w in res["windows"]: print(f"{w['name']:<32} " + "  ".join(f"{p} {len(v['jobs']):>2} jobs, {sum(j['players'] for j in v['jobs'].values()):>3} players"
                                                                         for p, v in w["pools"].items()))
@@ -547,7 +738,7 @@ def main():
         kills = old + [k for k in kept if (k["code"], k["fight"]) not in have]
         print(f"adding {len(kills) - len(old)} new kills to {len(old)}", file=sys.stderr)
     print("reading tables", file=sys.stderr)
-    res = build(kills)
+    res = build(kills, json.loads(Path(a.out).read_text()).get("pulls", []) if Path(a.out).exists() else [])
     Path(a.out).write_text(json.dumps(res, indent=1))
     print(f"wrote {a.out}: " + ", ".join(f"{p} {v['kills']} kills / {sum(j['players'] for j in v['jobs'].values())} players" for p, v in res["pools"].items()))
     print("kills by year:", dict(collections.Counter(k["day"][:4] for k in res["kills"])))

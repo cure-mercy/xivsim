@@ -332,26 +332,6 @@
      "given_ratio_full": 0.917,
      "given_ratio_full_n": 2
     },
-    "WhiteMage": {
-     "rdps": 6680,
-     "ndps": 6680,
-     "given": 0,
-     "uptime": 96.28,
-     "players": 4,
-     "echo_corrected": true,
-     "rdps_each": [
-      6253,
-      6451,
-      6827,
-      7191
-     ],
-     "ndps_each": [
-      6253,
-      6451,
-      6827,
-      7191
-     ]
-    },
     "Monk": {
      "rdps": 13488,
      "ndps": 12569,
@@ -476,6 +456,28 @@
      "ndps_each": [
       10764,
       12419
+     ]
+    },
+    "WhiteMage": {
+     "rdps": 7314,
+     "ndps": 7133,
+     "given": 0,
+     "uptime": 96.04,
+     "players": 4,
+     "echo_corrected": false,
+     "source": "pulls",
+     "pulls": 59,
+     "rdps_each": [
+      6044,
+      7412,
+      7650,
+      8150
+     ],
+     "ndps_each": [
+      6044,
+      7317,
+      7332,
+      7840
      ]
     }
    },
@@ -766,34 +768,6 @@
        7634,
        1,
        7634
-      ]
-     ]
-    },
-    "WhiteMage": {
-     "rdps": 6238,
-     "ndps": 6238,
-     "echo_corrected": true,
-     "players": 3,
-     "each": [
-      [
-       5326,
-       0,
-       5326
-      ],
-      [
-       5876,
-       1,
-       5876
-      ],
-      [
-       6490,
-       1,
-       6490
-      ],
-      [
-       7259,
-       1,
-       7259
       ]
      ]
     },
@@ -1106,12 +1080,19 @@
      ]
     }
    },
+   "kit_changes": {
+    "WhiteMage": {
+     "day": "2025-12-16",
+     "why": "Since patch 7.4 (16 December 2025) White Mage starts a duty with full Lilies and a Blood Lily, a free Afflatus Misery at the pull that none of the job's clears has",
+     "left_out": 4
+    }
+   },
    "given_until": 284.0,
    "given_ratio_all": 1.157,
    "given_ratio_full_all": 0.962
   }
  },
- "method": "Savage P1 (Athena) clears from FFLogs, level 90, no level-92+ abilities, logger main stat 3400-3560 (capped gear). rDPS over the whole kill as played; rDPS/nDPS over 0:00-2:00 with pots stripped (+10.57% DPS/healer, +10.42% tank for the Medicated window); deaths before 2:00 excluded. Job values are averages of distinct players over all clears. A kill uploaded more than once counts once (the other uploads are under duplicates). Kills with The Echo (+20% damage) count for casts and timing only, not for damage, HP or kill time, except that a job with fewer than three other players also gets its Echo clears, damage divided by 1.2.",
+ "method": "Savage P1 (Athena) clears from FFLogs, level 90, no level-92+ abilities, logger main stat 3400-3560 (capped gear). rDPS over the whole kill as played; rDPS/nDPS over 0:00-2:00 with pots stripped (+10.57% DPS/healer, +10.42% tank for the Medicated window); deaths before 2:00 excluded. Job values are averages of distinct players over all clears. A kill uploaded more than once counts once (the other uploads are under duplicates). Kills with The Echo (+20% damage) count for casts and timing only, not for damage, HP or kill time, except that a job with fewer than three other players also gets its Echo clears, damage divided by 1.2. A job whose kit has changed since (kit_changes) counts only its players from after the change; with fewer than three of them, 0:00-2:00 and the phases in it come from other groups' pulls since, wipes included (pulls; marked source: pulls).",
  "kills": [
   {
    "code": "Za342LyX8HgdFqNW",
@@ -1459,6 +1440,598 @@
    ]
   }
  ],
+ "pulls": [
+  {
+   "code": "t9pkLqFhJC43y78Z",
+   "fight": 1,
+   "dur": 336.2,
+   "day": "2026-03-17",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 1,
+   "actor": 11
+  },
+  {
+   "code": "h8LM1HjwbtxcYgWy",
+   "fight": 17,
+   "dur": 149.8,
+   "day": "2026-08-06",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 2,
+   "actor": 7
+  },
+  {
+   "code": "h8LM1HjwbtxcYgWy",
+   "fight": 20,
+   "dur": 154.9,
+   "day": "2026-08-06",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 2,
+   "actor": 7
+  },
+  {
+   "code": "GR9PXxykHDcqVMgC",
+   "fight": 52,
+   "dur": 155.0,
+   "day": "2026-09-30",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 2,
+   "actor": 390
+  },
+  {
+   "code": "GR9PXxykHDcqVMgC",
+   "fight": 53,
+   "dur": 185.9,
+   "day": "2026-09-30",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 2,
+   "actor": 390
+  },
+  {
+   "code": "GR9PXxykHDcqVMgC",
+   "fight": 54,
+   "dur": 154.8,
+   "day": "2026-09-30",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 2,
+   "actor": 390
+  },
+  {
+   "code": "GR9PXxykHDcqVMgC",
+   "fight": 55,
+   "dur": 220.9,
+   "day": "2026-09-30",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 2,
+   "actor": 390
+  },
+  {
+   "code": "GR9PXxykHDcqVMgC",
+   "fight": 56,
+   "dur": 220.9,
+   "day": "2026-09-30",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 2,
+   "actor": 390
+  },
+  {
+   "code": "GR9PXxykHDcqVMgC",
+   "fight": 57,
+   "dur": 155.3,
+   "day": "2026-09-30",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 2,
+   "actor": 390
+  },
+  {
+   "code": "142AJtbmf8HD3qcR",
+   "fight": 2,
+   "dur": 155.0,
+   "day": "2026-12-02",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 3,
+   "actor": 90
+  },
+  {
+   "code": "142AJtbmf8HD3qcR",
+   "fight": 3,
+   "dur": 232.7,
+   "day": "2026-12-02",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 3,
+   "actor": 90
+  },
+  {
+   "code": "142AJtbmf8HD3qcR",
+   "fight": 5,
+   "dur": 155.0,
+   "day": "2026-12-02",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 3,
+   "actor": 90
+  },
+  {
+   "code": "142AJtbmf8HD3qcR",
+   "fight": 6,
+   "dur": 347.8,
+   "day": "2026-12-02",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 3,
+   "actor": 90
+  },
+  {
+   "code": "142AJtbmf8HD3qcR",
+   "fight": 9,
+   "dur": 342.8,
+   "day": "2026-12-02",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 3,
+   "actor": 90
+  },
+  {
+   "code": "142AJtbmf8HD3qcR",
+   "fight": 11,
+   "dur": 155.1,
+   "day": "2026-12-02",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 3,
+   "actor": 90
+  },
+  {
+   "code": "142AJtbmf8HD3qcR",
+   "fight": 12,
+   "dur": 154.8,
+   "day": "2026-12-02",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 3,
+   "actor": 90
+  },
+  {
+   "code": "142AJtbmf8HD3qcR",
+   "fight": 13,
+   "dur": 381.0,
+   "day": "2026-12-02",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 3,
+   "actor": 90
+  },
+  {
+   "code": "142AJtbmf8HD3qcR",
+   "fight": 14,
+   "dur": 387.2,
+   "day": "2026-12-02",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 3,
+   "actor": 90
+  },
+  {
+   "code": "142AJtbmf8HD3qcR",
+   "fight": 15,
+   "dur": 476.2,
+   "day": "2026-12-02",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 3,
+   "actor": 90
+  },
+  {
+   "code": "142AJtbmf8HD3qcR",
+   "fight": 17,
+   "dur": 220.9,
+   "day": "2026-12-02",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 3,
+   "actor": 90
+  },
+  {
+   "code": "142AJtbmf8HD3qcR",
+   "fight": 18,
+   "dur": 460.0,
+   "day": "2026-12-02",
+   "kill": true,
+   "job": "WhiteMage",
+   "player": 3,
+   "actor": 90
+  },
+  {
+   "code": "V3rLF1HaKBbGAjJk",
+   "fight": 1,
+   "dur": 187.2,
+   "day": "2026-12-06",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 7
+  },
+  {
+   "code": "V3rLF1HaKBbGAjJk",
+   "fight": 2,
+   "dur": 220.9,
+   "day": "2026-12-06",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 7
+  },
+  {
+   "code": "V3rLF1HaKBbGAjJk",
+   "fight": 3,
+   "dur": 155.1,
+   "day": "2026-12-06",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 7
+  },
+  {
+   "code": "V3rLF1HaKBbGAjJk",
+   "fight": 4,
+   "dur": 155.2,
+   "day": "2026-12-06",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 7
+  },
+  {
+   "code": "V3rLF1HaKBbGAjJk",
+   "fight": 5,
+   "dur": 232.6,
+   "day": "2026-12-06",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 7
+  },
+  {
+   "code": "V3rLF1HaKBbGAjJk",
+   "fight": 6,
+   "dur": 221.1,
+   "day": "2026-12-06",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 7
+  },
+  {
+   "code": "V3rLF1HaKBbGAjJk",
+   "fight": 8,
+   "dur": 232.5,
+   "day": "2026-12-06",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 7
+  },
+  {
+   "code": "V3rLF1HaKBbGAjJk",
+   "fight": 9,
+   "dur": 232.8,
+   "day": "2026-12-06",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 7
+  },
+  {
+   "code": "V3rLF1HaKBbGAjJk",
+   "fight": 13,
+   "dur": 220.6,
+   "day": "2026-12-06",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 7
+  },
+  {
+   "code": "V3rLF1HaKBbGAjJk",
+   "fight": 14,
+   "dur": 155.2,
+   "day": "2026-12-06",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 7
+  },
+  {
+   "code": "V3rLF1HaKBbGAjJk",
+   "fight": 17,
+   "dur": 233.0,
+   "day": "2026-12-06",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 7
+  },
+  {
+   "code": "V3rLF1HaKBbGAjJk",
+   "fight": 18,
+   "dur": 239.8,
+   "day": "2026-12-06",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 7
+  },
+  {
+   "code": "V3rLF1HaKBbGAjJk",
+   "fight": 20,
+   "dur": 155.2,
+   "day": "2026-12-06",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 7
+  },
+  {
+   "code": "V3rLF1HaKBbGAjJk",
+   "fight": 21,
+   "dur": 155.4,
+   "day": "2026-12-06",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 7
+  },
+  {
+   "code": "V3rLF1HaKBbGAjJk",
+   "fight": 22,
+   "dur": 155.7,
+   "day": "2026-12-06",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 7
+  },
+  {
+   "code": "V3rLF1HaKBbGAjJk",
+   "fight": 23,
+   "dur": 237.6,
+   "day": "2026-12-06",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 7
+  },
+  {
+   "code": "V3rLF1HaKBbGAjJk",
+   "fight": 24,
+   "dur": 232.9,
+   "day": "2026-12-06",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 7
+  },
+  {
+   "code": "V3rLF1HaKBbGAjJk",
+   "fight": 25,
+   "dur": 233.2,
+   "day": "2026-12-06",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 7
+  },
+  {
+   "code": "V3rLF1HaKBbGAjJk",
+   "fight": 26,
+   "dur": 233.1,
+   "day": "2026-12-06",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 7
+  },
+  {
+   "code": "V3rLF1HaKBbGAjJk",
+   "fight": 27,
+   "dur": 232.8,
+   "day": "2026-12-06",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 7
+  },
+  {
+   "code": "6kmj2n3GHWdPKLah",
+   "fight": 59,
+   "dur": 457.9,
+   "day": "2026-12-11",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 3,
+   "actor": 1634
+  },
+  {
+   "code": "NKYpAJ3FHzL9jv68",
+   "fight": 82,
+   "dur": 398.1,
+   "day": "2026-12-12",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 1296
+  },
+  {
+   "code": "NKYpAJ3FHzL9jv68",
+   "fight": 83,
+   "dur": 331.5,
+   "day": "2026-12-12",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 1296
+  },
+  {
+   "code": "NKYpAJ3FHzL9jv68",
+   "fight": 84,
+   "dur": 305.8,
+   "day": "2026-12-12",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 1296
+  },
+  {
+   "code": "NKYpAJ3FHzL9jv68",
+   "fight": 85,
+   "dur": 234.9,
+   "day": "2026-12-12",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 1296
+  },
+  {
+   "code": "NKYpAJ3FHzL9jv68",
+   "fight": 86,
+   "dur": 309.8,
+   "day": "2026-12-12",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 1296
+  },
+  {
+   "code": "NKYpAJ3FHzL9jv68",
+   "fight": 88,
+   "dur": 233.0,
+   "day": "2026-12-12",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 1296
+  },
+  {
+   "code": "NKYpAJ3FHzL9jv68",
+   "fight": 90,
+   "dur": 220.8,
+   "day": "2026-12-12",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 1296
+  },
+  {
+   "code": "NKYpAJ3FHzL9jv68",
+   "fight": 91,
+   "dur": 155.3,
+   "day": "2026-12-12",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 1296
+  },
+  {
+   "code": "NKYpAJ3FHzL9jv68",
+   "fight": 92,
+   "dur": 233.2,
+   "day": "2026-12-12",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 1296
+  },
+  {
+   "code": "NKYpAJ3FHzL9jv68",
+   "fight": 95,
+   "dur": 232.8,
+   "day": "2026-12-12",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 1296
+  },
+  {
+   "code": "NKYpAJ3FHzL9jv68",
+   "fight": 98,
+   "dur": 246.5,
+   "day": "2026-12-12",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 1296
+  },
+  {
+   "code": "NKYpAJ3FHzL9jv68",
+   "fight": 100,
+   "dur": 232.7,
+   "day": "2026-12-12",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 1296
+  },
+  {
+   "code": "NKYpAJ3FHzL9jv68",
+   "fight": 101,
+   "dur": 318.4,
+   "day": "2026-12-12",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 1296
+  },
+  {
+   "code": "NKYpAJ3FHzL9jv68",
+   "fight": 102,
+   "dur": 391.3,
+   "day": "2026-12-12",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 1296
+  },
+  {
+   "code": "NKYpAJ3FHzL9jv68",
+   "fight": 103,
+   "dur": 398.2,
+   "day": "2026-12-12",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 1296
+  },
+  {
+   "code": "NKYpAJ3FHzL9jv68",
+   "fight": 104,
+   "dur": 220.8,
+   "day": "2026-12-12",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 1296
+  },
+  {
+   "code": "NKYpAJ3FHzL9jv68",
+   "fight": 105,
+   "dur": 232.2,
+   "day": "2026-12-12",
+   "kill": false,
+   "job": "WhiteMage",
+   "player": 4,
+   "actor": 1296
+  }
+ ],
  "echo_excluded": 15,
  "hp_checkpoints": {
   "boss_hp": 32790405,
@@ -1577,12 +2150,6 @@
        "players": 7,
        "echo_corrected": false
       },
-      "WhiteMage": {
-       "ndps": 6445,
-       "uptime": 93.76,
-       "players": 4,
-       "echo_corrected": true
-      },
       "DarkKnight": {
        "ndps": 10071,
        "uptime": 95.19,
@@ -1642,6 +2209,13 @@
        "uptime": 96.83,
        "players": 2,
        "echo_corrected": true
+      },
+      "WhiteMage": {
+       "ndps": 7611,
+       "uptime": 91.61,
+       "players": 4,
+       "echo_corrected": false,
+       "source": "pulls"
       }
      },
      "role_uptime": {
@@ -1726,12 +2300,6 @@
        "players": 7,
        "echo_corrected": false
       },
-      "WhiteMage": {
-       "ndps": 6499,
-       "uptime": 93.42,
-       "players": 4,
-       "echo_corrected": true
-      },
       "DarkKnight": {
        "ndps": 6380,
        "uptime": 97.44,
@@ -1791,6 +2359,13 @@
        "uptime": 97.31,
        "players": 2,
        "echo_corrected": true
+      },
+      "WhiteMage": {
+       "ndps": 6560,
+       "uptime": 94.87,
+       "players": 4,
+       "echo_corrected": false,
+       "source": "pulls"
       }
      },
      "role_uptime": {
@@ -1863,12 +2438,6 @@
        "uptime": 95.94,
        "players": 7,
        "echo_corrected": false
-      },
-      "WhiteMage": {
-       "ndps": 5825,
-       "uptime": 89.42,
-       "players": 4,
-       "echo_corrected": true
       },
       "DarkKnight": {
        "ndps": 7910,
@@ -2002,12 +2571,6 @@
        "players": 7,
        "echo_corrected": false
       },
-      "WhiteMage": {
-       "ndps": 6325,
-       "uptime": 89.17,
-       "players": 4,
-       "echo_corrected": true
-      },
       "DarkKnight": {
        "ndps": 7629,
        "uptime": 95.55,
@@ -2139,12 +2702,6 @@
        "uptime": 26.58,
        "players": 7,
        "echo_corrected": false
-      },
-      "WhiteMage": {
-       "ndps": 2320,
-       "uptime": 24.96,
-       "players": 4,
-       "echo_corrected": true
       },
       "DarkKnight": {
        "ndps": 2797,
@@ -2278,12 +2835,6 @@
        "players": 7,
        "echo_corrected": false
       },
-      "WhiteMage": {
-       "ndps": 4936,
-       "uptime": 63.73,
-       "players": 2,
-       "echo_corrected": true
-      },
       "DarkKnight": {
        "ndps": 8449,
        "uptime": 97.78,
@@ -2384,12 +2935,6 @@
        "ndps": 7930,
        "uptime": 96.21,
        "players": 7,
-       "echo_corrected": false
-      },
-      "WhiteMage": {
-       "ndps": 6343,
-       "uptime": 92.06,
-       "players": 1,
        "echo_corrected": false
       },
       "DarkKnight": {

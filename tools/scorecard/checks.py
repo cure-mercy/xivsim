@@ -18,6 +18,9 @@ Every check runs from 0:00 until the player died or the pull was lost (as in the
 The clears are measured over the same stretch of fight, 0:00 to the same time, so mechanics that cost everyone uptime
 (movement, untargetable moments) cancel out; what is left is what our player does differently.
 Level-90 cooldowns and charges are read off the clears, since the game data's base values are before traits.
+
+A job whose kit changed after the clears (build_benchmark.KIT_CHANGES: White Mage) is compared within our own groups
+instead, in everything here and in scorecard.py's damage figures: see "our own groups as the comparison".
 """
 import collections, functools, json, statistics as st, sys
 from pathlib import Path
@@ -134,11 +137,13 @@ def dot_missing(ticks, alive, until):
 # --- what the clears do, per job --------------------------------------------------------------------------------
 
 @functools.lru_cache(maxsize=None)
-def clear_logs(job):
-    """[(acts pull, player id, death time or None, kill length, moved through Paradeigma I)] for each clear player."""
+def clear_logs(job, same_kit=False):
+    """[(acts pull, player id, death time or None, kill length, moved through Paradeigma I)] for each clear player;
+    same_kit: only clears played with the job's kit as it is now (build_benchmark.KIT_CHANGES), the ones to compare with."""
     kills = json.loads((HERE / "benchmark.json").read_text())["kills"]
     out = []
     for k in kills:
+        if same_kit and not B.same_kit(job, k["day"]): continue
         p = B.kill_acts(k)
         deaths, pf = {}, B.CACHE / f"phases_{k['code']}_{k['fight']}.json"
         for x in (json.loads(pf.read_text())["deaths"] if pf.exists() else []):
@@ -342,13 +347,166 @@ def unit_costs(p, sid):
                 gcd_hit=st.mean(by[main]) if main else None)
 
 
+# --- our own groups as the comparison ------------------------------------------------------------------------------
+
+GROUP_PLAYERS = 3            # other players a figure needs to be compared within our groups, as openers do
+GROUP_RUNS = 2               # clean phases, or pulls through a stretch, a player needs to count as one of them
+OUR_CODES = None             # our reports, for references from our own groups; None reads them from site/data.json
+
+
+@functools.lru_cache(maxsize=None)
+def source(job):
+    """What our players' casts on the job are compared with: "clears", or "groups" (our other players on the job) when its
+    kit has changed since the clears (KIT_CHANGES) and fewer than three players have cleared with the kit as it is now.
+    Their damage over 0:00-2:00 and in the phases before it may still have a benchmark from outside, other groups' pulls
+    (build_benchmark.outside_pulls); those end too early for the checks, which run to the end of a pull, and the openers have
+    more players to go by in our groups."""
+    if job not in B.KIT_CHANGES: return "clears"
+    b = json.loads((HERE / "benchmark.json").read_text())["pools"]["clears"]["jobs"].get(job, {})
+    return "clears" if b.get("players", 0) >= B.THIN and b.get("source") != "pulls" else "groups"
+
+
+def our_codes():
+    return OUR_CODES if OUR_CODES is not None else list(json.loads((HERE / "site" / "data.json").read_text(encoding="utf-8"))["reports"])
+
+
+_NIGHTS = {}                 # (report, job) -> (its cache files' times, night()'s answer): reports are read once a process
+
+
+def night(code, job):
+    """What our players on the job did in one of our reports, measured as scorecard.analyse measures the player compared
+    with them: {name: dict(best=best-quarter rDPS over 0:00-2:00 or None, phases={phase: [nDPS of each clean one]},
+    runs=[dict(p, sid, end, gcd, at)])}; a run is a pull with only their casts and hits in it, up to their death or until
+    the pull was lost (`end`)."""
+    import acts, classifier, fflogs, scorecard as S
+    files = [fflogs.CACHE / f"report_{code}.json", fflogs.CACHE / f"acts_{code}.json"]
+    if not files[0].exists(): return {}
+    times = [f.stat().st_mtime_ns if f.exists() else 0 for f in files]
+    if _NIGHTS.get((code, job), (None,))[0] == times: return _NIGHTS[(code, job)][1]
+    data, out = json.loads(files[0].read_text()), {}
+    if any(a["subType"] == job for a in data["masterData"]["actors"]):
+        data, A = S.comparable(data), acts.report(code, data["fights"])
+        pulls, lp, day = S.pulls_of(data, A)
+        of = lambda n: out.setdefault(n, dict(best=None, phases=collections.defaultdict(list), runs=[]))
+        rdps = collections.defaultdict(list)
+        for rows in data["tables"].values():
+            for y in rows:
+                if y["job"] == job: rdps[y["name"]].append(y["rdps"])
+        for n, xs in rdps.items(): of(n)["best"] = S.best_quarter(xs)
+        for p, f in zip(pulls, data["fights"]):
+            act = A.get(str(f["id"]))
+            if not act or not any(j == job for _, j in act.get("players", {}).values()): continue
+            _, _, cutoff, down = S.ends(p, f, classifier.classify(p, lp, day)[0])
+            for wname, _, _, y, bare in S.clean_phases(data, f, act, down, cutoff):
+                if y["job"] == job: of(y["name"])["phases"][wname].append(bare)
+            for sid, (name, j) in act["players"].items():
+                if j != job: continue
+                end = min([cutoff, act["end"]] + [a for a, _, share, _ in down.get(name, []) if share == 1.0])
+                mine = {k: [x for x in act.get(k, []) if x[1] == int(sid)] for k in ("casts", "begins", "dmg", "auras")}
+                if end >= 20: of(name)["runs"].append(dict(p=dict(mine, names=act["names"], end=act["end"]), sid=int(sid), end=end, at={}))
+        for v in out.values():
+            iv = []
+            for r in v["runs"]:
+                ss = starts(r["p"], r["sid"]); iv += [b - a for a, b in zip(ss, ss[1:])]
+            for r in v["runs"]: r["gcd"] = usual_gcd(iv)
+    _NIGHTS[(code, job)] = (times, out)
+    return out
+
+
+@functools.lru_cache(maxsize=None)
+def group_players(job):
+    """Our players on the job over all our reports, {name: dict(best=[each night's], phases={phase: [...]}, runs=[...])}."""
+    out = {}
+    for code in our_codes():
+        for name, v in night(code, job).items():
+            o = out.setdefault(name, dict(best=[], phases=collections.defaultdict(list), runs=[]))
+            if v["best"] is not None: o["best"].append(v["best"])
+            for w, xs in v["phases"].items(): o["phases"][w] += xs
+            o["runs"] += v["runs"]
+    return out
+
+
+def group_damage(job, who):
+    """What our other players on the job do, to compare `who` with: {"best": (median of their usual best-quarter rDPS over
+    0:00-2:00, players), phase: (median of their mean nDPS in it, players)}. Every player counts once, over all their
+    nights, as in group_openers; a figure fewer than GROUP_PLAYERS others have is left out."""
+    per = collections.defaultdict(list)
+    for name, v in group_players(job).items():
+        if name == who: continue
+        if v["best"]: per["best"].append(st.median(v["best"]))
+        for w, xs in v["phases"].items():
+            if len(xs) >= GROUP_RUNS: per[w].append(st.mean(xs))
+    return {k: (st.median(v), len(v)) for k, v in per.items() if len(v) >= GROUP_PLAYERS}
+
+
+@functools.lru_cache(maxsize=None)
+def player_rates(job, a, b):
+    """{player of ours on the job: each check per second over a..b s of the pulls they were alive through to b}, for
+    those with GROUP_RUNS such pulls."""
+    out = {}
+    for name, v in group_players(job).items():
+        tot, alive, n = collections.Counter(), 0.0, 0
+        for r in v["runs"]:
+            if r["end"] < b: continue
+            if (a, b) not in r["at"]:
+                x = pull(r["p"], r["sid"], job, [(0.0, r["end"])], b, r["gcd"], start=a)
+                r["at"][(a, b)] = (x["alive"], flat(x))
+            sec, counts = r["at"][(a, b)]
+            alive += sec; n += 1
+            for k, c in counts.items(): tot[k] += c
+        if n >= GROUP_RUNS and alive: out[name] = {k: c / alive for k, c in tot.items()}
+    return out
+
+
+@functools.lru_cache(maxsize=None)
+def group_rates(job, T, who):
+    """clear_rates' answer from our other players on the job: each player's rates count once. When fewer than
+    GROUP_PLAYERS of them lasted to T, from the longest stretch that many did; None when there is none."""
+    def mean(a, b):
+        them = [r for n, r in player_rates(job, a, b).items() if n != who]
+        return {k: sum(r.get(k, 0) for r in them) / len(them) for k in {k for r in them for k in r}} if len(them) >= GROUP_PLAYERS else None
+    early = mean(0.0, min(T, SPLIT))
+    if early is None: return None
+    late, t = {} if T <= SPLIT else None, T
+    while late is None and t > SPLIT: late = mean(SPLIT, t); t -= 10
+    return early, late if late is not None else early
+
+
+@functools.lru_cache(maxsize=None)
+def group_windows(job, who):
+    """clear_windows' answer from our other players on the job, each counted once."""
+    per = collections.defaultdict(list)
+    for name, v in group_players(job).items():
+        tot = collections.defaultdict(lambda: [0, 0])
+        for r in v["runs"] if name != who else []:
+            for a, (n, g) in pull(r["p"], r["sid"], job, [(0.0, r["end"])], r["end"], r["gcd"])["windows"].items(): tot[a][0] += n; tot[a][1] += g
+        for a, (n, g) in tot.items(): per[a].append(g / n)
+    return {a: st.mean(v) for a, v in per.items() if len(v) >= GROUP_PLAYERS}
+
+
+def group_gcd(job, who):
+    """Our other players' usual GCD on the job: the median of each one's."""
+    per = [st.median(g) for n, v in group_players(job).items() if n != who and (g := [r["gcd"] for r in v["runs"] if r["gcd"]])]
+    return st.median(per) if per else None
+
+
+def forget_groups():
+    """Read our own groups again: a report came, went or was downloaded again (build_site.add_report)."""
+    for f in (group_openers, opener_ref, group_players, player_rates, group_rates, group_windows): f.cache_clear()
+
+
 # --- the clears over the same stretch, and the summary per player --------------------------------------------------
+
+def rates(job, T, who):
+    """What to expect per second on the job over 0:00 to T, (before SPLIT, from it on): the clears' or our groups' (source)."""
+    return clear_rates(job, T) if source(job) == "clears" else group_rates(job, T, who)
+
 
 @functools.lru_cache(maxsize=None)
 def clear_rates(job, T):
     """Each check per alive second for the clears, as (rates before SPLIT, rates from SPLIT to T). Before SPLIT only
     clears that moved through Paradeigma I count, when the job has at least two such players."""
-    logs = clear_logs(job)
+    logs = clear_logs(job, same_kit=True)
     moving = [x for x in logs if x[4]]
     parts = []
     for a, b, pool in ((0.0, min(T, SPLIT), moving if len(moving) >= 2 else logs), (SPLIT, T, logs)):
@@ -381,22 +539,24 @@ def flat(r):
 def clear_windows(job):
     """{buff action: GCDs per window} over the clears' whole kills."""
     tot = collections.defaultdict(lambda: [0, 0])
-    for p, sid, death, end, _ in clear_logs(job):
+    for p, sid, death, end, _ in clear_logs(job, same_kit=True):
         ss = starts(p, sid)
         r = pull(p, sid, job, [(0.0, death or end)], end, usual_gcd([y - x for x, y in zip(ss, ss[1:])]))
         for a, (n, g) in r["windows"].items(): tot[a][0] += n; tot[a][1] += g
     return {a: g / n for a, (n, g) in tot.items() if n}
 
 
-def summary(job, pulls, gcd=None):
-    """pulls: [(raw counts from pull(), the pull's `until`, unit costs, damage dealt while alive)] for one player on one
-    job. Returns the checks with our rate, the clears' rate over the same stretches and the cost of the difference."""
-    prof = profile(job)
+def summary(job, pulls, gcd=None, who=None):
+    """pulls: [(raw counts from pull(), the pull's `until`, unit costs, damage dealt while alive)] for one player (who) on
+    one job. Returns the checks with our rate, the clears' rate over the same stretches (or our other players': `source`,
+    the entries are named `clears` all the same) and the cost of the difference."""
+    prof, groups = profile(job), source(job) == "groups"
     alive = sum(r["alive"] for r, _, _, _ in pulls)
     if alive < 60 or not clear_logs(job): return None
+    if groups and group_rates(job, 60, who) is None: return None
     ours, exp = collections.Counter(), collections.Counter()
     for r, until, _, _ in pulls:
-        early, late = clear_rates(job, int(round(until / 10) * 10))
+        early, late = rates(job, int(round(until / 10) * 10), who)
         for k, v in flat(r).items(): ours[k] += v
         for k, v in early.items(): exp[k] += v * r["alive_early"]
         for k, v in late.items(): exp[k] += v * (r["alive"] - r["alive_early"])
@@ -414,7 +574,9 @@ def summary(job, pulls, gcd=None):
         excess = ours[k] - exp[k]
         if k in labels: label, unit, each = labels[k], "s", dps
         elif k == "interrupted": label, unit, each = "Casts interrupted", "times", None     # their time is in the gap above
-        elif k == "healgcd": label, unit, each = "Healing GCDs", "gcds", st.mean(gcd_hit) if gcd_hit else None
+        # within our groups healing GCDs are shown but cost nothing: how much healing a party needs is its own matter, and
+        # half of our healers would always be told to heal less than the others
+        elif k == "healgcd": label, unit, each = "Healing GCDs", "gcds", st.mean(gcd_hit) if gcd_hit and not groups else None
         elif k[0] == "bonus":
             lost = ours[("bonus_loss", k[1])] - exp[("bonus_loss", k[1])]
             rows.append(dict(key=str(k), label=k[1], unit="times", ours=ours[k] / alive * 60, clears=exp[k] / alive * 60,
@@ -453,7 +615,7 @@ def summary(job, pulls, gcd=None):
         rows.append(dict(key=str(k), label=label, unit=unit, ours=ours[k] / alive * 60, clears=exp[k] / alive * 60,
                          cost=max(0.0, excess) * each / alive if each else None))
         if each: units[k], names[k] = each, label
-    win, ref = collections.defaultdict(lambda: [0, 0]), clear_windows(job)
+    win, ref = collections.defaultdict(lambda: [0, 0]), group_windows(job, who) if groups else clear_windows(job)
     for r, _, _, _ in pulls:
         for a, (n, g) in r["windows"].items(): win[a][0] += n; win[a][1] += g
     for a, (n, g) in win.items():
@@ -465,29 +627,35 @@ def summary(job, pulls, gcd=None):
     for r, _, _, _ in pulls:
         admg.update(r["admg"]); casts.update(r["casts"])
     # GCD skills are compared at the player's own GCD speed: a slower GCD from gear fits fewer casts, which is no mistake
-    speed = prof["gcd"] / gcd if prof.get("gcd") and gcd else 1.0
+    their_gcd = group_gcd(job, who) if groups else prof.get("gcd")
+    speed = their_gcd / gcd if their_gcd and gcd else 1.0
+    # within our groups the GCDs a healer spent healing beyond the others' are no missing casts of their filler either
+    filler = max((a for a in casts if (gamedata.actions({a}).get(a) or {}).get("gcd")), key=casts.get, default=None)
+    healed = max(0.0, ours["healgcd"] - exp["healgcd"]) if groups else 0.0
     skills = []
     for k in {k for k in set(ours) | set(exp) if isinstance(k, tuple) and k[0] == "casts"}:
         a = k[1]
         info = gamedata.actions({a}).get(a)
         if not info or (ours[k] + exp[k]) / alive * 60 < 0.05: continue
         ref = exp[k] * (speed if info["gcd"] else 1.0)
+        if a == filler: ref = max(min(ref, ours[k]), ref - healed)
         per_cast = admg[a] / casts[a] if casts[a] else None
         skills.append(dict(name=info["name"], gcd=info["gcd"], ours=ours[k] / alive * 60, clears=ref / alive * 60,
                            worth=(ref - ours[k]) * per_cast / alive if per_cast else None))
     skills.sort(key=lambda x: -abs(x["worth"] or 0))
-    return dict(alive_min=alive / 60, pulls=len(pulls), dps=dps, clears=len(clear_logs(job)), checks=rows, abilities=skills,
-                clear_gcd=prof.get("gcd"),
-                per_pull=per_pull(job, pulls, units, names))
+    return dict(alive_min=alive / 60, pulls=len(pulls), dps=dps, checks=rows, abilities=skills,
+                clears=len([n for n in player_rates(job, 0.0, SPLIT) if n != who]) if groups else len(clear_logs(job, same_kit=True)),
+                **(dict(source="groups", change=B.KIT_CHANGES[job][1]) if groups else {}), clear_gcd=their_gcd,
+                per_pull=per_pull(job, pulls, units, names, who))
 
 
-def per_pull(job, pulls, units, names):
+def per_pull(job, pulls, units, names, who=None):
     """Each pull's rotation loss against the clears over the same stretch, in DPS (negative: better than the clears),
     priced with the player's units from the summary, and the check that cost the most in it."""
     out = []
     for r, until, _, dealt in pulls:
         if r["alive"] < 20: continue
-        early, late = clear_rates(job, int(round(until / 10) * 10))
+        early, late = rates(job, int(round(until / 10) * 10), who)
         mine = flat(r)
         exp = lambda k: early.get(k, 0) * r["alive_early"] + late.get(k, 0) * (r["alive"] - r["alive_early"])
         parts = {k: (mine.get(k, 0) - exp(k)) * u for k, u in units.items()}
@@ -527,7 +695,7 @@ def report(data, lives):
             dealt = sum(x[3] for x in p["dmg"] if x[1] == sid and any(a <= x[0] < b for a, b in alive))
             r = pull(p, sid, job, alive, until, gcd); r["n"] = n
             pulls.append((r, until, unit_costs(p, sid), dealt))
-        s = summary(job, pulls, gcd)
+        s = summary(job, pulls, gcd, name)
         seqs = [opener_seq(p, sid, profile(job), OPENER_LATE) for p, sid, alive, until, n in items
                 if until > OPENER_LATE and any(a <= 0.5 and b > OPENER_LATE for a, b in alive)]
         if s: out[(name, job)] = dict(s, gcd=gcd, opener=opener(job, seqs, who=name))     # raw times: the card shows both GCDs
@@ -677,18 +845,13 @@ def clear_openers(job):
         for sid, (name, j) in p["players"].items():
             if j != job or deaths.get(name, 1e9) <= OPENER_END: continue
             seq = opener_seq(p, int(sid), prof)
-            if seq and k["day"] > KIT_CHANGES.get(job, ("",))[0]: out.append(dict(seq=seq, dmg=dmg.get(name), who=name))
+            if seq and B.same_kit(job, k["day"]): out.append(dict(seq=seq, dmg=dmg.get(name), who=name))
     return out
 
 
-# opener kit changes the clears predate: openers on the job are compared only with clears after the change. A job with
-# fewer than three clears to compare with (after such a change, or with none at all, like Bard) is compared within our
-# own groups instead. White Mage starts the pull with a Blood Lily (Afflatus Misery right away);
-# none of the WHM clears (2025-03 to 2025-12-12) has it and nearly every pull of ours does, so the change came after
-# 2025-12-12 (exact patch not pinned down)
-KIT_CHANGES = {"WhiteMage": ("2025-12-12", "White Mage now starts the pull with a Blood Lily, which none of the WHM clears (all older) had")}
-OUR_CODES = None              # our reports, for references from our own groups; None reads them from site/data.json
-
+# Openers on a job whose kit changed are compared only with clears after the change (build_benchmark.KIT_CHANGES). A job
+# with fewer than three clears to compare with (after such a change, or with none at all, like Bard) is compared within
+# our own groups instead.
 
 @functools.lru_cache(maxsize=None)
 def group_openers(job):
@@ -698,9 +861,8 @@ def group_openers(job):
     to OPENER_S. Returns [dict(seq, dmg, who)]."""
     import acts, fflogs
     from scorecard import OPENER_S, tincture_dps
-    codes = OUR_CODES if OUR_CODES is not None else list(json.loads((HERE / "site" / "data.json").read_text(encoding="utf-8"))["reports"])
     prof, seqs, dmg = profile(job), collections.defaultdict(list), collections.defaultdict(list)
-    for code in codes:
+    for code in our_codes():
         cf = fflogs.CACHE / f"report_{code}.json"
         if not cf.exists(): continue
         data = json.loads(cf.read_text())
@@ -823,6 +985,6 @@ def opener(job, seqs, ratio=1.0, who=None):
         r["late"] = (r["name"] in timed and r["t_clears"] is not None and r["t_theirs"] is not None and abs(r["t_theirs"] - r["t_clears"]) >= 1.5
                      and round(r["t_theirs"] - r["t_clears"], 1)) or None
     rows.sort(key=lambda r: (r["t_clears"] if r["t_clears"] is not None else 99, r["name"]))
-    change = (KIT_CHANGES[job][1] if job in KIT_CHANGES else "No clear in the benchmark plays the job") if source == "groups" else None
+    change = (B.KIT_CHANGES[job][1] if job in B.KIT_CHANGES else "No clear in the benchmark plays the job") if source == "groups" else None
     return dict(source=source, change=change, clears=ref["clears"], clears_all=ref["all"], basis=ref["basis"], pulls=len(full), gcds=gcds, best_dmg=ref["dmg"], all_dmg=ref["all_dmg"],
                 best=ref["steps"], usual=[dict(t=t, name=n, gcd=g) for t, n, g in usual], skills=rows)

@@ -308,7 +308,7 @@ wipe called) counted after it when there are more of them; Raid leader focus lea
 
 | Page | What it shows |
 |---|---|
-| Players | Every player across the raid days, the most recent first, with a search box and headers that sort (see below); the explanation is behind the title's "?". **Jobs · vs Clears**: every job they played, most played first, each in an entry of the same width (four to a line) so the icons line up from row to row, with its rDPS over 0:00–2:00 (the best quarter of their clean pulls) against clearers on the job from the latest night they played it with a clean pull, and its grade dot; a job none of the clears plays (Bard) is compared with our other players on it instead, unmarked in the table and named in the entry's hover text (their best quarter over the median of the others', each counted once at the median of their nights, `playerDps` in `site/app.js`); * when one or two compare; "–" with no clean pull on the job; it sorts by their most played job that has a value. Nights, pulls, mistakes and wipes per pull over all of them, with an arrow after the mistakes' dot for their latest night against their earlier ones (▲ more, ▼ fewer, 20% and 0.05 or more apart, ▸ about the same; hovering the cell gives both), and their latest night. On the hosted site it reads each report's `people` (`build_site.progress_of`: per player their jobs, pulls, mistakes and wipes, and per job its pulls, vs Clears and best quarter), so it needs no full records. Each row opens the player's summary |
+| Players | Every player across the raid days, the most recent first, with a search box and headers that sort (see below); the explanation is behind the title's "?". **Jobs · vs Clears**: every job they played, most played first, each in an entry of the same width (four to a line) so the icons line up from row to row, with its rDPS over 0:00–2:00 (the best quarter of their clean pulls) against clearers on the job from the latest night they played it with a clean pull, and its grade dot; White Mage against other groups' pulls (see Jobs whose kit changed); a job none of the clears plays (Bard) is compared with our other players on it instead, unmarked in the table and named in the entry's hover text (their best quarter over the median of the others', each counted once at the median of their nights, `playerDps` in `site/app.js`); * when one or two compare; "–" with no clean pull on the job; it sorts by their most played job that has a value. Nights, pulls, mistakes and wipes per pull over all of them, with an arrow after the mistakes' dot for their latest night against their earlier ones (▲ more, ▼ fewer, 20% and 0.05 or more apart, ▸ about the same; hovering the cell gives both), and their latest night. On the hosted site it reads each report's `people` (`build_site.progress_of`: per player their jobs, pulls, mistakes and wipes, and per job its pulls, vs Clears and best quarter), so it needs no full records. Each row opens the player's summary |
 | Player summary | `#/player/<name>`, a player over every raid day (it loads all their reports). Tiles: pulls, nights and hours in combat, jobs with pulls on each, the furthest pull they have seen, mistakes per pull and per minute in pulls, wipes caused with their share of the blamed wipes in their pulls (a fair share is 12.5%). **Mechanics**: per mechanic, the pulls that reached it (still going when it began), their mistakes (their shares) and those per pull reaching it, the share of those pulls clean of their mistakes, the pulls lost on them there, their most common mistake in it, a trend (later nights against earlier, 20% apart) and Drill / Brief links; the mechanic with the most per pull is marked, and mechanics they never erred in are named in a line under it. **Pulls**: every pull they played, night by night, as a bar as long as the pull, coloured by how it ended for them (the kill, the wipe put on them, their death before the pull was lost by whose mistake it was, or alive when it was lost: dying in the collapse that lost it counts as alive); a bar opens its pull. **Deaths**: their deaths before each pull was lost by whose mistake (their own, someone else's, no culprit found) and the deaths of others their mistakes caused before it was lost, with the players most often involved; the deaths that lost a pull and the collapse after are left out, since a raidwide would put every death on one culprit. **Damage**: per job, rDPS on clean pulls night by night (median, best, their ceiling plus the buffs they gave) against the clearers' average, how far a night's clean pulls spread (standard deviation over the mean), and damage by phase against clearers night by night. **Rotation**: per job played on two nights or more, the costed rotation checks added up night by night with their two costliest on their own; opener damage against the clears; raid buff timing per burst and night. **Through the night** (from four nights, `THIRDS_NIGHTS`): their mistakes per minute in the first, middle and last third of their nights against their groups' per player. **Night by night**: their top issues by raid day, mistakes per pull and wipes over the nights, and a row per night and job (mistakes per pull and per minute, wipes, vs Clears, uptime, rotation loss, opener against clearers) linking to that night's page |
 | Raid days | Tiles: pulls, best pull, furthest seen (the longest pull, the mechanic it reached, its day, group and pull), latest day, mistakes per pull; the burndown; trends across days (how far pulls got, pulls clean through each mechanic, mistakes per pull and per minute, damage lost to mistakes, party DPS against the clears, pull pacing), the night in thirds and a table of days |
 | Day | The day's groups side by side, their boss HP checkpoints in one chart (a block of rows per mechanic, a row per group), and heatmaps of all mistakes and of what wiped each group (rows named by mechanic, see below) |
@@ -335,7 +335,7 @@ link).
 |---|---|
 | Mistakes/pull | The player's mistakes per pull: every death or Damage Down they caused, not just a pull's first, and the few mistakes that count without either (both Superchain I lasers on one player). A mistake that kills several players counts once, and deaths that are only fallout of the player's own earlier mistake are not counted again. Being killed by someone else's error does not count. Mistakes are counted until the pull is lost; the collapse after that is not. Each counts the player's share of it (see Shares below): in full, ½ when the classifier could not tell them from one other player, ⅛ of a healing shortfall spread over the party. Deaths/pull and DD/pull split it the same way; a mistake with neither counts only in the total. |
 | Wipes | Share of the player's pulls where their mistake is what lost the pull (see below), each wipe counted by the player's share of the entry that decided it, as mistakes are. |
-| vs Clears | rDPS over 0:00–2:00, averaged over the player's best quarter of clean pulls, against the average player on the same job in the benchmark's clears without The Echo; * when only 1–2 clearers played the job. |
+| vs Clears | rDPS over 0:00–2:00, averaged over the player's best quarter of clean pulls, against the average player on the same job in the benchmark's clears without The Echo; * when only 1–2 clearers played the job. White Mage is compared with other groups' pulls instead, marked "vs other groups" (see Jobs whose kit changed). |
 | Uptime | Active GCD time over 0:00–2:00, against clearers of the same role. |
 | Pulls | The night's pulls. A player who changed jobs during the night has a row per job, showing the pulls on that job of the night's, "28 of 47": their mistakes and wipes per pull count over the whole night, vs Clears and uptime over the job's own pulls. The player summary's night table does the same. |
 
@@ -670,10 +670,8 @@ Every other player on the job counts like one clear, with their usual opener and
 days, so a regular on the job doesn't outweigh the others; the player themselves is left out. Bard has no clears at
 all, so a BRD gets only this opener comparison, no rotation checks. With four BRDs the reference is thin (each is
 compared with three others, often one other player's opener), and the card and tile say so below five players.
-**Kit changes the clears predate** (`KIT_CHANGES`): only clears after the change count for the job's opener. White
-Mage is the one so far: it now starts the pull with a Blood Lily (Afflatus Misery
-right away, in 98% of our pulls), which none of the 12 WHM clears (2025-03 to 2025-12-12) had, so the change came after
-2025-12-12. The card, the opener tile ("vs groups") and the focus lists say when a job is compared within our groups.
+For **a job whose kit changed after its clears** (White Mage: see Jobs whose kit changed) only the clears since count.
+The card, the opener tile ("vs our groups") and the focus lists say when a job is compared within our groups.
 
 The card lists the flagged differences and shows the reference opener next to their usual one (red: a skill the other
 doesn't have); its table view has the per-skill counts and first casts. Dancer steps count as one step, since they come
@@ -700,6 +698,41 @@ the clears as a share of the player's DPS: green under 5%, yellow under 15%, red
 The two overlap, so they are graded apart, never added. Over our 175 player-days, rotation splits 127 / 39 / 9
 (green / yellow / red) and abilities 93 / 57 / 25. Healers come out highest (median 10.8% on abilities), partly from
 healing GCDs our groups need.
+
+### Jobs whose kit changed
+
+Patch 7.4 (16 December 2025) starts White Mage with full Lilies and a Blood Lily: a free Afflatus Misery at the pull. None
+of its 12 clears in the benchmark has it (2025-03 to 2025-12-12, four players), and until 2026-12-14 our White Mages read
+19% over them in vs Clears (median over their nights), the other jobs between -6% and +11%; now 6%. `KIT_CHANGES` in `build_benchmark.py` holds such jobs with the
+patch day and the reason the pages show; nothing else names White Mage, so another job needs only an entry there. A clear
+up to the patch day then counts for none of the job's figures. While fewer than three players (`THIN`) have cleared since:
+
+| Figure | Compared with |
+|---|---|
+| vs Clears (group, player and Players pages), the line in the rDPS charts, the first two phases of Damage by phase | White Mages in other groups' pulls since the patch, wipes included (below); "vs other groups" |
+| Later phases | our other players on the job: the median of each one's mean over all their clean samples; none below three others (`GROUP_PLAYERS`) with two samples each (`GROUP_RUNS`) |
+| Rotation checks, casts (Abilities), a pull's rotation loss, the focus lists and grades made of them | our other players on the job: each one's rate per second over the same stretch of the pulls they lived through, averaged over players; "vs our groups" |
+| Openers | our other players on the job, as for any job with fewer than three clears |
+| A pull's party damage and party rotation loss | left out of both, which stay against the clears (a Bard always was) |
+| Party DPS, minimum to clear, HP checkpoints, uptime by role, buff timing | unchanged: the clears' parties keep their White Mage. The missing Misery is about 0.5% of a party's damage, and it changes no uptime |
+
+The player themselves is always left out of "our other players" and every other player counts once, over all nights
+(`group_players` in `checks.py`, measured by the same functions as the player compared with them: `clean_phases` and `ends` in
+`scorecard.py`). With no clears or pulls to fall back on, vs Clears and the first phases would be within our groups too.
+
+Two things keep this from telling healers to heal less. Within our groups the **Healing GCDs** check has no cost, so it
+never reaches a focus list or a grade (half the players would always be above the others), and GCDs spent healing beyond the others'
+aren't counted as missing Glares in Abilities. There is no optimizer ceiling for the job either (the user's call).
+
+**Other groups' pulls** (`build_benchmark.py --pulls`, kept as `pulls` in `benchmark.json`: report, fight and numbers for the
+players, no names). 0:00-2:00 of a wipe says as much as 0:00-2:00 of a clear, so every Savage Athena pull past 2:00
+counts in which the White Mage had no death or Damage Down until then, on the clears' conditions: level 90, gear like ours,
+no Echo, tinctures taken out, a night uploaded twice counted once. Our own groups are left out (our reports, parties with four
+or more of our players, and our White Mages elsewhere). Each player counts once, with the figure ours are measured by (their best quarter of a night, the median over
+their nights). They are too short for the rotation checks, which run to the end of a pull, and our groups have more openers to go by.
+On 2026-12-14 that left 59 pulls of 4 players out of 1,500 reports with Savage pulls: 8 White Mages played at our level and gear, 4 of them with The Echo.
+It is thin: one of the four has a single pull, the lowest; without it the average would be 7,737 rDPS instead of 7,314.
+Our own White Mages' median is 7,749.
 
 ### Pulls
 
@@ -899,9 +932,9 @@ in `kills`; the others are kept under `duplicates` with `same_as`. Until 2026-12
 
 **The Echo.** Some clears were played with The Echo turned on (+20% damage, HP and healing): 15 of the 38, all among the
 faster kills (Echo is what made them fast). They still count for everything about casts and timing (rotation checks, openers, burst, cooldowns, gauges)
-but not for damage, boss HP checkpoints or kill time. The exception is a job with fewer than three clear players without The Echo: its
-Echo clears count too, damage divided by 1.2 (rDPS, damage by phase, opener damage), marked `echo_corrected`. That
-fills Dragoon, Gunbreaker, White Mage, Summoner, Red Mage and others; the corrected values land within a few percent
+but not for damage, boss HP checkpoints or kill time. The exception is a job with fewer than three clear players without The Echo: all its
+Echo clears' players count too (until 2026-12-14 only until the job had three, so the order of the list left some out), damage divided by 1.2 (rDPS, damage by phase, opener damage), marked `echo_corrected`. That
+fills Dragoon, Gunbreaker, Summoner, Red Mage and others; the corrected values land within a few percent
 of the few clean ones. `python tools/scorecard/build_benchmark.py --rebuild` recomputes
 `benchmark.json` from the kills it already lists. Our own reports are checked the same way: pulls with The Echo are left
 out of every damage figure (rDPS against clearers, damage by phase, opener damage, party DPS, boss HP checkpoints, damage
@@ -929,6 +962,7 @@ python tools/scorecard/build_benchmark.py [--since 2025-01-01] [--until 2026-10-
 python tools/scorecard/build_benchmark.py --checkpoints-only     # only refit the HP checkpoints, same kills
 python tools/scorecard/build_benchmark.py --windows-only         # only redo the per-phase values, same kills
 python tools/scorecard/build_benchmark.py --rebuild              # everything again from the caches, same kills
+python tools/scorecard/build_benchmark.py --pulls                # other groups' pulls for the jobs in KIT_CHANGES, then as --rebuild
 python tools/scorecard/build_benchmark.py --add --since 2024-06-28 --until 2024-12-31   # add a period's clears
 ```
 
@@ -936,7 +970,8 @@ python tools/scorecard/build_benchmark.py --add --since 2024-06-28 --until 2024-
 
 A full rebuild reads several thousand report pages and can use an hour or more of the API's hourly budget; it
 waits out the rate limit by itself and caches its progress in `.cache/benchmark/`, so it can be stopped and
-resumed. Run `build_site.py --reanalyse` afterwards so the site picks up the new values.
+resumed. `--pulls` reads a year of reports, wipes included: about 11,000 of the hourly 18,000 points and 25 minutes the first time, afterwards only what
+is new (not on a raid evening: the worker follows our logs with the same key). Run `build_site.py --reanalyse` afterwards so the site picks up the new values.
 
 ## Files
 
@@ -950,7 +985,7 @@ resumed. Run `build_site.py --reanalyse` afterwards so the site picks up the new
 | `pallas.py` | Phase 2's pulls as progress: fetching, the report's `pallas` part, the mechanics' start times (run it to measure them again) |
 | `classifier.py` | Mistake attribution, and the rule book of which rules apply from which raid day |
 | `blame_diff.py` | Every attribution that changes between two versions of the classifier, over every cached report |
-| `checks.py` | Rotation checks against the clears |
+| `checks.py` | Rotation checks against the clears, or within our groups for a job whose kit changed |
 | `acts.py` | Casts, begun casts and outgoing damage per pull, cached |
 | `gamedata.py` | Action data (GCD or not, base recast, charges) and action icons from XIVAPI, cached |
 | `fflogs.py` | FFLogs v2 client: token, rate-limit waits, paged events, batched tables, character ids, a report's upload state; `--login` for archived reports |

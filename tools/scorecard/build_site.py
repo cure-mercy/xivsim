@@ -117,7 +117,7 @@ def mistake_times(codes):
 def benchmark_summary(bench, codes=()):
     return dict(built=bench["built"], hp_checkpoints=bench["hp_checkpoints"],
                 pools={p: dict(kills=v["kills"], kill_median_s=v["kill_median_s"], party_dps_median=v["party_dps_median"], party_dps_min=v.get("party_dps_min"),
-                               role_uptime=v["role_uptime"], jobs=v["jobs"], whole=v.get("whole", {})) for p, v in bench["pools"].items()},
+                               role_uptime=v["role_uptime"], jobs=v["jobs"], whole=v.get("whole", {}), kit_changes=v.get("kit_changes", {})) for p, v in bench["pools"].items()},
                 grades=dict(mistakes=S.G_MIST, wipes=S.G_WIPE, damage=S.G_DMG, uptime=S.G_UP), window_s=S.WINDOW,
                 windows=bench.get("windows", []),
                 # seconds of kill time per 1% of boss HP, at the pace of a clear
@@ -293,9 +293,9 @@ def add_report(site, code, group, refresh, bench):
         raise SystemExit(f"{code}: no Savage P12S pulls in this report")
     data = dict(startTime=p2["startTime"]) if only2 else S.fetch(code, refresh, bench)
     codes = sorted(set(site["reports"]) | {code})   # for references from our own groups
-    if codes != checks.OUR_CODES or refresh:   # their openers are cached per job, from these reports' downloads: not in a
+    if codes != checks.OUR_CODES or refresh:   # what they do is cached per job, from these reports' downloads: not in a
         checks.OUR_CODES = codes               # long run (the worker) after a report came, went or was downloaded again
-        checks.group_openers.cache_clear(); checks.opener_ref.cache_clear()
+        checks.forget_groups()
     day = datetime.datetime.fromtimestamp(data["startTime"] / 1000).date().isoformat()
     taken = {r["group"]: c for c, r in site["reports"].items() if r["day"] == day and c != code}
     if not group: group = site["reports"][code]["group"] if code in site["reports"] else next(f"G{n}" for n in range(1, 99) if f"G{n}" not in taken)

@@ -8,6 +8,7 @@ URL = ("https://v2.xivapi.com/api/sheet/Action?rows={}&fields=Name,ActionCategor
        "AdditionalCooldownGroup,Recast100ms,MaxCharges,IsPlayerAction,ActionCombo")
 GCD_GROUP = 58
 CF = fflogs.CACHE / "actions.json"
+_HAVE = {}                                       # the cache file, read once a process: checks.py asks thousands of times
 UA = {"User-Agent": "xivsim-scorecard/1.0"}      # XIVAPI refuses Python's default user agent
 
 
@@ -18,8 +19,8 @@ def _get(url):
 def actions(ids):
     """{action id: dict(name, gcd, category, recast, charges, combo)} for the ids that are game actions; combo is the
     action that has to come right before for the combo bonus (0 for none)."""
-    have = json.loads(CF.read_text()) if CF.exists() else {}
-    have = {k: v for k, v in have.items() if v is None or "combo" in v}     # entries cached before combo was read
+    have = _HAVE
+    if not have and CF.exists(): have.update({k: v for k, v in json.loads(CF.read_text()).items() if v is None or "combo" in v})   # entries cached before combo was read
     want = sorted({int(i) for i in ids if 0 < int(i) < 100000 and str(int(i)) not in have})
     for i in range(0, len(want), 100):
         part = want[i:i + 100]
@@ -37,8 +38,9 @@ def actions(ids):
                                           recast=f["Recast100ms"] / 10, charges=f["MaxCharges"],
                                           combo=(f.get("ActionCombo") or {}).get("row_id") or 0)
         for a in part: have.setdefault(str(a), None)
-    CF.write_text(json.dumps(have))
-    return {int(k): v for k, v in have.items() if v and int(k) in {int(i) for i in ids}}
+    if want: CF.write_text(json.dumps(have))
+    ids = {str(int(i)) for i in ids}
+    return {int(k): v for k, v in have.items() if v and k in ids}
 
 
 # --- icons -----------------------------------------------------------------------------------------------------------

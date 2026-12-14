@@ -729,23 +729,57 @@ def downtime(p, res, end):
     return out
 
 
-def analyse(group, data, bench):
-    echo = {str(i) for i in data.get("echo_pulls", [])}           # pulls with The Echo: no damage figures from them
-    # 0:00-2:00 damage with tinctures taken out (rDPS and the party's total), like the clears' it is compared with
+def comparable(data):
+    """A report's downloads with the damage figures ready to compare: pulls with The Echo left out of them, and tinctures
+    taken out of 0:00-2:00 (rDPS and the party's total), like the clears'."""
+    echo = {str(i) for i in data.get("echo_pulls", [])}
     tables = {k: [dict(y, rdps=y["rdps"] - g, total=y["total"] - g * WINDOW) for y in v for g in [pot_gain(data, k, y)]]
               for k, v in data["tables"].items()}
-    data = dict(data, tables={k: v for k, v in tables.items() if k not in echo},
+    return dict(data, tables={k: v for k, v in tables.items() if k not in echo},
                 wtables={k: v for k, v in data.get("wtables", {}).items() if k not in echo},
                 otables={k: v for k, v in data.get("otables", {}).items() if k not in echo},
                 hp={k: v for k, v in data.get("hp", {}).items() if k not in echo})
-    names = {a["id"]: a["name"] for a in data["masterData"]["actors"] if a["subType"] in ROLE}
+
+
+def best_quarter(xs):
+    """A night's rDPS for "vs Clears": the mean of the best quarter of its clean pulls (the best two at least)."""
+    xs = sorted(xs, reverse=True)
+    return st.mean(xs[:max(2, len(xs) // 4)]) if xs else None
+
+
+def ends(p, f, res):
+    """(whose mistake lost the pull, the entry that did, when it was lost: until then mistakes count, each player's lost
+    time)."""
+    dur = (f["endTime"] - f["startTime"]) / 1000
+    cul, trig = wipe_of(res) if not f.get("kill") else ([], None)
+    return cul, trig, trig["t"] + MISTAKE_AFTER_WIPE if trig else dur, downtime(p, res, dur)
+
+
+def clean_phases(data, f, act, down, cutoff):
+    """(phase, its start, its end, table row, nDPS with tinctures taken out as the clears' is) for every player who was
+    alive and unweakened through a phase of the pull, before the pull was lost."""
+    med = data.get("medicated", {}).get(str(f["id"]), {})
+    for wname, a, b in windows_of(f):
+        for y in data.get("wtables", {}).get(str(f["id"]), {}).get(wname, []):
+            if b <= cutoff and not any(s < b and e > a for s, e, _, _ in down.get(y["name"], [])):
+                yield wname, a, b, y, y["ndps"] - (tincture_dps(act, med.get(y["name"]), y["name"], a, b) if act else 0)
+
+
+def pulls_of(data, A):
+    """(every pull as the classifier reads it, the light parties, the raid day as build_site.py's). A: the casts (acts.report)."""
     rep = {"masterData": data["masterData"], "deaths": data["deaths"]}
     ev = {"abilities": data["abilities"], "dmg": data["dmg"], "debuffs": data["debuffs"], "wf": data.get("wf"), "p3": data.get("p3"), "sc1": data.get("sc1"), "p2": data.get("p2"), "pall": data.get("pall"), "sc2": data.get("sc2")}
+    pulls = [Pull(data["code"], f, rep, ev, acts=A.get(str(f["id"]))) for f in data["fights"]]
+    return pulls, infer_light_parties(pulls), datetime.datetime.fromtimestamp(data["startTime"] / 1000).date().isoformat()
+
+
+def analyse(group, data, bench):
+    echo = {str(i) for i in data.get("echo_pulls", [])}           # pulls with The Echo: no damage figures from them
+    data = comparable(data)
+    names = {a["id"]: a["name"] for a in data["masterData"]["actors"] if a["subType"] in ROLE}
     import acts                                 # the players' casts, for the rules that read them (the Glaukopis swap)
     A = acts.report(data["code"], data["fights"])
-    pulls = [Pull(data["code"], f, rep, ev, acts=A.get(str(f["id"]))) for f in data["fights"]]
-    lp = infer_light_parties(pulls)
-    day = datetime.datetime.fromtimestamp(data["startTime"] / 1000).date().isoformat()   # the raid day, as build_site.py's
+    pulls, lp, day = pulls_of(data, A)
     attended, nmist, mcauses = collections.Counter(), collections.Counter(), collections.defaultdict(collections.Counter)
     nkind = collections.Counter()               # (player, "death" / "DD" / "hit") -> mistakes
     nwipe, wcauses = collections.Counter(), collections.defaultdict(collections.Counter)
@@ -767,7 +801,7 @@ def analyse(group, data, bench):
                    first=round(first_mistake(data, f)[0], 1), deaths=sum(1 for r in res if r["kind"] == "death"), wipe=None, mistakes=[],
                    players=sorted(names[pid] for pid in f["friendlyPlayers"] if pid in names))
         pull_rows.append(row)
-        cul, trig = wipe_of(res) if not f.get("kill") else ([], None)
+        cul, trig, cutoff, down = ends(p, f, res)
         inc = [r for r in res if r["kind"] != "hit"]   # deaths and Damage Downs
         if inc:
             first = [r for r in inc if r["t"] <= inc[0]["t"] + 1.5]
@@ -792,7 +826,6 @@ def analyse(group, data, bench):
                                   else "after" if r["t"] >= lost_at else None)
                              for r in res if r["kind"] == "death"]
         # every mistake while the pull was still alive; what happens during the collapse is forced or noise
-        cutoff = trig["t"] + MISTAKE_AFTER_WIPE if trig else dur
         traces = {r["cause"]: r["trace"] for r in res if r.get("trace")}   # the site shows a chained cause as a tree
         for c, t, cause, mech, kind, cf, tag, sh in mistakes_of(res):
             if t <= cutoff:
@@ -801,17 +834,11 @@ def analyse(group, data, bench):
                 wmist[c] += sh; wkind[(c, kind)] += sh; mconf[c][cf] += 1
                 row["mistakes"].append(dict(who=c, t=round(t, 1), mechanic=mech, label=lab, cause=cause, kind=kind, conf=cf, **({"share": round(sh, 3)} if sh < 1 else {}),
                                             **({"trace": traces[cause]} if cause in traces else {})))
-        down = downtime(p, res, dur)
         lives.append((row, down, min(cutoff, dur)))
-        # a phase is a clean sample for a player when they were alive and unweakened through it, before the pull was lost;
-        # `bare`: its nDPS with tinctures taken out, as the clears' it is compared with
-        act, med = A.get(str(f["id"])), data.get("medicated", {}).get(str(f["id"]), {})
-        for wname, a, b in windows_of(f):
-            for y in data.get("wtables", {}).get(str(f["id"]), {}).get(wname, []):
-                if b <= cutoff and not any(s < b and e > a for s, e, _, _ in down.get(y["name"], [])):
-                    bare = y["ndps"] - (tincture_dps(act, med.get(y["name"]), y["name"], a, b) if act else 0)
-                    wsamples[(y["name"], y["job"], wname)].append(dict(y, pull=n, end=b, bare=bare))
-                    pphase[(y["name"], y["job"], n)].append((wname, bare, b - a))
+        med = data.get("medicated", {}).get(str(f["id"]), {})
+        for wname, a, b, y, bare in clean_phases(data, f, A.get(str(f["id"])), down, cutoff):
+            wsamples[(y["name"], y["job"], wname)].append(dict(y, pull=n, end=b, bare=bare))
+            pphase[(y["name"], y["job"], n)].append((wname, bare, b - a))
         # a kill, the whole of it: rDPS as played, tinctures left in (the user's call, 2026-12-14; `pots`: how many), and
         # whether the player went through it without a death or Damage Down
         if f.get("kill") and str(f["id"]) not in echo:
@@ -887,6 +914,23 @@ def analyse(group, data, bench):
     for f, row in zip(data["fights"], pull_rows):
         for name, job in A.get(str(f["id"]), {}).get("players", {}).values(): played[(row["n"], name)] = job
 
+    bwin = {w["name"]: w for w in bench.get("windows", [])}
+    # what each player on a job whose kit changed since the clears is compared with instead: our other players on it
+    within = {}
+    def peers(name, job):
+        if checks.source(job) == "clears": return None
+        if (name, job) not in within: within[(name, job)] = checks.group_damage(job, name)
+        return within[(name, job)]
+
+    def versus(value, ref, them, key, metric):
+        """A figure against the benchmark's entry for it (ref), or our other players' (them, peers()) when the job's kit has
+        changed since the clears and no pulls of other groups cover it: (difference, players compared with, some of them
+        with The Echo[, "pulls" or "groups" when they aren't clears]), None without anything to compare with."""
+        if value is None: return None
+        if ref and (them is None or ref.get("source") == "pulls"):
+            return (value / ref[metric] - 1, ref["players"], ref.get("echo_corrected", False)) + (("pulls",) if ref.get("source") else ())
+        return (value / them[key][0] - 1, them[key][1], False, "groups") if them and key in them else None
+
     def pull_detail(name, job):
         """One entry per pull the player played on this job: how it went for them."""
         rot = {x["n"]: x for x in (rotation.get((name, job)) or {}).get("per_pull", [])}
@@ -896,8 +940,8 @@ def analyse(group, data, bench):
             # deaths before the pull was lost; everyone dies once it is
             lost_at = row["wipe"]["t"] - 1 if row["wipe"] else until       # the deciding mistake's deaths are the wipe itself
             death = next(((s, r) for s, e, share, r in sorted(down.get(name, []), key=lambda x: x[0]) if share == 1.0 and s < lost_at), None)
-            ref = {w["name"]: w["pools"]["clears"]["jobs"].get(job, {}).get("ndps") for w in bench.get("windows", [])}
-            ph = [(nd / ref[w] - 1, sec) for w, nd, sec in pphase.get((name, job, row["n"]), []) if ref.get(w)]
+            them = peers(name, job)
+            ph = [(v[0], sec) for w, nd, sec in pphase.get((name, job, row["n"]), []) if (v := versus(nd, bwin.get(w, {}).get("pools", {}).get("clears", {}).get("jobs", {}).get(job), them, w, "ndps"))]
             r = rot.get(row["n"], {})
             out.append(dict(n=row["n"], dur=row["dur"], kill=row["kill"], boss=row["boss"],
                             wipe=row["wipe"]["label"] if row["wipe"] else None,
@@ -920,7 +964,6 @@ def analyse(group, data, bench):
     for rows in data["tables"].values():
         for y in rows: samples[(y["name"], y["job"])].append(y)
     party = [sum(y["total"] for y in rows) / WINDOW for rows in data["tables"].values() if len(rows) == 8]
-    bwin = {w["name"]: w for w in bench.get("windows", [])}
     players = []
     for name in attended:
         # without a clean 0:00-2:00 sample, the job of their actor in the P12S pulls: FFLogs makes an actor per job a
@@ -928,10 +971,10 @@ def analyse(group, data, bench):
         jobs = [j for (n, j) in samples if n == name] or job_in_pulls(data, name)
         for job in jobs:
             v = samples.get((name, job), [])
-            xs = sorted((y["rdps"] for y in v), reverse=True)
-            top = st.mean(xs[:max(2, len(xs) // 4)]) if xs else None
+            xs, them = [y["rdps"] for y in v], peers(name, job)
+            top = best_quarter(xs)
             cj = bench["pools"]["clears"]["jobs"]
-            vs = (top / cj[job]["rdps"] - 1, cj[job]["players"], cj[job].get("echo_corrected", False)) if top and job in cj else None
+            vs = versus(top, cj.get(job), them, "best", "rdps")
             up = st.mean(y["active"] for y in v) if v else None
             phases = []
             for wname, a, b in WINDOWS:   # damage per phase: rotation (nDPS, tinctures taken out) and GCD uptime against clearers on the job
@@ -942,9 +985,11 @@ def analyse(group, data, bench):
                 nd, act = st.mean(x["bare"] for x in sm), st.mean(x["active"] for x in sm)
                 ref = bwin.get(wname, {}).get("pools", {}).get("clears", {}).get("jobs", {}).get(job)
                 rup = bwin.get(wname, {}).get("pools", {}).get("clears", {}).get("role_uptime", {}).get(ROLE.get(job, "Melee"))
-                phases.append(dict(window=wname, n=len(sm), each=each, ndps=nd, uptime=act, uptime_diff=act - rup if rup else None,
-                                   vs=(nd / ref["ndps"] - 1, ref["players"], ref.get("echo_corrected", False)) if ref else None))
+                phases.append(dict(window=wname, n=len(sm), each=each, ndps=nd, uptime=act, uptime_diff=act - rup if rup else None, vs=versus(nd, ref, them, wname, "ndps")))
             players.append(dict(group=group, name=name, job=job, role=ROLE.get(job, "Melee"), pulls=attended[name],
+                                # not compared with the clears, and why: its "vs clears" figures say what they are against (versus), its
+                                # casts (rotation, openers) are against our other players'
+                                **(dict(against=dict(source="groups", change=checks.B.KIT_CHANGES[job][1])) if them is not None else {}),
                                 # mrate, wrate and the _w counts count each culprit's share; the plain counts every mistake as 1
                                 mistakes=nmist[name], mistakes_w=wmist[name], mrate=wmist[name] / attended[name], mrate_raw=nmist[name] / attended[name],
                                 mdeath=nkind[(name, "death")], mdd=nkind[(name, "DD")], mdeath_w=wkind[(name, "death")], mdd_w=wkind[(name, "DD")],
