@@ -1995,7 +1995,7 @@ function jobLanes(rows) {
 let JOBS_VIEW = "2min", JOBS_METRIC = "ndps";   // kept for the visit
 function jobsCard(jobs) {
   const whole = jobs.some(fullCeil) && jobs.some(j => DATA.ours && DATA.ours[j] && DATA.ours[j].kills);   // (not in data from before the whole-P1 view)
-  const holder = el("div"), full = whole ? mmss(fullCeil(jobs.find(fullCeil)).window) : "";
+  const holder = el("div", { class: "card-holder" }), full = whole ? mmss(fullCeil(jobs.find(fullCeil)).window) : "";
   const metrics = [["ndps", "nDPS"], ["rdps", "rDPS"]], views = whole ? [["2min", "0:00–2:00"], ["whole", `Whole P1 (0:00–${full})`]] : [];
   const show = focus => {
     const before = holder.querySelector(".table-wrap"), table = before && !before.hidden;
@@ -2039,9 +2039,12 @@ function spreadChart(rows, lanes, tip, label) {
       hit.addEventListener("click", () => (location.hash = rotHref(r.job)));
       hit.addEventListener("keydown", e => { if (e.key === "Enter") location.hash = rotHref(r.job); });
       const icon = (DATA.rotations[r.job] || {}).job_icon;
-      svg.append(hit, ...(icon ? [sv("image", { href: icon, x: 0, y: cy - 9, width: 18, height: 18 })] : []),
-        sv("text", { class: "lbl", x: icon ? 24 : 0, y: cy + 4 }, clip(jobName(r.job), lab - 30)),
+      // each job a strip of its own, and a line joining its marks, ours and the clears': loose dots are hard to match to a job
+      const joined = (cls, vs, y) => { const v = vs.filter(inside); return v.length > 1 ? [sv("line", { class: `span ${cls}`, x1: X(Math.min(...v)), x2: X(Math.max(...v)), y1: y, y2: y })] : []; };
+      svg.append(sv("rect", { class: "lane", x: 0, y: y + 1, width, height: row - 2, rx: 4 }), hit, ...(icon ? [sv("image", { href: icon, x: 4, y: cy - 9, width: 18, height: 18 })] : []),
+        sv("text", { class: "lbl", x: icon ? 28 : 4, y: cy + 4 }, clip(jobName(r.job), lab - 34)),
         ...(r.top ? [sv("rect", { class: "ceil-band", x: X(Math.max(x0, r.top.lo)), y: cy - 13, width: Math.max(2, X(Math.min(x1, r.top.hi)) - X(Math.max(x0, r.top.lo))), height: 26, rx: 3 })] : []));
+      svg.append(...(r.box ? [] : joined("ours", [...r.s, ...(r.hollow || [])], by)), ...joined("clears", r.clears, cy + 9));
       // marks (whole kills): round with a tincture, a diamond without
       const mark = (cls, m, y, r) => m.pot ? sv("circle", { class: cls, cx: X(m.v), cy: y, r }) : sv("path", { class: cls, d: `M${X(m.v)} ${y - r * 1.3}l${r * 1.3} ${r * 1.3}l${-r * 1.3} ${r * 1.3}l${-r * 1.3} ${-r * 1.3}Z` });
       const ofOurs = r.marks || [...(r.hollow || []).map(v => ({ v, pot: true })), ...r.s.map(v => ({ v, clean: true, pot: true }))];
