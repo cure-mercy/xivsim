@@ -41,7 +41,7 @@ with the chakra's. The band (lo / hi) is the p16-p84 of the draws, each spread b
 mixture of normals): as many pulls as one SD either side, but lopsided, as proc luck is. Other jobs: the ceiling +- sd.
 The draws are cached in .cache/procs/ (delete it after a job model changes).
 
-The whole phase (`full`, 0:00 to the clears' median kill): bis.py --combined's own rotation replayed at its set, nothing
+The whole phase (`full`, 0:00-7:29): bis.py --combined's own rotation replayed at its set, nothing
 searched. Its damage is also split over the scorecard's phases (`phases`) and, through the last one, by the second (`tail`,
 for kills before or after the rotation's end): the same rotation replayed with every hit, swing and tick from the cut on
 left out (record_to), as FFLogs' table over 0:00 to the cut counts them. Its band is crit and direct-hit luck alone for
@@ -373,7 +373,7 @@ def tinctures(damage, until, gain):
 
 def full_ceiling(jobkey, log=print):
     """The job's ceiling over the whole phase, for the site's whole-P1 chart: the combined optimum's rotation at its set
-    (nDPS over 0:00 to the clears' median kill; lo / hi: crit and direct-hit luck alone, one standard deviation), its
+    (nDPS over 0:00-7:29; lo / hi: crit and direct-hit luck alone, one standard deviation), its
     nDPS in each phase, and `tail`: its damage from the last phase's start to each second after it. `pots`: what two
     tinctures add to it (`ndps`) and when they go (`at`), for the chart of whole kills; nothing else here has them."""
     dps = bis._rot()

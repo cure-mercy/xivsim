@@ -6,7 +6,7 @@ the fight's fixed timeline: when Athena can't be hit, and where our groups' stra
 compositions vary.
 
 ```
-python tools/rotation/solve.py                                # Black Mage, R1, 2.32 s GCD, no raid buffs, 0:00 to the median kill (449 s)
+python tools/rotation/solve.py                                # Black Mage, R1, 2.32 s GCD, no raid buffs, the whole phase (449 s)
 python tools/rotation/solve.py --slot R2 --var para2=debuff --var para3=cross
 python tools/rotation/solve.py --still                        # no forced movement: what running costs
 python tools/rotation/solve.py --gcd 2.14 --party RPR,SCH,RDM --until 120 --compare
@@ -61,7 +61,7 @@ whose hard casts Superchain II's runs cost most.
 | `--move` | extra windows in which nothing may be hard-cast (the last 0.46 s of a cast can be slid) |
 | `--pot` | allow one tincture (off by default: the scorecard strips tinctures) |
 | `--carry` | also value resources still held at the end, instead of dumping everything |
-| `--until` | end of the scored window, seconds (default the clears' median kill, 449 s; enrage is 458 s) |
+| `--until` | end of the scored window, seconds (default the whole phase, 449 s, `FULL_S` in `p12s.py`; enrage is 458 s) |
 | `--width` | search width per heuristic setting (default the job's `SWEEP_WIDTH`; `WIDTH` with `--layers gcd`) |
 | `--layers` | `time` (default): states compete with others at the same time (`engine.sweep`); `gcd`: after as many GCDs (`engine.beam`) |
 | `--no-polish` | skip the local search on the best rotation (`polish.py`) |
@@ -750,9 +750,10 @@ clean pulls or more gets its own ceiling, from that night's damage per potency, 
 `dps.py --job <job> --site` saves the ceilings (`.cache/ceilings.json`, git-ignored: it names players; per player, the
 pooled one and `nights` by report code; `--ceilings-only` saves just these, without searching the rotations again)
 and one rotation per GCD for the site's Rotations pages (`.cache/rotations.json`; `--gcds` adds GCDs; `--rotations-only`
-leaves the saved ceilings alone): the whole-phase optimum, scored and shown to the clears' median kill (`FULL`, 7:29; until
+leaves the saved ceilings alone): the whole-phase optimum, scored and shown over 0:00-7:29 (`FULL`; until
 2026-12-13 it was cut at Palladion, 4:41), its runs placed in the longest stretches outside cast
-bars (`placed_runs`). A rotation's expected DPS is the median of our players' conversions (for a job none of them plays, the benchmark
+bars (`placed_runs`). The length is fixed (`FULL_S` in `p12s.py`, the user's choice, 2026-12-14): it was the clears' median
+kill until kills uploaded more than once were counted once, which made that 7:27. A rotation's expected DPS is the median of our players' conversions (for a job none of them plays, the benchmark
 clears' players since the job's `CONVERT_SINCE`), each moved to its GCD first:
 the speed points a faster GCD takes come out of crit, direct hit or determination (`SPEED_PTS`, `STAT_PT`: ~0.40%
 damage per potency per 0.01 s), so GCDs from 2.18 s to 2.45 s come out within 0.7% for a Black Mage. Moved to one

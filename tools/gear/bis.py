@@ -3,7 +3,7 @@
     python tools/gear/bis.py --job blm                     # the best set per GCD tier, the rotation's mix at the job's GCD
     python tools/gear/bis.py --job blm --combined          # gear and rotation together: a whole-phase search per tier
 
-A set is worth what the job's whole-phase rotation (tools/rotation, 0:00 to the clears' median kill, no raid buffs)
+A set is worth what the job's whole-phase rotation (tools/rotation, 0:00-7:29, no raid buffs)
 deals with it: the rotation's potency split by how each part scales (gear.Stats), times the set's multipliers:
 
   normal hits   main stat x determination x weapon damage x expected crit and direct hit (pets too)

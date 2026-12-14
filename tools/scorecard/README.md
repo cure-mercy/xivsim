@@ -285,7 +285,7 @@ buffs it gave others, how many players those come from, and each player's rotati
 and the phases, each kill's rDPS, length and whether it was clean, and the nDPS of every clean pull of each phase
 (`ours_by_job` in `build_site.py`). It stays private, in Supabase. Until it is available, the rotations overview hides its chart of
 our players against the ceiling and the clears. rDPS then adds the clears' mean buff credit instead of our players'
-median, and the notes under the tables say which one they use.
+median, and the notes under the tables say which one they use. A job with neither (Bard) says its rDPS is not known.
 
 **Undoing or moving it.** Nothing outside `stats/` depends on the published copy: delete `stats/` and push to take
 it down. The page doesn't depend on where it is hosted: on any static host, upload `stats/` as it is. On a host with
@@ -436,7 +436,8 @@ nDPS = raw damage − what others' buffs added to it (`totalRDPSTaken`); rDPS = 
 debuffs added to others' damage (`totalRDPSGiven`); aDPS = raw − only the single-target buffs received (Dance Partner,
 cards); cDPS = aDPS + the credit given. A player's own buffs on themselves count as their damage in all four. On the site:
 our players' pulls and the clears are rDPS, with tinctures taken out of both (ours: `fetch_pots` / `pot_gain`, the clears'
-way); the optimizer's ceiling and the rotation pages' expected DPS are nDPS (no one's buffs, no credit given), labelled so;
+way; damage by phase: `fetch_medicated` / `tincture_dps`, a tincture's share of the hits dealt under it, since
+2026-12-14); the optimizer's ceiling and the rotation pages' expected DPS are nDPS (no one's buffs, no credit given), labelled so;
 the ceiling becomes rDPS on player pages by adding each pull's `given`, and the best rotation's expected rDPS (the
 Rotations table and chart) adds the job's credit over the whole phase. Opener damage and damage by phase are nDPS.
 
@@ -478,12 +479,15 @@ role (melee, physical ranged, magical ranged) with job icons and ordered by expe
   replaying its rotation up to each phase's end (`tools/gear/README.md`). In Superchain IIB, which ends at the kill, each
   kill is set against the rotation over the same seconds (`tail`). The clears, measured on their own, come to 80-105% of
   it in nearly every phase; Palladion, with 23 s of hits in 65, spreads the widest.
-- **The table**: each job's best rotation (by expected nDPS) over the whole of P1, 0:00 to the clears' median kill (7:29),
+- **The table**: each job's best rotation (by expected nDPS) over the whole of P1, 0:00-7:29 (a fixed length, `FULL_S` in
+  `tools/rotation/p12s.py`, close to the clears' median kill of 7:27),
   plus what the job's raid buffs give the others over it, which is our players' median 0:00-2:00 credit (the clears'
   `given` for a job none of ours plays) times the job's `given_ratio_full` in `benchmark.json` (the clears' credit rate
   over their whole kill against their 0:00-2:00 one: later bursts, steady buffs like Dance Partner, and nothing while
   Athena is away, from the clear players who used their raid buff in each burst as the optimized rotations do and lived
-  to the kill; `given_ratio_full_all` for a job without clears). Its 0:00-2:00 ceiling column is the best of the job's
+  to the kill; `given_ratio_full_all` for a job without clears). Without our players' figures (a visitor who isn't logged
+  in) and without a clear on the job there is no credit to go by, which is Bard: its rDPS then says "not known", with a
+  note that its raid buffs do add to it (`unknownRdps`), and it comes last in its role. Its 0:00-2:00 ceiling column is the best of the job's
   rotations' own 0:00-2:00 searches (`ceiling_2min`, at the median conversion) plus our players' median 0:00-2:00
   credit, no scaling needed. The whole-phase rotation is not the 0:00-2:00 one. Its DPS leaves out the 44 of its 449 s in
   which Athena can't be hit, as FFLogs does (`perHit`, since 2026-12-14; see the whole-P1 view above). Until 2026-12-13
@@ -877,9 +881,16 @@ Glaukopis strategy"; "changed" when a mechanic's rules change rather than start)
 **Minimum party DPS to clear.** The Party DPS 0:00-2:00 views show the 0:00-2:00 party DPS that is on pace to kill
 just before enrage (7:38): boss HP over the enrage time, times the clears' median ratio of their 0:00-2:00 party DPS
 to their whole-fight average (about 1.11; they front-load opener and burst). Stored as `party_dps_min` in
-`benchmark.json`; about 79.4k with the current clears.
+`benchmark.json`; about 79.2k with the current clears.
 
-**The Echo.** Some clears were played with The Echo turned on (+20% damage, HP and healing): 16 of the 45, all among the
+**Kills uploaded more than once.** Several players of a party upload the same night, and FFLogs lists each report. Seven of
+the 45 kills found so far are further uploads of another, so there are 38 (23 without The Echo, 15 with it), and each
+counts once in everything: damage, HP checkpoints, kill time, casts, openers, buff timing. `unique_kills` in
+`build_benchmark.py` tells them apart: the same length within 2 s, and the same eight jobs with the same damage over
+0:00-2:00, player by player within 0.5% (other kills differ in the jobs or by far more). The first one listed stays
+in `kills`; the others are kept under `duplicates` with `same_as`. Until 2026-12-14 they counted as kills of their own.
+
+**The Echo.** Some clears were played with The Echo turned on (+20% damage, HP and healing): 15 of the 38, all among the
 faster kills (Echo is what made them fast). They still count for everything about casts and timing (rotation checks, openers, burst, cooldowns, gauges)
 but not for damage, boss HP checkpoints or kill time. The exception is a job with fewer than three clear players without The Echo: its
 Echo clears count too, damage divided by 1.2 (rDPS, damage by phase, opener damage), marked `echo_corrected`. That
@@ -893,7 +904,7 @@ lost to deaths) and the group, day and player pages say so; mistakes, deaths and
 (28 June 2024, patch 7.0; jobs played differently before it, so no earlier clear is ever used) that took
 5:30–7:50, played at level 90 in capped gear like ours. Level 100 runs and lower-gear runs are left
 out, tincture damage is removed, and players who died are skipped. Each job's value is the average over
-distinct players, over every clear without The Echo (29 clears; an earlier split into peer
+distinct players, over every clear without The Echo (23 clears; an earlier split into peer
 and fast clears was dropped: without The Echo the faster ones were only 6:54-7:08 and within 1% in party DPS). It covers 0:00–2:00 (rDPS,
 nDPS, the rDPS their buffs gave others, uptime, and each player's rDPS), the buffs' credit up to Palladion against
 0:00-2:00 per job (`given_ratio`; `given_ratio_full` over the whole kill, which the Rotations pages use; over every clear, The Echo included since it changes both alike, and only players who
@@ -910,6 +921,7 @@ The file is a snapshot. To rebuild it:
 python tools/scorecard/build_benchmark.py [--since 2025-01-01] [--until 2026-10-18] [--out FILE]
 python tools/scorecard/build_benchmark.py --checkpoints-only     # only refit the HP checkpoints, same kills
 python tools/scorecard/build_benchmark.py --windows-only         # only redo the per-phase values, same kills
+python tools/scorecard/build_benchmark.py --rebuild              # everything again from the caches, same kills
 python tools/scorecard/build_benchmark.py --add --since 2024-06-28 --until 2024-12-31   # add a period's clears
 ```
 

@@ -40,6 +40,8 @@ DATA = HERE / "p12s_p1.json"
 CACHE = HERE / ".cache"
 REACT = 1.0                 # seconds from a cue to the first step
 CLEARS_SINCE = "2025-04-01" # Black Mage clears on the 7.2 kit, as in calibrate.py
+FULL_S = 449                # how far the rotations and the gear go, 0:00 to 7:29: the user's choice (2026-12-14), kept whatever the
+                            # benchmark's median kill is (it was that until kills uploaded twice were counted once; since then 7:27)
 # melee: the clears' Reapers use melee actions up to 14 y from Athena's centre (99th percentile 13.5 y; 2 of 2,427
 # beyond 14 y), so her hitbox is ~11 y and reach 3 y more
 REACH_MELEE = 14.0
@@ -300,8 +302,7 @@ def build(n=6):
     untargetable = [[round(st.median(w[i][0] for w in downs), 2), round(st.median(w[i][1] for w in downs), 2)]
                     for i in range(min(map(len, downs)))]
     data = dict(built=datetime.date.today().isoformat(), kills=[f"{k['code']}#{k['fight']}" for k in kills],
-                events=events, untargetable=untargetable, kill_median=bench["pools"]["clears"]["kill_median_s"],
-                enrage=bench["hp_checkpoints"]["enrage_s"])
+                events=events, untargetable=untargetable, enrage=bench["hp_checkpoints"]["enrage_s"])
     # the clears' Black Mages: what they ran in every window, ours and the gaps
     days = {(k["code"], k["fight"]): k["day"] for k in bench["kills"]}
     traces = [(_trace(p), p["end"]) for p in logs.clears("BlackMage") if days[(p["code"], p["fight"])] >= CLEARS_SINCE]
@@ -523,7 +524,7 @@ def fight(slot="R1", var=None, until=None, still=False, far_spots=False, **kw):
                                   (f"as the clears' Reapers were ({src})" if melee(slot) else f"at the far spot ({src})"))
                              for lo, hi, need, mech, src in out_of_reach(slot, var, data, far_spots)]
     pinned = [] if still or not melee(slot) else [(lo, hi) for lo, hi, _ in plan_spans(slot, var, data)]
-    return Fight(until=until or data["kill_median"], moves=[] if still else moves(slot, var, data),
+    return Fight(until=until or FULL_S, moves=[] if still else moves(slot, var, data),
                  untargetable=[tuple(w) for w in data["untargetable"]], away=gone, pinned=pinned, **kw)
 
 
@@ -544,7 +545,7 @@ def main():
     data = build() if a.build else load()
     if a.build: print(f"wrote {DATA.name}: {len(data['events'])} events from {len(data['kills'])} clears")
     print(f"untargetable: " + ", ".join(f"{x:.1f}-{y:.1f}s" for x, y in data["untargetable"]) +
-          f"; median kill {data['kill_median']} s, enrage {data['enrage']} s")
+          f"; the whole phase is {FULL_S} s, enrage {data['enrage']} s")
     total = 0.0
     print(f"\n{'window':>15} {'run':>6} {'needs':>6}  mechanic")
     for lo, hi, y, mech, what, src in windows(a.slot, parse_var(a.var), data):

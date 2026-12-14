@@ -59,7 +59,7 @@ measures 1.216 x the prediction: its model's potencies leave Enochian out, a con
 
 ## Best in slot (`bis.py`)
 
-The rotation's potency over the whole phase (0:00 to the clears' median kill, 449 s, no raid buffs, our strategy's
+The rotation's potency over the whole phase (0:00-7:29, 449 s, no raid buffs, our strategy's
 runs at the role's worst slot) split by how each part scales: normal hits (pets too), DoT ticks, sure crits, autos
 (replayed without them). A set's value is that mix times its multipliers.
 

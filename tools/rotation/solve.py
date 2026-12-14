@@ -90,7 +90,7 @@ def main():
                     "Monk's 20%% Greased Lightning comes off it: 2.43 s is a 1.94 s GCD; Ninja's 15%%: 2.46 s is 2.09 s)")
     ap.add_argument("--crit", type=float, default=None, help="critical-hit rate, for jobs whose resources or buffs "
                     "turn on critical hits (Monk's chakra, Dragoon's Life Surge and Battle Litany; default 0.25)")
-    ap.add_argument("--until", type=float, default=None, help="end of the scored window, s (default: the clears' median kill)")
+    ap.add_argument("--until", type=float, default=None, help="end of the scored window, s (default: the whole phase, 449)")
     ap.add_argument("--slot", default=None, choices=["R1", "R2", "M1", "M2"],
                     help="Paradeigma I: R1 / M1 bait the first lasers, R2 / M2 the second (default R1, or M1 for a melee)")
     ap.add_argument("--var", action="append", help="a mechanic's variant, e.g. para2=debuff, sc1=laser, para3=cross")

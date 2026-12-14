@@ -757,7 +757,7 @@ def analyse(group, data, bench):
     pull_rows, lives = [], []        # one record per pull (for build_site.py); each pull's lost time, for the costs below
     kill_rows = collections.defaultdict(list)  # (player, job) -> their kills, whole
     wsamples = collections.defaultdict(list)   # (player, job, window) -> clean phase samples
-    pphase = collections.defaultdict(list)     # (player, job, pull) -> [(window, nDPS, seconds)] clean in that pull
+    pphase = collections.defaultdict(list)     # (player, job, pull) -> [(window, nDPS without tinctures, seconds)] clean in that pull
     for n, (p, f) in enumerate(zip(pulls, data["fights"]), 1):
         for pid in f["friendlyPlayers"]:
             if pid in names: attended[names[pid]] += 1
@@ -803,13 +803,15 @@ def analyse(group, data, bench):
                                             **({"trace": traces[cause]} if cause in traces else {})))
         down = downtime(p, res, dur)
         lives.append((row, down, min(cutoff, dur)))
-        # a phase is a clean sample for a player when they were alive and unweakened through it, before the pull was lost
+        # a phase is a clean sample for a player when they were alive and unweakened through it, before the pull was lost;
+        # `bare`: its nDPS with tinctures taken out, as the clears' it is compared with
         act, med = A.get(str(f["id"])), data.get("medicated", {}).get(str(f["id"]), {})
         for wname, a, b in windows_of(f):
             for y in data.get("wtables", {}).get(str(f["id"]), {}).get(wname, []):
                 if b <= cutoff and not any(s < b and e > a for s, e, _, _ in down.get(y["name"], [])):
-                    wsamples[(y["name"], y["job"], wname)].append(dict(y, pull=n, end=b, bare=y["ndps"] - (tincture_dps(act, med.get(y["name"]), y["name"], a, b) if act else 0)))
-                    pphase[(y["name"], y["job"], n)].append((wname, y["ndps"], b - a))
+                    bare = y["ndps"] - (tincture_dps(act, med.get(y["name"]), y["name"], a, b) if act else 0)
+                    wsamples[(y["name"], y["job"], wname)].append(dict(y, pull=n, end=b, bare=bare))
+                    pphase[(y["name"], y["job"], n)].append((wname, bare, b - a))
         # a kill, the whole of it: rDPS as played, tinctures left in (the user's call, 2026-12-14; `pots`: how many), and
         # whether the player went through it without a death or Damage Down
         if f.get("kill") and str(f["id"]) not in echo:
@@ -930,12 +932,12 @@ def analyse(group, data, bench):
             vs = (top / cj[job]["rdps"] - 1, cj[job]["players"], cj[job].get("echo_corrected", False)) if top and job in cj else None
             up = st.mean(y["active"] for y in v) if v else None
             phases = []
-            for wname, a, b in WINDOWS:   # damage per phase: rotation (nDPS) and GCD uptime against clearers on the job
+            for wname, a, b in WINDOWS:   # damage per phase: rotation (nDPS, tinctures taken out) and GCD uptime against clearers on the job
                 sm = wsamples.get((name, job, wname), [])
                 if not sm: phases.append(dict(window=wname, n=0)); continue
-                # every clean pull's nDPS with tinctures taken out, and where the phase ended in it (the rotation pages' phases)
+                # every clean pull's nDPS, and where the phase ended in it (the rotation pages' phases)
                 each = [[round(x["bare"]), round(x["end"], 1)] for x in sm]
-                nd, act = st.mean(x["ndps"] for x in sm), st.mean(x["active"] for x in sm)
+                nd, act = st.mean(x["bare"] for x in sm), st.mean(x["active"] for x in sm)
                 ref = bwin.get(wname, {}).get("pools", {}).get("clears", {}).get("jobs", {}).get(job)
                 rup = bwin.get(wname, {}).get("pools", {}).get("clears", {}).get("role_uptime", {}).get(ROLE.get(job, "Melee"))
                 phases.append(dict(window=wname, n=len(sm), each=each, ndps=nd, uptime=act, uptime_diff=act - rup if rup else None,

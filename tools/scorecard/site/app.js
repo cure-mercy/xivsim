@@ -1364,7 +1364,7 @@ function playerPage(day, group, name) {
       const seen = new Set(seenWindows().map(w => w.name));
       const rows = (e.phases || []).filter(ph => seen.has(ph.window)).map(ph => ({ label: ph.window, v: ph.n >= MIN_PHASE && ph.vs ? ph.vs[0] : null, thin: ph.vs && ph.vs[1] < 3,
         empty: ph.n >= MIN_PHASE ? `no ${JOB[e.job] || e.job} clearers` : ph.n ? "1 clean sample" : "no clean sample", tip: ph.n >= MIN_PHASE && ph.vs ? phaseTip(ph) : null }));
-      return card([jobMark(e.job), " damage by phase"], info("nDPS against clearers on the job, from pulls where they were alive through the phase. The first phase is compared with clears that move through Paradeigma I. Superchain IIB ends at the kill, so only kills count there."),
+      return card([jobMark(e.job), " damage by phase"], info("nDPS against clearers on the job (tinctures removed from both), from pulls where they were alive through the phase. The first phase is compared with clears that move through Paradeigma I. Superchain IIB ends at the kill, so only kills count there."),
         divergingBars(rows), () => tableOf(["Phase", "Samples", "nDPS", "vs clearers", "Uptime", "Uptime vs clearers"],
           (e.phases || []).map(ph => [ph.window, String(ph.n), ph.n ? num(ph.ndps) : "–", ph.vs ? signed(ph.vs[0]) : "–",
             ph.n ? `${ph.uptime.toFixed(1)}%` : "–", ph.uptime_diff != null ? `${ph.uptime_diff >= 0 ? "+" : "−"}${Math.abs(ph.uptime_diff).toFixed(1)}` : "–"])), divLegend());
@@ -1483,7 +1483,7 @@ function pullsPage(day, group) {
     return { p, dmg: dm.length ? dm.reduce((s, q) => s + q.x.dmg, 0) / dm.length : null,
       loss: rl.length ? rl.reduce((s, q) => s + q.x.loss, 0) : null, died: ps.filter(q => q.x.died).length };
   });
-  app.append(heading("h1", `P1 pulls · ${group} · ${dayName(day)}`, "Pick a pull to see it player by player. Party damage is the average of the players' nDPS against clearers on their jobs over the phases they were alive through; party rotation loss adds up their rotation checks against clearers, in DPS."),
+  app.append(heading("h1", `P1 pulls · ${group} · ${dayName(day)}`, "Pick a pull to see it player by player. Party damage is the average of the players' nDPS (tinctures removed) against clearers on their jobs over the phases they were alive through; party rotation loss adds up their rotation checks against clearers, in DPS."),
     el("p", { class: "lede" }, `${r.pulls_total} pulls.`));
   const tip = q => [`Pull ${q.p.n} · ${mmss(q.p.dur)}`, [[q.dmg != null ? signed(q.dmg) : "–", "party damage vs clearers", true],
     [q.loss != null ? `${num(q.loss)} DPS` : "–", "party rotation loss"], [pullEnd(q.p), "ended"]]];
@@ -1521,7 +1521,7 @@ function pullPage(day, group, n) {
     ["Lost to deaths", p.lost != null ? hpfmt(p.lost) : "–", p.lost != null ? secs(p.lost) : ""],
   ]));
   ps.sort((a, c) => ROLES.indexOf(a.p.role) - ROLES.indexOf(c.p.role));
-  app.append(heading("h2", "Players", "Damage: nDPS against clearers on the job over the phases they were alive through in this pull. Rotation loss: this pull's rotation checks against clearers over the same stretch, in DPS (negative: better than the clearers). Deaths are shown only when they came before the pull was lost."), el("div", { class: "table-wrap" }, el("table", {},
+  app.append(heading("h2", "Players", "Damage: nDPS (tinctures removed) against clearers on the job over the phases they were alive through in this pull. Rotation loss: this pull's rotation checks against clearers over the same stretch, in DPS (negative: better than the clearers). Deaths are shown only when they came before the pull was lost."), el("div", { class: "table-wrap" }, el("table", {},
     el("thead", {}, el("tr", {}, ["Player", "Job", "Mistakes", "Died", "Damage", "Rotation loss", "Main rotation issue"]
       .map((h, i) => el("th", { class: i === 4 || i === 5 ? "num" : null }, h)))),
     el("tbody", {}, ps.map(({ p: pl, x }) => el("tr", {},
@@ -1700,7 +1700,7 @@ function rotChallenges(job, f) {
 const convWho = (job, n, code) => { const r = (DATA.rotations || {})[job] || {}, s = n > 1 ? "s" : "";
   return r.converted_from === "clears" ? `the ${n} ${code} player${s} of the benchmark clears since ${r.converted_since} (none of ours plays ${jobName(job)})` : `our ${n} ${code} player${s}`; };
 const offlineNote = job => ((DATA.rotations || {})[job] || {}).offline ? " Converted from cached logs while FFLogs was down (no crit flags or buffs per hit): reads 0–3% high on Black Mage." : "";
-const ROT_ABOUT = "The best rotation the optimizer finds for the whole of P12S P1, from the pull to the benchmark clears' median kill (7:29): no raid buffs, and our raidplans' movement at its worst for the role (the slot with the most running, each mechanic's heaviest variant). Expected DPS converts its potency at our players' median damage per potency and crit / direct-hit gain, each moved to the rotation's GCD (the speed comes out of their other substats, so a faster GCD converts lower). That is nDPS: your own damage, without others' buffs and without credit for yours. rDPS adds what your raid buffs and debuffs add to others' damage. Players' own 0:00–2:00 ceilings are on their pages. It is the best for your own damage; a party's buff windows can make holding a resource a little longer worth it.";
+const ROT_ABOUT = "The best rotation the optimizer finds for the whole of P12S P1, from the pull to 7:29, about the benchmark clears' median kill: no raid buffs, and our raidplans' movement at its worst for the role (the slot with the most running, each mechanic's heaviest variant). Expected DPS converts its potency at our players' median damage per potency and crit / direct-hit gain, each moved to the rotation's GCD (the speed comes out of their other substats, so a faster GCD converts lower). That is nDPS: your own damage, without others' buffs and without credit for yours. rDPS adds what your raid buffs and debuffs add to others' damage. Players' own 0:00–2:00 ceilings are on their pages. It is the best for your own damage; a party's buff windows can make holding a resource a little longer worth it.";
 const awayOf = f => f && f.untargetable.length ? f.untargetable[0] : null;
 // DPS over the whole phase, or a whole kill, is counted as FFLogs counts it: per second Athena can be hit. awayS: how long
 // she can't be; perHit: what a rate over the rotations' whole window (dps.py's and ceiling.py's) is multiplied by for it
@@ -1852,10 +1852,10 @@ const parseClock = c => c.startsWith("−") ? -parseFloat(c.slice(1)) : +c.split
 function rotationsPage() {
   crumbs([]);   // the header link names the page
   const app = document.getElementById("app"), all = DATA.rotations || {};
-  const best = j => bestRot(j).dps * perHit(j), rdps = {};
+  const best = j => bestRot(j).dps * perHit(j), rdps = {}, from = {};
   const jobs = Object.keys(all).filter(j => Object.keys(rotsOf(j) || {}).length);
-  for (const j of jobs) rdps[j] = expectedRdps(j).value;
-  jobs.sort((a, c) => rdps[c] - rdps[a]);
+  for (const j of jobs) ({ value: rdps[j], from: from[j] } = expectedRdps(j));
+  jobs.sort((a, c) => !from[a] - !from[c] || rdps[c] - rdps[a]);   // those with an unknown rDPS last
   app.append(heading("h1", "Optimized rotations", ROT_ABOUT),
     el("p", { class: "lede" }, "The optimizer's best rotation per job, at our players' GCDs and a few more, grouped by role, highest rDPS over P1 first."));
   if (!jobs.length) return app.append(el("p", { class: "empty" }, "No optimized rotations yet: run tools/rotation/dps.py --job <job> --site, then build_site.py."));
@@ -1867,10 +1867,10 @@ function rotationsPage() {
     rows.push(el("tr", { class: "role" }, el("td", { colspan: head.length }, ROT_ROLES[role] || role)));
     for (const j of js) { const xs = Object.values(rotsOf(j)), g = xs.map(x => x.gcd);
       rows.push(linkRow([[jobIcon(j), jobName(j)], String(xs.length), `${Math.min(...g).toFixed(2)} s`, `${Math.max(...g).toFixed(2)} s`,
-        gearOf(j) ? `${gearOf(j).sets[0].stats.base_gcd.toFixed(2)} s` : "–", num(best(j)), num(rdps[j]), num(ceilingRdps(j).value)], rotHref(j))); }
+        gearOf(j) ? `${gearOf(j).sets[0].stats.base_gcd.toFixed(2)} s` : "–", num(best(j)), rdpsText(from[j], rdps[j]), rdpsText(from[j], ceilingRdps(j).value)], rotHref(j))); }
   }
   app.append(...(LOCKED ? [] : [jobsCard(jobs), phaseCeilingCard(jobs)]), el("div", { class: "table-wrap" }, el("table", {},
-    el("thead", {}, el("tr", {}, head.map((h, i) => el("th", { class: i ? "num" : null }, h)))), el("tbody", {}, rows))), fullNote(fightOf(jobs[0])));
+    el("thead", {}, el("tr", {}, head.map((h, i) => el("th", { class: i ? "num" : null }, h)))), el("tbody", {}, rows))), fullNote(fightOf(jobs[0])), ...(jobs.every(j => from[j]) ? [] : [el("p", { class: "note" }, unknownRdps(jobs.filter(j => !from[j])))]));
 }
 const ROT_ROLES = { Melee: "Melee DPS", Ranged: "Physical Ranged DPS", Caster: "Magical Ranged DPS" };
 const bestRot = job => Object.values(rotsOf(job)).reduce((a, x) => x.dps > a.dps ? x : a);   // by expected nDPS
@@ -1882,7 +1882,8 @@ const oursOf = job => (DATA.ours || {})[job] || { rdps: [], given: [], players: 
 // That credit is our players' median over their clean 0:00-2:00 pulls (the clears' mean for a job none of ours plays),
 // scaled by how the clears' credit over the whole kill compares with their 0:00-2:00 (given_ratio_full in the benchmark:
 // more bursts, steady buffs, a party spread at the later bursts, nothing while Athena is away; the median over every
-// clear player for a job without clears)
+// clear player for a job without clears). `from` null: no credit to go by (Bard while our players' figures are locked: no
+// clear has one), so its rDPS isn't known, only that it is above its nDPS
 function expectedRdps(job, x = bestRot(job)) {   // x: one of the job's rotations (the credit is the same at every GCD)
   const cl = DATA.benchmark.pools.clears, c = (cl.jobs || {})[job] || {}, given = oursOf(job).given;
   const from = given.length ? "ours" : c.given != null ? "clears" : null, g120 = given.length ? median(given) : c.given || 0;
@@ -1890,9 +1891,13 @@ function expectedRdps(job, x = bestRot(job)) {   // x: one of the job's rotation
   return { value: ndps + credit, ndps, credit, g120, ratio, from, ratioAll: c.given_ratio_full == null, gcd: x.gcd, window: x.window };
 }
 
+const rdpsText = (from, v) => from ? num(v) : "not known";
+const unknownRdps = jobs => `${jobs.map(jobName).join(" and ")}: rDPS not known. ${jobs.length > 1 ? "Their" : "Its"} raid buffs add to others' damage, which rDPS credits on top of the nDPS, but no clear in the benchmark has one to measure how much.`;
+
 // under a job page's table: what its rDPS columns add to the nDPS
 function rdpsNote(job, w) {
   const e = expectedRdps(job), who = e.from === "ours" ? "our players' median" : "the clears' mean";
+  if (!e.from) return el("p", { class: "note" }, unknownRdps([job]));
   return el("p", { class: "note" }, e.credit
     ? `The rDPS columns add ${jobName(job)}'s raid buffs at every GCD: ${who} credit over 0:00–2:00, +${num(e.g120)}; for ${w} × ${e.ratio.toFixed(2)}, the clears' credit per second Athena can be hit, against their 0:00–2:00 (later bursts${e.ratioAll ? "; no clears of this job, so all clear players'" : ""}): +${num(e.credit)}.`
     : `${jobName(job)} gives no raid buffs, so its rDPS is its nDPS.`);
@@ -1910,7 +1915,7 @@ const BAND_PULLS = 5;
 function ceilingRdps(job) {
   const all = rotsOf(job), rs = Object.values(all), x = rs.reduce((a, r) => r.ceiling_2min > a.ceiling_2min ? r : a);
   const c = (DATA.benchmark.pools.clears.jobs || {})[job] || {}, { given, own } = oursOf(job);
-  const credit = given.length ? median(given) : c.given || 0, from = given.length ? "ours" : "clears";
+  const credit = given.length ? median(given) : c.given || 0, from = given.length ? "ours" : c.given != null ? "clears" : null;
   const b = (DATA.rotations[job] || {}).bis;
   if (b) return { value: b.ceiling + credit, ndps: b.ceiling, credit, from, gcd: b.gcd, crit: null, bis: b,
     lo: (b.lo != null ? b.lo : b.ceiling - b.sd) + credit, hi: (b.hi != null ? b.hi : b.ceiling + b.sd) + credit,
@@ -2115,7 +2120,7 @@ function killsCard(jobs) {
     el("span", {}, key(null, "width:8px;height:8px;border-radius:50%;background:var(--muted)"), "clears' players"),
     el("span", {}, key(null, "width:7px;height:7px;transform:rotate(45deg);background:var(--ink-2)"), "diamond: no tincture used")];
   const a = awayOf(fightOf(rows[0].job));
-  return card("Our players against the ceiling and the clears", info(`All rDPS over the whole of P1, counted as FFLogs does, so the figures can be set beside its own: tinctures are left in, and the ${a ? `${Math.round(a[1] - a[0])} s in which Athena can't be hit` : "time Athena can't be hit"} left out. (FFLogs' P12S statistics are from patches 6.4 and 6.5, with the jobs as they were then.) Round marks: kills with a tincture; diamonds: without. Blue: one per player and kill of ours (no Echo), over that whole kill; filled when the player had no death and no Damage Down in it, hollow otherwise. A job gets a box over its clean kills once there are ${BOX_MIN}. Tick: the ceiling, the optimizer's best rotation for ${w} with best-in-slot gear, materia and food, nDPS, with two tinctures where they add the most to it (the rotation itself is not changed for them, so they could add a little more; the dashed tick is the same without), plus the credit for buffs given over the whole of P1. Band: crit and direct-hit luck alone, one standard deviation either side${drawn.length ? `; the luck of random procs (${drawn.join(", ")}) is not in it, so their real spread is wider` : ""}. Grey: the benchmark clears' players, each one's mean over their whole kills with a tincture, or over those without, leaving out those who died. Kills are not quite like for like: ${lasted ? `ours took ${lasted}, ` : ""}the ceiling runs to ${w.slice(5)}, the clears' median kill, and a kill can end just after a burst or just before one. Jobs keep the 0:00–2:00 view's order; click one for its rotations.`),
+  return card("Our players against the ceiling and the clears", info(`All rDPS over the whole of P1, counted as FFLogs does, so the figures can be set beside its own: tinctures are left in, and the ${a ? `${Math.round(a[1] - a[0])} s in which Athena can't be hit` : "time Athena can't be hit"} left out. (FFLogs' P12S statistics are from patches 6.4 and 6.5, with the jobs as they were then.) Round marks: kills with a tincture; diamonds: without. Blue: one per player and kill of ours (no Echo), over that whole kill; filled when the player had no death and no Damage Down in it, hollow otherwise. A job gets a box over its clean kills once there are ${BOX_MIN}. Tick: the ceiling, the optimizer's best rotation for ${w} with best-in-slot gear, materia and food, nDPS, with two tinctures where they add the most to it (the rotation itself is not changed for them, so they could add a little more; the dashed tick is the same without), plus the credit for buffs given over the whole of P1. Band: crit and direct-hit luck alone, one standard deviation either side${drawn.length ? `; the luck of random procs (${drawn.join(", ")}) is not in it, so their real spread is wider` : ""}. Grey: the benchmark clears' players, each one's mean over their whole kills with a tincture, or over those without, leaving out those who died. Kills are not quite like for like: ${lasted ? `ours took ${lasted}, ` : ""}the ceiling runs to ${w.slice(5)}, about the clears' median kill, and a kill can end just after a burst or just before one. Jobs keep the 0:00–2:00 view's order; click one for its rotations.`),
     spreadChart(rows, lanes, tip, "Our players' rDPS per job over whole kills against the ceiling and the clears"), table, legend);
 }
 
@@ -2200,8 +2205,8 @@ function rotationJobPage(code) {
     rotChallenges(job, fightOf(job)));
   if (fightOf(job)) app.append(fightCard(fightOf(job), null, challengeFocus(job, fightOf(job))));
   if (gearOf(job)) app.append(gearCard(job), el("p", { class: "note" }, el("a", { href: gearHref(job) }, "Its DPS by GCD tier, and every job's gear →")));
-  const w = `0:00–${mmss(rs[keys[0]].window)}`, w2 = "0:00–2:00", g120 = expectedRdps(job).g120;
-  const whole = `the row's rotation over the whole of P1, to the clears' median kill (${w})`, short = `a rotation of its own, the best for ${w2} alone (the scorecard's window, what players' ceilings use) at the row's GCD`;
+  const w = `0:00–${mmss(rs[keys[0]].window)}`, w2 = "0:00–2:00", { g120, from } = expectedRdps(job);
+  const whole = `the row's rotation over the whole of P1 (${w}, about the clears' median kill)`, short = `a rotation of its own, the best for ${w2} alone (the scorecard's window, what players' ceilings use) at the row's GCD`;
   const head = [["GCD"], ...(crit ? [["Crit", "the crit rate the row is searched at"]] : []),
     [`nDPS ${w}`, `${whole}: your own damage, at the median of the players it's converted at`], [`rDPS ${w}`, `${whole}: nDPS plus the credit for your raid buffs`],
     [`vs best nDPS ${w}`, `${whole}, against the row with the most`],
@@ -2210,8 +2215,8 @@ function rotationJobPage(code) {
     el("thead", {}, el("tr", {}, head.map(([h, title], i) => el("th", { class: i ? "num" : null, title: title || null }, h)))),
     el("tbody", {}, keys.map(k => { const x = rs[k];
       return linkRow([[`${x.gcd.toFixed(2)} s`, bisAt(job, x) ? el("span", { class: "tag", title: "the best-in-slot set's GCD" }, "BiS") : null], ...(crit ? [x.crit != null ? pct(x.crit) : "–"] : []),
-        num(x.dps * perHit(job)), num(expectedRdps(job, x).value), x.dps === best ? "best" : signed(x.dps / best - 1, 1),
-        num(x.ceiling_2min), num(x.ceiling_2min + g120)], rotHref(job, k)); })))),
+        num(x.dps * perHit(job)), rdpsText(from, expectedRdps(job, x).value), x.dps === best ? "best" : signed(x.dps / best - 1, 1),
+        num(x.ceiling_2min), rdpsText(from, x.ceiling_2min + g120)], rotHref(job, k)); })))),
     fullNote(fightOf(job)), rdpsNote(job, w));
 }
 

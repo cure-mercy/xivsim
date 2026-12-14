@@ -36,7 +36,7 @@ and with --reports only what those reports touch: their players' nights in them 
 (plus any --gcds), to .cache/rotations.json with the fight's timeline (mechanics, runs, out of reach), where the
 scorecard's build_site.py picks both up; --rotations-only writes just the rotations, for when the saved ceilings are
 newer than this checkout's logs (the server's worker refreshes them every night). The site's rotations are a second
-search per GCD, over the whole phase (to the clears' median kill, FULL: 449 s), shown and scored over all of it. Each
+search per GCD, over the whole phase (FULL: 449 s, a fixed length near the clears' median kill), shown and scored over all of it. Each
 also carries its 0:00-2:00 ceiling, a search over that window alone. A rotation's expected DPS
 is the median of our players' conversions on the job, each moved to its GCD (the speed points that takes come out of
 their other substats), so GCDs compare with each other. For a job none of our players plays (Ninja), they convert at the
@@ -227,7 +227,7 @@ def convert(s, k, e, et, ec=None, window=WINDOW):
 _ceiling, _fight = {}, {}
 POLISH = True                                   # polish each search's best rotation (polish.py); --no-polish turns it off
 RESTARTS = False                                # ...with its restarts (--restarts: ~0-1% more, minutes a search)
-FULL = p12s.load()["kill_median"]               # the site's rotations: the whole phase, to the clears' median kill (449 s)
+FULL = p12s.FULL_S                              # the site's rotations: the whole phase, 449 s
 
 
 def site_fight(job, until=WINDOW):

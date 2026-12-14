@@ -2,15 +2,15 @@
  "built": "2026-12-14",
  "pools": {
   "clears": {
-   "kills": 29,
-   "kill_median_s": 449,
-   "party_dps_median": 83155,
-   "party_dps_min": 79376,
+   "kills": 23,
+   "kill_median_s": 447,
+   "party_dps_median": 83012,
+   "party_dps_min": 79208,
    "role_uptime": {
-    "Melee": 97.88,
-    "Ranged": 97.5,
+    "Melee": 97.87,
+    "Ranged": 97.51,
     "Healer": 97.59,
-    "Tank": 98.02,
+    "Tank": 98.03,
     "Caster": 97.21
    },
    "jobs": {
@@ -32,10 +32,10 @@
      "given_ratio_full_n": 3
     },
     "Dancer": {
-     "rdps": 11840,
-     "ndps": 9597,
-     "given": 2242,
-     "uptime": 97.5,
+     "rdps": 11852,
+     "ndps": 9609,
+     "given": 2244,
+     "uptime": 97.51,
      "players": 8,
      "echo_corrected": false,
      "rdps_each": [
@@ -45,13 +45,13 @@
       11892,
       11919,
       11953,
-      12066,
+      12167,
       12538
      ],
      "given_ratio": 1.124,
-     "given_ratio_n": 33,
-     "given_ratio_full": 0.935,
-     "given_ratio_full_n": 22
+     "given_ratio_n": 28,
+     "given_ratio_full": 0.937,
+     "given_ratio_full_n": 20
     },
     "Sage": {
      "rdps": 7360,
@@ -67,10 +67,10 @@
      ]
     },
     "Astrologian": {
-     "rdps": 7467,
-     "ndps": 5893,
-     "given": 1574,
-     "uptime": 97.39,
+     "rdps": 7466,
+     "ndps": 5891,
+     "given": 1575,
+     "uptime": 97.4,
      "players": 6,
      "echo_corrected": false,
      "rdps_each": [
@@ -78,17 +78,17 @@
       7017,
       7579,
       7677,
-      7779,
+      7770,
       7840
      ],
-     "given_ratio": 1.202,
-     "given_ratio_n": 30,
-     "given_ratio_full": 0.965,
-     "given_ratio_full_n": 22
+     "given_ratio": 1.193,
+     "given_ratio_n": 23,
+     "given_ratio_full": 0.985,
+     "given_ratio_full_n": 18
     },
     "Paladin": {
-     "rdps": 8395,
-     "ndps": 8395,
+     "rdps": 8408,
+     "ndps": 8408,
      "given": 0,
      "uptime": 98.54,
      "players": 5,
@@ -96,8 +96,8 @@
      "rdps_each": [
       7578,
       8359,
-      8496,
-      8512,
+      8492,
+      8583,
       9029
      ]
     },
@@ -117,10 +117,10 @@
      ]
     },
     "Warrior": {
-     "rdps": 8438,
-     "ndps": 8438,
+     "rdps": 8441,
+     "ndps": 8441,
      "given": 0,
-     "uptime": 97.54,
+     "uptime": 97.55,
      "players": 6,
      "echo_corrected": false,
      "rdps_each": [
@@ -129,7 +129,7 @@
       8436,
       8621,
       8730,
-      9014
+      9031
      ]
     },
     "Ninja": {
@@ -168,36 +168,36 @@
      ]
     },
     "Scholar": {
-     "rdps": 7429,
-     "ndps": 6307,
-     "given": 1121,
+     "rdps": 7420,
+     "ndps": 6301,
+     "given": 1120,
      "uptime": 98.07,
      "players": 7,
      "echo_corrected": false,
      "rdps_each": [
       6375,
       6942,
-      7412,
+      7354,
       7472,
       7484,
       8045,
       8270
      ],
-     "given_ratio": 1.156,
-     "given_ratio_n": 27,
-     "given_ratio_full": 0.957,
-     "given_ratio_full_n": 23
+     "given_ratio": 1.157,
+     "given_ratio_n": 20,
+     "given_ratio_full": 0.978,
+     "given_ratio_full_n": 17
     },
     "Samurai": {
-     "rdps": 13143,
-     "ndps": 13143,
+     "rdps": 13139,
+     "ndps": 13139,
      "given": 0,
-     "uptime": 97.74,
+     "uptime": 97.69,
      "players": 3,
      "echo_corrected": true,
      "rdps_each": [
       12931,
-      13126,
+      13117,
       13371
      ]
     },
@@ -248,23 +248,23 @@
      ]
     },
     "Monk": {
-     "rdps": 13482,
-     "ndps": 12562,
-     "given": 921,
-     "uptime": 97.73,
+     "rdps": 13488,
+     "ndps": 12569,
+     "given": 919,
+     "uptime": 97.68,
      "players": 5,
      "echo_corrected": false,
      "rdps_each": [
       13000,
       13488,
       13497,
-      13608,
-      13819
+      13662,
+      13795
      ],
-     "given_ratio": 1.132,
-     "given_ratio_n": 16,
-     "given_ratio_full": 0.958,
-     "given_ratio_full_n": 14
+     "given_ratio": 1.141,
+     "given_ratio_n": 12,
+     "given_ratio_full": 0.959,
+     "given_ratio_full_n": 11
     },
     "Summoner": {
      "rdps": 12786,
@@ -284,33 +284,33 @@
      "given_ratio_full_n": 4
     },
     "RedMage": {
-     "rdps": 11318,
-     "ndps": 10453,
-     "given": 864,
-     "uptime": 97.65,
+     "rdps": 11294,
+     "ndps": 10431,
+     "given": 863,
+     "uptime": 97.62,
      "players": 3,
      "echo_corrected": true,
      "rdps_each": [
-      10512,
-      11718,
-      11723
+      10448,
+      11716,
+      11718
      ],
-     "given_ratio": 1.167,
-     "given_ratio_n": 18,
-     "given_ratio_full": 0.971,
-     "given_ratio_full_n": 15
+     "given_ratio": 1.191,
+     "given_ratio_n": 11,
+     "given_ratio_full": 0.978,
+     "given_ratio_full_n": 10
     },
     "Viper": {
-     "rdps": 12024,
-     "ndps": 12024,
+     "rdps": 12025,
+     "ndps": 12025,
      "given": 0,
-     "uptime": 97.81,
+     "uptime": 97.82,
      "players": 3,
      "echo_corrected": false,
      "rdps_each": [
       10838,
       12589,
-      12644
+      12649
      ]
     },
     "Gunbreaker": {
@@ -327,14 +327,14 @@
      ]
     },
     "Machinist": {
-     "rdps": 11537,
-     "ndps": 11537,
+     "rdps": 11591,
+     "ndps": 11591,
      "given": 0,
-     "uptime": 98.4,
+     "uptime": 98.34,
      "players": 2,
      "echo_corrected": true,
      "rdps_each": [
-      10654,
+      10764,
       12419
      ]
     }
@@ -368,7 +368,7 @@
      ]
     },
     "Warrior": {
-     "rdps": 8573,
+     "rdps": 8574,
      "echo_corrected": false,
      "players": 5,
      "each": [
@@ -393,13 +393,13 @@
        0
       ],
       [
-       9046,
+       9055,
        1
       ]
      ]
     },
     "Paladin": {
-     "rdps": 8828,
+     "rdps": 8823,
      "echo_corrected": false,
      "players": 4,
      "each": [
@@ -412,7 +412,7 @@
        0
       ],
       [
-       9009,
+       8982,
        1
       ],
       [
@@ -426,7 +426,7 @@
      ]
     },
     "Dancer": {
-     "rdps": 12462,
+     "rdps": 12478,
      "echo_corrected": false,
      "players": 8,
      "each": [
@@ -455,7 +455,7 @@
        0
       ],
       [
-       12607,
+       12758,
        1
       ],
       [
@@ -492,7 +492,7 @@
      ]
     },
     "Astrologian": {
-     "rdps": 7462,
+     "rdps": 7466,
      "echo_corrected": false,
      "players": 6,
      "each": [
@@ -509,7 +509,7 @@
        0
       ],
       [
-       7564,
+       7597,
        1
       ],
       [
@@ -665,7 +665,7 @@
      ]
     },
     "Scholar": {
-     "rdps": 6872,
+     "rdps": 6884,
      "echo_corrected": false,
      "players": 6,
      "each": [
@@ -678,12 +678,12 @@
        0
       ],
       [
-       6608,
-       1
-      ],
-      [
        6655,
        0
+      ],
+      [
+       6696,
+       1
       ],
       [
        6733,
@@ -727,7 +727,7 @@
      ]
     },
     "Monk": {
-     "rdps": 13958,
+     "rdps": 13980,
      "echo_corrected": false,
      "players": 5,
      "each": [
@@ -740,11 +740,11 @@
        0
       ],
       [
-       13940,
+       14023,
        0
       ],
       [
-       13997,
+       14023,
        0
       ],
       [
@@ -773,7 +773,7 @@
      ]
     },
     "Viper": {
-     "rdps": 12561,
+     "rdps": 12574,
      "echo_corrected": false,
      "players": 3,
      "each": [
@@ -786,22 +786,22 @@
        0
       ],
       [
-       13217,
+       13257,
        0
       ]
      ]
     },
     "RedMage": {
-     "rdps": 12332,
+     "rdps": 12343,
      "echo_corrected": true,
      "players": 4,
      "each": [
       [
-       11053,
+       10988,
        0
       ],
       [
-       12311,
+       12419,
        1
       ],
       [
@@ -842,12 +842,12 @@
      ]
     },
     "Machinist": {
-     "rdps": 11147,
+     "rdps": 11179,
      "echo_corrected": true,
      "players": 1,
      "each": [
       [
-       11147,
+       11179,
        0
       ]
      ]
@@ -855,10 +855,10 @@
    },
    "given_until": 284.0,
    "given_ratio_all": 1.157,
-   "given_ratio_full_all": 0.961
+   "given_ratio_full_all": 0.962
   }
  },
- "method": "Savage P1 (Athena) clears from FFLogs, level 90, no level-92+ abilities, logger main stat 3400-3560 (capped gear). rDPS over the whole kill as played; rDPS/nDPS over 0:00-2:00 with pots stripped (+10.57% DPS/healer, +10.42% tank for the Medicated window); deaths before 2:00 excluded. Job values are averages of distinct players over all clears. Kills with The Echo (+20% damage) count for casts and timing only, not for damage, HP or kill time, except that a job with fewer than three other players also gets its Echo clears, damage divided by 1.2.",
+ "method": "Savage P1 (Athena) clears from FFLogs, level 90, no level-92+ abilities, logger main stat 3400-3560 (capped gear). rDPS over the whole kill as played; rDPS/nDPS over 0:00-2:00 with pots stripped (+10.57% DPS/healer, +10.42% tank for the Medicated window); deaths before 2:00 excluded. Job values are averages of distinct players over all clears. A kill uploaded more than once counts once (the other uploads are under duplicates). Kills with The Echo (+20% damage) count for casts and timing only, not for damage, HP or kill time, except that a job with fewer than three other players also gets its Echo clears, damage divided by 1.2.",
  "kills": [
   {
    "code": "Za342LyX8HgdFqNW",
@@ -925,13 +925,6 @@
   },
   {
    "code": "V761Hq2jzcdwZrhL",
-   "fight": 5,
-   "dur": 403.4,
-   "day": "2025-07-08",
-   "echo": true
-  },
-  {
-   "code": "AQCKLyTWZnDPV2a4",
    "fight": 5,
    "dur": 403.4,
    "day": "2025-07-08",
@@ -1029,21 +1022,7 @@
    "echo": false
   },
   {
-   "code": "Kkz4tWamQhvnYdLg",
-   "fight": 1,
-   "dur": 436.3,
-   "day": "2026-05-31",
-   "echo": false
-  },
-  {
    "code": "NtAV8LQKT12WRgDm",
-   "fight": 14,
-   "dur": 455.4,
-   "day": "2026-05-29",
-   "echo": false
-  },
-  {
-   "code": "TYnrvZfBAbq9w1Vj",
    "fight": 14,
    "dur": 455.4,
    "day": "2026-05-29",
@@ -1053,13 +1032,6 @@
    "code": "TYnrvZfBAbq9w1Vj",
    "fight": 37,
    "dur": 416.7,
-   "day": "2026-05-29",
-   "echo": false
-  },
-  {
-   "code": "mhvDqbjF2VTwnBk7",
-   "fight": 12,
-   "dur": 455.4,
    "day": "2026-05-29",
    "echo": false
   },
@@ -1085,24 +1057,10 @@
    "echo": false
   },
   {
-   "code": "LDHv2BwkGJdxNrzC",
-   "fight": 1,
-   "dur": 459.0,
-   "day": "2026-06-07",
-   "echo": false
-  },
-  {
    "code": "MC8HyjbtFpWTgZLa",
    "fight": 4,
    "dur": 448.8,
    "day": "2026-06-28",
-   "echo": false
-  },
-  {
-   "code": "942DXPpYhx3WJR1K",
-   "fight": 4,
-   "dur": 448.8,
-   "day": "2026-06-27",
    "echo": false
   },
   {
@@ -1128,13 +1086,6 @@
   },
   {
    "code": "9dG7p2J4wt6NfVbj",
-   "fight": 1,
-   "dur": 443.9,
-   "day": "2026-07-26",
-   "echo": false
-  },
-  {
-   "code": "dtrZK6fB8aXmApRJ",
    "fight": 1,
    "dur": 443.9,
    "day": "2026-07-26",
@@ -1176,59 +1127,138 @@
    "echo": false
   }
  ],
- "echo_excluded": 16,
+ "duplicates": [
+  {
+   "code": "AQCKLyTWZnDPV2a4",
+   "fight": 5,
+   "dur": 403.4,
+   "day": "2025-07-08",
+   "echo": true,
+   "same_as": [
+    "V761Hq2jzcdwZrhL",
+    5
+   ]
+  },
+  {
+   "code": "Kkz4tWamQhvnYdLg",
+   "fight": 1,
+   "dur": 436.3,
+   "day": "2026-05-31",
+   "echo": false,
+   "same_as": [
+    "Dz342bxGYTwABfmN",
+    1
+   ]
+  },
+  {
+   "code": "TYnrvZfBAbq9w1Vj",
+   "fight": 14,
+   "dur": 455.4,
+   "day": "2026-05-29",
+   "echo": false,
+   "same_as": [
+    "NtAV8LQKT12WRgDm",
+    14
+   ]
+  },
+  {
+   "code": "mhvDqbjF2VTwnBk7",
+   "fight": 12,
+   "dur": 455.4,
+   "day": "2026-05-29",
+   "echo": false,
+   "same_as": [
+    "NtAV8LQKT12WRgDm",
+    14
+   ]
+  },
+  {
+   "code": "LDHv2BwkGJdxNrzC",
+   "fight": 1,
+   "dur": 459.0,
+   "day": "2026-06-07",
+   "echo": false,
+   "same_as": [
+    "gv3njx46N8mCHkcz",
+    1
+   ]
+  },
+  {
+   "code": "942DXPpYhx3WJR1K",
+   "fight": 4,
+   "dur": 448.8,
+   "day": "2026-06-27",
+   "echo": false,
+   "same_as": [
+    "MC8HyjbtFpWTgZLa",
+    4
+   ]
+  },
+  {
+   "code": "dtrZK6fB8aXmApRJ",
+   "fight": 1,
+   "dur": 443.9,
+   "day": "2026-07-26",
+   "echo": false,
+   "same_as": [
+    "9dG7p2J4wt6NfVbj",
+    1
+   ]
+  }
+ ],
+ "echo_excluded": 15,
  "hp_checkpoints": {
-  "boss_hp": 32790408,
+  "boss_hp": 32790405,
   "enrage_s": 458,
-  "kills": 29,
+  "kills": 23,
   "mechanics": [
    {
     "mechanic": "Paradeigma II",
     "start_s": 55.4,
-    "breakeven": 83.7,
-    "comfortable": 83.5,
-    "kills_median": 83.4,
-    "fit_r": 0.41
+    "breakeven": 83.8,
+    "comfortable": 83.6,
+    "kills_median": 83.5,
+    "fit_r": 0.47
    },
    {
     "mechanic": "Superchain I",
     "start_s": 112.4,
-    "breakeven": 71.4,
-    "comfortable": 71.0,
+    "breakeven": 71.5,
+    "comfortable": 71.1,
     "kills_median": 70.8,
-    "fit_r": 0.51
+    "fit_r": 0.57
    },
    {
     "mechanic": "Paradeigma III",
     "start_s": 193.9,
-    "breakeven": 50.9,
-    "comfortable": 50.1,
+    "breakeven": 51.1,
+    "comfortable": 50.3,
     "kills_median": 49.6,
-    "fit_r": 0.55
+    "fit_r": 0.61
    },
    {
     "mechanic": "Palladion",
     "start_s": 284.0,
-    "breakeven": 28.7,
-    "comfortable": 27.5,
+    "breakeven": 29.0,
+    "comfortable": 27.6,
     "kills_median": 27.2,
-    "fit_r": 0.7
+    "fit_r": 0.74
    },
    {
     "mechanic": "Superchain II (1st)",
     "start_s": 349.0,
-    "breakeven": 23.4,
-    "comfortable": 21.9,
+    "breakeven": 23.8,
+    "comfortable": 22.1,
     "kills_median": 21.6,
-    "fit_r": 0.73
+    "fit_r": 0.78
    },
    {
     "mechanic": "Superchain II (2nd)",
     "start_s": 399.1,
-    "breakeven": 11.8,
+    "breakeven": 11.9,
     "comfortable": 9.5,
     "kills_median": 9.3,
-    "fit_r": 0.94
+    "fit_r": 0.93
    }
   ]
  },
@@ -1241,130 +1271,130 @@
     "clears": {
      "jobs": {
       "Astrologian": {
-       "ndps": 5828,
-       "uptime": 95.38,
+       "ndps": 5864,
+       "uptime": 95.35,
        "players": 6,
        "echo_corrected": false
       },
       "Warrior": {
-       "ndps": 9719,
-       "uptime": 95.31,
+       "ndps": 9649,
+       "uptime": 95.3,
        "players": 6,
        "echo_corrected": false
       },
       "Sage": {
-       "ndps": 7292,
+       "ndps": 7333,
        "uptime": 94.79,
        "players": 3,
        "echo_corrected": true
       },
       "BlackMage": {
-       "ndps": 13743,
+       "ndps": 13734,
        "uptime": 95.61,
        "players": 5,
        "echo_corrected": false
       },
       "Reaper": {
-       "ndps": 13019,
+       "ndps": 12955,
        "uptime": 97.26,
        "players": 3,
        "echo_corrected": true
       },
       "Ninja": {
-       "ndps": 12912,
+       "ndps": 12875,
        "uptime": 94.43,
        "players": 5,
        "echo_corrected": false
       },
       "Dancer": {
-       "ndps": 11357,
+       "ndps": 11334,
        "uptime": 96.46,
        "players": 8,
        "echo_corrected": false
       },
       "Paladin": {
-       "ndps": 9419,
-       "uptime": 97.06,
+       "ndps": 9354,
+       "uptime": 96.98,
        "players": 5,
        "echo_corrected": false
       },
       "Scholar": {
-       "ndps": 6294,
-       "uptime": 93.96,
+       "ndps": 6339,
+       "uptime": 93.99,
        "players": 7,
        "echo_corrected": false
       },
       "WhiteMage": {
-       "ndps": 6339,
+       "ndps": 6394,
        "uptime": 93.08,
        "players": 3,
        "echo_corrected": true
       },
       "DarkKnight": {
-       "ndps": 10127,
+       "ndps": 10071,
        "uptime": 95.19,
        "players": 6,
        "echo_corrected": false
       },
       "Pictomancer": {
-       "ndps": 12005,
+       "ndps": 11992,
        "uptime": 94.19,
        "players": 2,
        "echo_corrected": true
       },
       "Dragoon": {
-       "ndps": 13132,
+       "ndps": 13089,
        "uptime": 95.85,
        "players": 3,
        "echo_corrected": true
       },
       "Samurai": {
-       "ndps": 14568,
-       "uptime": 95.21,
+       "ndps": 14508,
+       "uptime": 95.2,
        "players": 3,
        "echo_corrected": true
       },
       "Monk": {
-       "ndps": 13832,
+       "ndps": 13794,
        "uptime": 95.88,
        "players": 5,
        "echo_corrected": false
       },
       "Summoner": {
-       "ndps": 11737,
+       "ndps": 11724,
        "uptime": 95.89,
        "players": 3,
        "echo_corrected": true
       },
       "Viper": {
-       "ndps": 12453,
-       "uptime": 95.21,
+       "ndps": 12431,
+       "uptime": 95.24,
        "players": 3,
        "echo_corrected": false
       },
       "RedMage": {
-       "ndps": 10495,
-       "uptime": 95.06,
+       "ndps": 10453,
+       "uptime": 94.89,
        "players": 3,
        "echo_corrected": true
       },
       "Gunbreaker": {
-       "ndps": 9162,
+       "ndps": 9087,
        "uptime": 95.24,
        "players": 3,
        "echo_corrected": true
       },
       "Machinist": {
-       "ndps": 12045,
-       "uptime": 96.85,
+       "ndps": 11998,
+       "uptime": 96.83,
        "players": 2,
        "echo_corrected": true
       }
      },
      "role_uptime": {
       "Healer": 94.38,
-      "Tank": 95.81,
-      "Caster": 95.82,
+      "Tank": 95.79,
+      "Caster": 95.78,
       "Melee": 95.25,
       "Ranged": 96.46
      }
@@ -1372,13 +1402,13 @@
    },
    "strategy": {
     "moving": 7,
-    "invuln": 22,
+    "invuln": 16,
     "factors": {
-     "Tank": 1.096,
-     "Healer": 0.932,
-     "Melee": 1.008,
-     "Ranged": 0.987,
-     "Caster": 0.934
+     "Tank": 1.087,
+     "Healer": 0.94,
+     "Melee": 1.003,
+     "Ranged": 0.982,
+     "Caster": 0.933
     }
    }
   },
@@ -1390,14 +1420,14 @@
     "clears": {
      "jobs": {
       "Astrologian": {
-       "ndps": 5867,
-       "uptime": 95.16,
+       "ndps": 5869,
+       "uptime": 95.18,
        "players": 6,
        "echo_corrected": false
       },
       "Warrior": {
-       "ndps": 8108,
-       "uptime": 97.01,
+       "ndps": 8116,
+       "uptime": 97.02,
        "players": 6,
        "echo_corrected": false
       },
@@ -1426,20 +1456,20 @@
        "echo_corrected": false
       },
       "Dancer": {
-       "ndps": 8001,
-       "uptime": 96.96,
+       "ndps": 8007,
+       "uptime": 96.97,
        "players": 8,
        "echo_corrected": false
       },
       "Paladin": {
-       "ndps": 8441,
-       "uptime": 97.12,
+       "ndps": 8466,
+       "uptime": 97.15,
        "players": 5,
        "echo_corrected": false
       },
       "Scholar": {
-       "ndps": 5974,
-       "uptime": 94.76,
+       "ndps": 5964,
+       "uptime": 94.8,
        "players": 7,
        "echo_corrected": false
       },
@@ -1468,14 +1498,14 @@
        "echo_corrected": true
       },
       "Samurai": {
-       "ndps": 11727,
+       "ndps": 11731,
        "uptime": 96.34,
        "players": 3,
        "echo_corrected": true
       },
       "Monk": {
-       "ndps": 11623,
-       "uptime": 97.37,
+       "ndps": 11640,
+       "uptime": 97.34,
        "players": 5,
        "echo_corrected": false
       },
@@ -1486,14 +1516,14 @@
        "echo_corrected": true
       },
       "Viper": {
-       "ndps": 11791,
-       "uptime": 97.1,
+       "ndps": 11783,
+       "uptime": 97.2,
        "players": 3,
        "echo_corrected": false
       },
       "RedMage": {
-       "ndps": 9616,
-       "uptime": 93.73,
+       "ndps": 9608,
+       "uptime": 93.99,
        "players": 3,
        "echo_corrected": true
       },
@@ -1504,18 +1534,18 @@
        "echo_corrected": true
       },
       "Machinist": {
-       "ndps": 10964,
-       "uptime": 97.28,
+       "ndps": 11091,
+       "uptime": 97.31,
        "players": 2,
        "echo_corrected": true
       }
      },
      "role_uptime": {
-      "Healer": 95.29,
-      "Tank": 97.06,
-      "Caster": 94.47,
-      "Melee": 97.21,
-      "Ranged": 96.96
+      "Healer": 95.32,
+      "Tank": 97.07,
+      "Caster": 94.49,
+      "Melee": 97.22,
+      "Ranged": 96.97
      }
     }
    }
@@ -1528,14 +1558,14 @@
     "clears": {
      "jobs": {
       "Astrologian": {
-       "ndps": 5597,
-       "uptime": 96.15,
+       "ndps": 5605,
+       "uptime": 96.37,
        "players": 6,
        "echo_corrected": false
       },
       "Warrior": {
-       "ndps": 7840,
-       "uptime": 97.56,
+       "ndps": 7842,
+       "uptime": 97.53,
        "players": 6,
        "echo_corrected": false
       },
@@ -1564,20 +1594,20 @@
        "echo_corrected": false
       },
       "Dancer": {
-       "ndps": 10228,
-       "uptime": 97.4,
+       "ndps": 10223,
+       "uptime": 97.39,
        "players": 8,
        "echo_corrected": false
       },
       "Paladin": {
-       "ndps": 8628,
-       "uptime": 98.98,
+       "ndps": 8593,
+       "uptime": 98.96,
        "players": 5,
        "echo_corrected": false
       },
       "Scholar": {
-       "ndps": 5592,
-       "uptime": 95.67,
+       "ndps": 5602,
+       "uptime": 95.94,
        "players": 7,
        "echo_corrected": false
       },
@@ -1612,7 +1642,7 @@
        "echo_corrected": true
       },
       "Monk": {
-       "ndps": 12759,
+       "ndps": 12823,
        "uptime": 98.89,
        "players": 5,
        "echo_corrected": false
@@ -1624,14 +1654,14 @@
        "echo_corrected": true
       },
       "Viper": {
-       "ndps": 13154,
-       "uptime": 98.71,
+       "ndps": 13132,
+       "uptime": 98.61,
        "players": 3,
        "echo_corrected": false
       },
       "RedMage": {
-       "ndps": 11841,
-       "uptime": 99.08,
+       "ndps": 11889,
+       "uptime": 99.02,
        "players": 3,
        "echo_corrected": true
       },
@@ -1642,18 +1672,18 @@
        "echo_corrected": true
       },
       "Machinist": {
-       "ndps": 12367,
-       "uptime": 97.47,
+       "ndps": 12303,
+       "uptime": 97.39,
        "players": 2,
        "echo_corrected": true
       }
      },
      "role_uptime": {
-      "Healer": 95.9,
-      "Tank": 98.37,
+      "Healer": 96.1,
+      "Tank": 98.35,
       "Caster": 96.99,
-      "Melee": 98.73,
-      "Ranged": 97.4
+      "Melee": 98.71,
+      "Ranged": 97.39
      }
     }
    }
@@ -1666,14 +1696,14 @@
     "clears": {
      "jobs": {
       "Astrologian": {
-       "ndps": 5592,
-       "uptime": 90.94,
+       "ndps": 5589,
+       "uptime": 91.05,
        "players": 6,
        "echo_corrected": false
       },
       "Warrior": {
-       "ndps": 7761,
-       "uptime": 92.62,
+       "ndps": 7766,
+       "uptime": 92.63,
        "players": 6,
        "echo_corrected": false
       },
@@ -1684,14 +1714,14 @@
        "echo_corrected": false
       },
       "Dancer": {
-       "ndps": 10183,
-       "uptime": 96.22,
+       "ndps": 10191,
+       "uptime": 96.21,
        "players": 8,
        "echo_corrected": false
       },
       "Paladin": {
-       "ndps": 8400,
-       "uptime": 93.87,
+       "ndps": 8464,
+       "uptime": 93.79,
        "players": 5,
        "echo_corrected": false
       },
@@ -1714,8 +1744,8 @@
        "echo_corrected": true
       },
       "Scholar": {
-       "ndps": 5935,
-       "uptime": 94.51,
+       "ndps": 5933,
+       "uptime": 94.5,
        "players": 7,
        "echo_corrected": false
       },
@@ -1750,8 +1780,8 @@
        "echo_corrected": true
       },
       "Monk": {
-       "ndps": 13152,
-       "uptime": 96.05,
+       "ndps": 13131,
+       "uptime": 96.06,
        "players": 5,
        "echo_corrected": false
       },
@@ -1762,14 +1792,14 @@
        "echo_corrected": true
       },
       "Viper": {
-       "ndps": 12743,
-       "uptime": 95.9,
+       "ndps": 12756,
+       "uptime": 95.97,
        "players": 3,
        "echo_corrected": false
       },
       "RedMage": {
-       "ndps": 11414,
-       "uptime": 94.65,
+       "ndps": 11425,
+       "uptime": 94.77,
        "players": 3,
        "echo_corrected": true
       },
@@ -1780,18 +1810,18 @@
        "echo_corrected": true
       },
       "Machinist": {
-       "ndps": 11687,
-       "uptime": 96.16,
+       "ndps": 11714,
+       "uptime": 96.05,
        "players": 2,
        "echo_corrected": true
       }
      },
      "role_uptime": {
-      "Healer": 93.03,
-      "Tank": 94.16,
+      "Healer": 93.07,
+      "Tank": 94.14,
       "Caster": 94.54,
-      "Ranged": 96.22,
-      "Melee": 95.65
+      "Ranged": 96.21,
+      "Melee": 95.67
      }
     }
    }
@@ -1805,7 +1835,7 @@
      "jobs": {
       "Warrior": {
        "ndps": 4140,
-       "uptime": 31.97,
+       "uptime": 31.98,
        "players": 6,
        "echo_corrected": false
       },
@@ -1816,20 +1846,20 @@
        "echo_corrected": false
       },
       "Dancer": {
-       "ndps": 3175,
-       "uptime": 30.3,
+       "ndps": 3173,
+       "uptime": 30.27,
        "players": 8,
        "echo_corrected": false
       },
       "Paladin": {
-       "ndps": 4118,
-       "uptime": 31.7,
+       "ndps": 4142,
+       "uptime": 31.97,
        "players": 5,
        "echo_corrected": false
       },
       "Astrologian": {
-       "ndps": 1897,
-       "uptime": 25.83,
+       "ndps": 1900,
+       "uptime": 25.92,
        "players": 6,
        "echo_corrected": false
       },
@@ -1852,8 +1882,8 @@
        "echo_corrected": true
       },
       "Scholar": {
-       "ndps": 2055,
-       "uptime": 26.56,
+       "ndps": 2059,
+       "uptime": 26.58,
        "players": 7,
        "echo_corrected": false
       },
@@ -1888,8 +1918,8 @@
        "echo_corrected": true
       },
       "Monk": {
-       "ndps": 4987,
-       "uptime": 33.25,
+       "ndps": 4988,
+       "uptime": 33.24,
        "players": 5,
        "echo_corrected": false
       },
@@ -1900,14 +1930,14 @@
        "echo_corrected": true
       },
       "Viper": {
-       "ndps": 4469,
-       "uptime": 32.94,
+       "ndps": 4395,
+       "uptime": 32.88,
        "players": 3,
        "echo_corrected": false
       },
       "RedMage": {
-       "ndps": 3532,
-       "uptime": 30.05,
+       "ndps": 3467,
+       "uptime": 30.02,
        "players": 3,
        "echo_corrected": true
       },
@@ -1918,18 +1948,18 @@
        "echo_corrected": true
       },
       "Machinist": {
-       "ndps": 4899,
-       "uptime": 31.96,
+       "ndps": 4939,
+       "uptime": 31.62,
        "players": 2,
        "echo_corrected": true
       }
      },
      "role_uptime": {
-      "Tank": 31.95,
-      "Caster": 29.56,
-      "Ranged": 30.3,
-      "Healer": 26.83,
-      "Melee": 32.03
+      "Tank": 32.03,
+      "Caster": 29.55,
+      "Ranged": 30.27,
+      "Healer": 26.87,
+      "Melee": 32.02
      }
     }
    }
@@ -1942,8 +1972,8 @@
     "clears": {
      "jobs": {
       "Warrior": {
-       "ndps": 7626,
-       "uptime": 96.74,
+       "ndps": 7635,
+       "uptime": 96.75,
        "players": 6,
        "echo_corrected": false
       },
@@ -1954,20 +1984,20 @@
        "echo_corrected": false
       },
       "Dancer": {
-       "ndps": 11074,
-       "uptime": 96.52,
+       "ndps": 11088,
+       "uptime": 96.49,
        "players": 8,
        "echo_corrected": false
       },
       "Paladin": {
-       "ndps": 7689,
-       "uptime": 96.44,
+       "ndps": 7705,
+       "uptime": 96.54,
        "players": 5,
        "echo_corrected": false
       },
       "Astrologian": {
-       "ndps": 5271,
-       "uptime": 90.21,
+       "ndps": 5277,
+       "uptime": 90.11,
        "players": 6,
        "echo_corrected": false
       },
@@ -1990,8 +2020,8 @@
        "echo_corrected": true
       },
       "Scholar": {
-       "ndps": 4610,
-       "uptime": 86.56,
+       "ndps": 4631,
+       "uptime": 86.24,
        "players": 7,
        "echo_corrected": false
       },
@@ -2026,8 +2056,8 @@
        "echo_corrected": false
       },
       "Monk": {
-       "ndps": 12972,
-       "uptime": 97.71,
+       "ndps": 13004,
+       "uptime": 97.45,
        "players": 5,
        "echo_corrected": false
       },
@@ -2038,14 +2068,14 @@
        "echo_corrected": true
       },
       "Viper": {
-       "ndps": 12445,
-       "uptime": 96.74,
+       "ndps": 12346,
+       "uptime": 96.69,
        "players": 3,
        "echo_corrected": false
       },
       "RedMage": {
-       "ndps": 12059,
-       "uptime": 95.87,
+       "ndps": 12082,
+       "uptime": 95.83,
        "players": 3,
        "echo_corrected": true
       },
@@ -2063,11 +2093,11 @@
       }
      },
      "role_uptime": {
-      "Tank": 96.99,
-      "Caster": 95.07,
-      "Ranged": 96.52,
-      "Healer": 86.22,
-      "Melee": 97.47
+      "Tank": 97.03,
+      "Caster": 95.06,
+      "Ranged": 96.49,
+      "Healer": 86.04,
+      "Melee": 97.38
      }
     }
    }
@@ -2086,20 +2116,20 @@
        "echo_corrected": false
       },
       "Warrior": {
-       "ndps": 7915,
-       "uptime": 93.54,
+       "ndps": 7878,
+       "uptime": 93.38,
        "players": 5,
        "echo_corrected": false
       },
       "Paladin": {
-       "ndps": 7574,
-       "uptime": 97.57,
+       "ndps": 7566,
+       "uptime": 97.37,
        "players": 4,
        "echo_corrected": false
       },
       "Dancer": {
-       "ndps": 7923,
-       "uptime": 96.25,
+       "ndps": 7930,
+       "uptime": 96.21,
        "players": 7,
        "echo_corrected": false
       },
@@ -2128,8 +2158,8 @@
        "echo_corrected": false
       },
       "Scholar": {
-       "ndps": 5007,
-       "uptime": 76.16,
+       "ndps": 5019,
+       "uptime": 75.66,
        "players": 6,
        "echo_corrected": false
       },
@@ -2140,14 +2170,14 @@
        "echo_corrected": false
       },
       "Monk": {
-       "ndps": 11400,
-       "uptime": 97.12,
+       "ndps": 11443,
+       "uptime": 97.22,
        "players": 5,
        "echo_corrected": false
       },
       "Astrologian": {
-       "ndps": 5014,
-       "uptime": 87.72,
+       "ndps": 5035,
+       "uptime": 88.03,
        "players": 5,
        "echo_corrected": false
       },
@@ -2170,14 +2200,14 @@
        "echo_corrected": false
       },
       "Viper": {
-       "ndps": 11444,
-       "uptime": 95.7,
+       "ndps": 11613,
+       "uptime": 95.69,
        "players": 3,
        "echo_corrected": false
       },
       "RedMage": {
-       "ndps": 10297,
-       "uptime": 95.02,
+       "ndps": 10259,
+       "uptime": 95.31,
        "players": 2,
        "echo_corrected": false
       },
@@ -2195,11 +2225,11 @@
       }
      },
      "role_uptime": {
-      "Caster": 92.36,
-      "Tank": 95.07,
-      "Ranged": 96.25,
-      "Healer": 82.64,
-      "Melee": 96.37
+      "Caster": 92.44,
+      "Tank": 94.96,
+      "Ranged": 96.21,
+      "Healer": 82.53,
+      "Melee": 96.41
      }
     }
    }

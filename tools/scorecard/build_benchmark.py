@@ -9,7 +9,8 @@
    lower-gear runs are dropped.
 3. Takes rDPS, nDPS and GCD uptime over 0:00-2:00 for each player still alive at 2:00, removes the damage
    gained from tinctures (Medicated: +10.57% damage for DPS and healers, +10.42% for tanks, over its window),
-   and averages per distinct player, then per job, over every clear without The Echo. The rDPS over the whole kill
+   and averages per distinct player, then per job, over every clear without The Echo. A kill uploaded more than once
+   counts once (unique_kills). The rDPS over the whole kill
    (`whole`), tinctures left in, of the players who lived through it, is for the rotation pages' whole-P1 chart.
 
 A full rebuild over two years reads several thousand report pages and can take an hour or more of API
@@ -119,9 +120,8 @@ def eligible(k):
     return not c.get("archived") and c["level92"] == 0 and c["levels"] == [90] and c["main"] is not None and MAIN_STAT[0] <= c["main"] <= MAIN_STAT[1]
 
 
-def kill_players(k):
-    """Per player in one kill: pot-stripped rDPS / nDPS over 0:00-2:00, the rDPS their buffs gave others, and uptime;
-    players dead before 2:00 left out."""
+def kill_tables(k):
+    """One kill's damage tables over 0:00-2:00 and 0:00-0:38, its tinctures and the deaths before 2:00."""
     def get():
         f = fflogs.gql('query($c:String!){reportData{report(code:$c){fights(fightIDs:[%d]){startTime endTime}}}}' % k["fight"],
                        {"c": k["code"]})["reportData"]["report"]["fights"][0]
@@ -130,7 +130,31 @@ def kill_players(k):
         pots = fflogs.tables(k["code"], [(s - 30000, f["endTime"])], "Buffs", extra=",abilityID:1000049")[0]
         deaths = fflogs.tables(k["code"], [(s, s + 120000)], "Deaths")[0]
         return dict(start=s, t120=t120["entries"], t38=t38["entries"], pots=pots.get("auras", []), deaths=deaths.get("entries", []))
-    d = cached(f"kill_{k['code']}_{k['fight']}", get)
+    return cached(f"kill_{k['code']}_{k['fight']}", get)
+
+
+SAME_DUR_S, SAME_DMG = 2, 0.005   # uploads of one kill: lengths this close, and each player's 0:00-2:00 damage within this share
+
+
+def unique_kills(kills):
+    """(kills with each counted once, the further uploads of them): several players of a party upload the same night, and
+    FFLogs lists every report. Two uploads are the same kill when they are as long and the same eight jobs dealt the same
+    damage over 0:00-2:00, player by player; names may be hidden in one, and reports start at different times. The first
+    one listed stays; the others get `same_as`, its [code, fight]."""
+    out, again, seen = [], [], []
+    for k in kills:
+        dealt = sorted((y["type"], y["total"]) for y in kill_tables(k)["t120"] if y["type"] in ROLE)
+        first = next((u for u, d in seen if abs(u["dur"] - k["dur"]) <= SAME_DUR_S and [j for j, _ in d] == [j for j, _ in dealt]
+                      and all(abs(x - y) <= SAME_DMG * max(x, y) for (_, x), (_, y) in zip(d, dealt))), None)
+        if first: again.append(dict(k, same_as=[first["code"], first["fight"]]))
+        else: out.append(k); seen.append((k, dealt))
+    return out, again
+
+
+def kill_players(k):
+    """Per player in one kill: pot-stripped rDPS / nDPS over 0:00-2:00, the rDPS their buffs gave others, and uptime;
+    players dead before 2:00 left out."""
+    d = kill_tables(k)
     dead = {x["name"] for x in d["deaths"]}
     o38 = {y["name"]: y for y in d["t38"] if y["type"] in ROLE}
     bands = collections.defaultdict(list)
@@ -407,14 +431,22 @@ def phases(kills, echo_kills=()):
     return res
 
 
+def listed(res):
+    """Every kill a benchmark file lists, further uploads included (build tells them apart again)."""
+    return res["kills"] + res.get("duplicates", [])
+
+
 def build(kills):
+    kills, again = unique_kills(kills)
+    row = lambda k: dict(code=k["code"], fight=k["fight"], dur=round(k["dur"], 1), day=k["day"], echo=has_echo(k))
     res = {"built": datetime.date.today().isoformat(), "pools": {},
            "method": "Savage P1 (Athena) clears from FFLogs, level 90, no level-92+ abilities, logger main stat 3400-3560 (capped gear). "
                      "rDPS over the whole kill as played; rDPS/nDPS over 0:00-2:00 with pots stripped (+10.57% DPS/healer, +10.42% tank for the Medicated window); deaths before 2:00 "
                      "excluded. Job values are averages of distinct players over all clears. "
+                     "A kill uploaded more than once counts once (the other uploads are under duplicates). "
                      "Kills with The Echo (+20% damage) count for casts and timing only, not for damage, HP or kill time, except "
                      "that a job with fewer than three other players also gets its Echo clears, damage divided by 1.2.",
-           "kills": [dict(code=k["code"], fight=k["fight"], dur=round(k["dur"], 1), day=k["day"], echo=has_echo(k)) for k in kills]}
+           "kills": [row(k) for k in kills], "duplicates": [dict(row(k), same_as=k["same_as"]) for k in again]}
     echo_kills = [k for k in kills if has_echo(k)]
     kills = [k for k in kills if not has_echo(k)]       # damage, boss HP and kill time: kills without The Echo only
     res["echo_excluded"] = len(res["kills"]) - len(kills)
@@ -478,9 +510,10 @@ def main():
     ap.add_argument("--acts-only", action="store_true", help="only fetch the casts and outgoing damage of the kills already in --out")
     a = ap.parse_args()
     if a.rebuild:
-        res = build(json.loads(Path(a.out).read_text())["kills"])
+        res = build(listed(json.loads(Path(a.out).read_text())))
         Path(a.out).write_text(json.dumps(res, indent=1))
-        print(f"rebuilt {a.out}: " + ", ".join(f"{p} {v['kills']} kills" for p, v in res["pools"].items()) + f"; {res['echo_excluded']} with The Echo kept out of damage")
+        print(f"rebuilt {a.out}: " + ", ".join(f"{p} {v['kills']} kills" for p, v in res["pools"].items())
+              + f"; {res['echo_excluded']} with The Echo kept out of damage, {len(res['duplicates'])} further uploads left out")
         return
     if a.acts_only:
         kills = json.loads(Path(a.out).read_text())["kills"]
@@ -488,14 +521,15 @@ def main():
         return
     if a.windows_only:
         res = json.loads(Path(a.out).read_text())
-        res["windows"] = phases(res["kills"])
+        kills = unique_kills(res["kills"])[0]       # as build: without The Echo, whose clears only fill thin jobs
+        res["windows"] = phases([k for k in kills if not has_echo(k)], [k for k in kills if has_echo(k)])
         Path(a.out).write_text(json.dumps(res, indent=1))
-        for w in res["windows"]: print(f"{w['name']:<32} peer jobs {len(w['pools']['peer']['jobs']):>2}  fast jobs {len(w['pools']['fast']['jobs']):>2}")
+        for w in res["windows"]: print(f"{w['name']:<32} " + "  ".join(f"{p} {len(v['jobs']):>2} jobs, {sum(j['players'] for j in v['jobs'].values()):>3} players"
+                                                                        for p, v in w["pools"].items()))
         return
     if a.checkpoints_only:
         res = json.loads(Path(a.out).read_text())
-        kills = [dict(k, fight=k["fight"]) for k in res["kills"]]
-        res["hp_checkpoints"] = checkpoints(kills)
+        res["hp_checkpoints"] = checkpoints([k for k in unique_kills(res["kills"])[0] if not has_echo(k)])   # as build
         Path(a.out).write_text(json.dumps(res, indent=1))
         print(json.dumps(res["hp_checkpoints"], indent=1)); return
     since, until = max(datetime.date.fromisoformat(a.since), DT_START), datetime.date.fromisoformat(a.until)
@@ -506,7 +540,7 @@ def main():
     print(f"{len(kept)} kept ({archived} archived, unreadable)", file=sys.stderr)
     kills = kept
     if a.add:   # merge with the kills already in the benchmark
-        old = [k for k in json.loads(Path(a.out).read_text())["kills"] if k["day"] > DT_START.isoformat() or k.get("ts", 0) >= DT_START_TS * 1000]
+        old = [k for k in listed(json.loads(Path(a.out).read_text())) if k["day"] > DT_START.isoformat() or k.get("ts", 0) >= DT_START_TS * 1000]
         have = {(k["code"], k["fight"]) for k in old}
         kills = old + [k for k in kept if (k["code"], k["fight"]) not in have]
         print(f"adding {len(kills) - len(old)} new kills to {len(old)}", file=sys.stderr)
