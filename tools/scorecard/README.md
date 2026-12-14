@@ -315,7 +315,7 @@ wipe called) counted after it when there are more of them; Raid leader focus lea
 | Group | The player scorecard; every pull's length with its first mistake and what lost it; boss HP checkpoints; damage lost to deaths, by player and by cause; every player's damage per phase against clearers; heatmaps of mistakes and wipes by player |
 | Rotations | The optimizer's rotations (`#/rotations`, linked in the header): a chart and a table of every job it covers, then each job's GCDs and each GCD's rotation on the fight timeline (see Rotation ceiling) |
 | Gear | The best-in-slot sets (`#/gear`, linked in the header): a table of each job's set and, per job, the set drawn like the game's character window with its DPS per GCD tier (see Best-in-slot gear) |
-| Player | Mistakes per pull and wipes (each counting the player's share of the mistake, with their counts by confidence), damage and opener damage against clearers, uptime, what one death of theirs costs (time dead plus the full Weakness at their rDPS, as boss HP, kill time and against the group's mistake budget); damage per phase; mistakes by cause (one bar each: dark red for the mistake that lost the pull, red for other deaths, orange for Damage Downs; wipes put on them without a recorded mistake of theirs count only in Wipes caused); rDPS on every clean pull, with the rotation ceiling for jobs the optimizer covers and how far their pulls are from it, linking to its rotation (see below); every mistake with its pull, time and confidence; every death with its pull and time, the hit that killed them, the classifier's cause and the culprit (self, another player, or none found) with its confidence, marked when it decided the wipe or came after it, or saved the pull: in green, a death before the pull was lost holding what would otherwise have lost it, so far a Superchain I tower held in its Strong Soul's place (`death_list` on each pull, `saved`), and a ↗ link to FFLogs' Deaths view for them over the whole mechanic it happened in, or on to the death when that came later (from the report's `start_ms` and `actors` and the benchmark's `mech_end`); a link to their summary over all raid days |
+| Player | Mistakes per pull and wipes (each counting the player's share of the mistake, with their counts by confidence), damage and opener damage against clearers, uptime, what one death of theirs costs (time dead plus the full Weakness at their average rDPS over clean 0:00–2:00 pulls, as boss HP, kill time at the group's party DPS and against the group's mistake budget); damage per phase; mistakes by cause (one bar each: dark red for the mistake that lost the pull (one of theirs within 2.5 s of the wipe that names them), red for other deaths, orange for Damage Downs; wipes put on them without a recorded mistake of theirs count only in Wipes caused); rDPS on every clean pull, with the rotation ceiling for jobs the optimizer covers and how far their pulls are from it, linking to its rotation (see below); every mistake with its pull, time and confidence; every death with its pull and time, the hit that killed them, the classifier's cause and the culprit (self, another player, or none found) with its confidence, marked when it decided the wipe or came after it, or saved the pull: in green, a death before the pull was lost holding what would otherwise have lost it, so far a Superchain I tower held in its Strong Soul's place (`death_list` on each pull, `saved`), and a ↗ link to FFLogs' Deaths view for them over the whole mechanic it happened in, or on to the death when that came later (from the report's `start_ms` and `actors` and the benchmark's `mech_end`); a link to their summary over all raid days |
 
 The player page's "What their mistakes cost" card (boss HP lost to deaths they caused, by cause) and the group page's "What each player's mistakes cost" are hidden for now: set `SHOW_MISTAKE_COST` in `site/app.js` to `true` to bring them back.
 
@@ -326,6 +326,13 @@ Jobs show as the game's job icons (`job_icons` in the data, every job's from XIV
 The long tables sort by a click on a column's header, again for the other way (`sortHead` in `site/app.js`; the order is kept for the visit): the Days table, a group's scorecard, its pulls list, the Players list and a player summary's night-by-night table. Numbers sort high to low first, except where low is better first (Best HP, the pull number), text A to Z, and empty values go last. The scorecard starts in its usual order, by role with the roles' rows between, which sorting by Job brings back.
 
 Every chart has a Table button for the same numbers as a table and shows details on hover or keyboard focus.
+
+A "?" behind a title says in a line what one is looking at, then in at most about five labelled points what a reader could
+get wrong: what is counted or left out, tinctures, The Echo, thin data. How a figure is calculated is in this file, and what
+the legend, the table or the axis shows isn't repeated. Points several pages need are constants after `info()` in
+`site/app.js` (`SHARES`, `CEILING`, `VS_CLEARS`, `phaseAbout`, ...), so the same thing has the same label
+everywhere.
+
 The theme follows the system and can be switched with the button (or `?theme=light` / `?theme=dark` in the
 link).
 
@@ -558,6 +565,11 @@ measured from pulls where the player was alive and unweakened through all of it 
 needs two such pulls before it is compared; late phases rarely have them yet. The tooltip and table view add
 uptime in the phase against clearers of the role.
 
+Most clears (16 of the 23 without The Echo) skip Paradeigma I's movement with two tank invulnerabilities and keep casting.
+In the first phase their values are therefore adjusted to the 7 that move like our groups do, by the role's ratio between
+the two kinds (tanks +8.7%, healers −6.0%, melee +0.3%, ranged −1.8%, casters −6.7%; `windows[0].strategy` in
+`benchmark.json`). The rotation checks and abilities compare 0:00-0:55 with those that move instead.
+
 ### Progress
 
 These are P1's, under the pages' P1 · Athena heading; P2 has its own (next section).
@@ -662,7 +674,7 @@ Compared is what matters, not the order:
   more than the reference.
 - **First cast of each cooldown and raid buff** (oGCDs with a recast of 30 s or more, the job's cooldowns, raid buffs;
   not gauge spenders), median over their pulls against the median over the variant's clears. Flagged at 1.5 s or more
-  either way.
+  either way. Times are not adjusted for GCD speed.
 - **GCD order is not compared.** Swapping two GCDs inside the opener changes nothing.
 
 **Jobs with fewer than three clears** are compared within our own groups instead (`group_openers` in `checks.py`).
