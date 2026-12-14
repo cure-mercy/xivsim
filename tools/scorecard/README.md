@@ -697,9 +697,43 @@ the clears as a share of the player's DPS: green under 5%, yellow under 15%, red
 - **Abilities:** net, so extra casts of one skill offset missing casts of another (counting only shortfalls would
   inflate it: casting more of one skill usually means casting less of another).
 
-The two overlap, so they are graded apart, never added. Over our 175 player-days, rotation splits 127 / 39 / 9
-(green / yellow / red) and abilities 93 / 57 / 25. Healers come out highest (median 10.8% on abilities), partly from
-healing GCDs our groups need.
+The two overlap, so they are graded apart, never added. Over the 482 players' nights up to 2026-12-13, rotation splits
+410 / 65 / 7 (green / yellow / red) and abilities 345 / 118 / 19; healers, whose healing doesn't count (next section), 77 / 40 / 6 and
+70 / 42 / 11.
+
+### Healers
+
+No figure of a healer's rotation depends on how much they healed, in either direction (the user, 2026-12-14): our damage
+is enough to clear, and healers turning healing GCDs into damage can cause wipes. Until then healing GCDs beyond the
+clears' were a costed check.
+
+- **Healing GCDs** are a plain number: per pull on average on the player's Rotation card, each pull's on its own page. No
+  cost, no clears next to it, in no total. Counted are GCDs that neither deal damage nor apply a DoT (`DOT_SPELLS`; a
+  DoT's ticks are logged under one shared id, so the log alone doesn't tell), without Eukrasia, raises and Esuna.
+- **Abilities:** a healing GCD takes the place of a filler cast (Glare, Broil, Malefic, Dosis). The healing GCDs a healer
+  cast beyond the clears' over the same stretch, by their time, therefore leave the fillers expected of them, and beyond
+  the fillers they are short of, the other damage GCDs they are short of (`expect_healer`). Fewer healing GCDs than the clears' add
+  fillers the same way, so healing less earns nothing. The same casts with a filler swapped for a heal come out the same;
+  only GCDs spent on neither count as missing. Raises and Esuna count as healing here. The card's grade is a share of
+  their damage per second not spent healing (`dps_free`), so it doesn't rise with healing either.
+- **GCD gaps:** healers hold a GCD to time a heal (0.6 s on average before a healing GCD, 0.15 s before a damage GCD; the clears
+  0.9 and 0.1). A gap that ends in a healing GCD, or follows a heal cut short, is therefore healing, up to one GCD of
+  it; anything longer, and every other gap, still counts.
+- **DoT ticks missed:** a lapse counts less the time spent healing in it, since the refresh waited for the heals. Before,
+  a third to two thirds of the missed ticks, by job, were in lapses with a heal in them.
+- **Damage that goes with healing** is shown but has no worth, and its GCDs count as healing: Afflatus Misery (paid for by
+  lilies), Toxikon II (by broken shields), Pneuma and Macrocosmos (`HEAL_EARNED`). Assize, Energy Drain and Dissipation share their
+  button or their stacks with heals (`HEAL_SHARED`): no worth, and no "held" check.
+- **Openers** are compared over as many damage GCDs as the reference has; healing GCDs and the skills above are listed but
+  never flagged. In the focus lists a healer's opener is named for late cooldowns and missing casts, not for its damage.
+- **Uptime** doesn't depend on healing: FFLogs' active time moves by 0.01 points per healing GCD (1,268 healer pulls over
+  0:00-2:00).
+
+All of it is measured the same way for our healers and the clears'. Tested by turning every fourth filler cast of real
+pulls into a heal: no figure got worse, rotation loss and abilities came out level or a little lower.
+
+Damage against clearers (vs Clears, opener damage, damage by phase) is still compared for healers, and that does fall
+with every healing GCD.
 
 ### Pulls
 
@@ -721,7 +755,6 @@ Simple, nameable rotation mistakes per player and job (`checks.py`), each agains
 | *Cooldown* held | an oGCD sat ready at full charges while the player was alive. Only oGCDs that deal damage or are damage buffs / resource generators, and that the clears use on cooldown (75-115% of possible uses) |
 | GCD gaps | time between GCD starts (the begun cast for hard casts) beyond the player's usual GCD + 0.3 s, longer casts and GCDs with their own recast allowed for; split into *after an interrupted cast*, *weaving delayed the GCD* (the GCD started as an oGCD's animation lock ended) and *nothing cast* |
 | Casts interrupted | a begun cast that never went off (its time is in the gap row) |
-| Healing GCDs | healers: GCDs that never deal damage for the job; Eukrasia, raises, Esuna and White Mage's lily heals (they pay back through Afflatus Misery) aside |
 | Combo broken / Positional missed | a hit with less bonus (FFLogs' `bonusPercent`, the share of its potency from combo and positional bonuses) than the clears usually get on that skill; no bonus after the wrong GCD is a broken combo. The damage lost is exact: hit x ((1 - got) / (1 - usual) - 1) |
 | DoT ticks missed | ticks missing after the first one, for jobs whose clears keep a DoT up |
 | *Proc* expired / overwritten | short self-buffs the clears spend with a cast (85%+ of them removed at a cast's own timestamp): run out unspent while alive, or refreshed while still up. Priced at the cast that normally spends it, less the filler when that cast is a GCD |
