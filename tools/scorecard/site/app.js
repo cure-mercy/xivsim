@@ -1479,7 +1479,7 @@ function playerPage(day, group, name) {
       : ["Their rotation mistakes against clearers on the job, and the DPS they cost.", SAME_STRETCH, PARA1_CLEARS]), GAIN_DOT, ...(rotEntries.some(notClears) ? kitNotes("casts") : [])]),
       el("div", { class: "grid wide" }, ...rotEntries.map(e => {
         const r = e.rotation, costly = r.checks.filter(c => c.cost > 1).slice(0, 6), g = rotGain(r);
-        return card(gainTitle([jobMark(e.job), " rotation"], g), `${r.pulls} pulls, ${r.alive_min.toFixed(0)} min alive; against ${r.source === "groups" ? `our ${r.clears} other players on the job` : `${r.clears} clearers`}. Usual GCD ${r.gcd ? r.gcd.toFixed(2) + " s" : "–"}.${gainNote(g)}${healNote(r)}`,
+        return card(gainTitle([jobMark(e.job), " rotation"], g), `${r.pulls} pulls, ${r.alive_min.toFixed(0)} min alive; against ${r.source === "groups" ? `our ${r.clears} other players on the job` : `${r.clears} clearer${r.clears === 1 ? "" : "s"}`}. Usual GCD ${r.gcd ? r.gcd.toFixed(2) + " s" : "–"}.${gainNote(g)}${healNote(r)}`,
           costly.length ? hbarChart(costly.map(c => ({ label: c.label, value: c.cost })), { fmt: v => `${num(Math.round(v))} DPS` })
             : () => el("div", { class: "empty" }, `Nothing they do notably more often than ${r.source === "groups" ? "our other players" : "the clearers"}.`),
           () => tableOf(["Check", "Them", r.source === "groups" ? "Our others" : "Clearers", "Cost"], r.checks.map(c => [c.label, rate(c, c.ours), rate(c, c.clears), costText(c)])));
@@ -1957,8 +1957,8 @@ const oursOf = job => (DATA.ours || {})[job] || { rdps: [], given: [], players: 
 // That credit is our players' median over their clean 0:00-2:00 pulls (the clears' mean for a job none of ours plays),
 // scaled by how the clears' credit over the whole kill compares with their 0:00-2:00 (given_ratio_full in the benchmark:
 // more bursts, steady buffs, a party spread at the later bursts, nothing while Athena is away; the median over every
-// clear player for a job without clears). `from` null: no credit to go by (Bard while our players' figures are locked: no
-// clear has one), so its rDPS isn't known, only that it is above its nDPS
+// clear player for a job without clears). `from` null: no credit to go by (a job no clear has, while our players'
+// figures are locked), so its rDPS isn't known, only that it is above its nDPS
 function expectedRdps(job, x = bestRot(job)) {   // x: one of the job's rotations (the credit is the same at every GCD)
   const cl = DATA.benchmark.pools.clears, c = (cl.jobs || {})[job] || {}, given = oursOf(job).given;
   const from = given.length ? "ours" : c.given != null ? "clears" : null, g120 = given.length ? median(given) : c.given || 0;
@@ -2863,7 +2863,7 @@ function acrossNights(app, name) {
       nightBody, NIGHTS_SORT), nightBody)));
 }
 // per player and job, their damage against the clears (vs) from the latest night they played the job with a clean
-// pull; a job none of the clears plays (Bard) against our other players on it instead: their best-quarter rDPS over
+// pull; a job none of the clears plays against our other players on it instead: their best-quarter rDPS over
 // the median of the others', each other player counted once at the median of their nights (as the openers do)
 function playerDps(by) {
   const nightsOn = (ns, job) => ns.filter(n => n.bq && n.bq[job] != null);
@@ -2906,10 +2906,11 @@ function playersPage() {
   const rows = Object.entries(by).map(([name, ns]) => { const last = ns[ns.length - 1];
     return { name, ns, last, jobs: [...new Set(ns.flatMap(n => n.jobs))], pulls: sum(ns.map(n => n.pulls || 0)), mr: rate(ns, "m"), wr: rate(ns, "w"), lastMr: rate([last], "m"), earlierMr: rate(ns.slice(0, -1), "m"), dps: dps[name] }; })
     .sort((a, c) => c.last.r.day.localeCompare(a.last.r.day) || a.name.localeCompare(c.name));
+  const noClears = [...new Set(Object.values(dps).flat().filter(x => x.kind === "ours").map(x => x.job))].filter(j => !(DATA.benchmark.pools.clears.jobs || {})[j]);
   const app = document.getElementById("app");
   const find = el("input", { type: "search", class: "filter", placeholder: "Find a player", "aria-label": "Find a player", autocomplete: "off" });
   app.append(heading("h1", "Players", ["Every player over all raid days, jobs by most played.", ["vs Clears", `${VS_CLEARS}; the latest night that has any`],
-      ["Bard", "against our other Bards, as no clear has one"], ["* and –", "only 1–2 to compare with; no clean pull"],
+      ...noClears.map(j => [jobName(j), `against our other ${jobName(j)}s, as no clear has one`]), ["* and –", "only 1–2 to compare with; no clean pull"],
       ...kitNotes("damage"), ["▲ ▼ ▸", "more, fewer or as many mistakes on the latest night as before"]]),
     el("p", { class: "lede" }, `${rows.length} players over ${days().length} raid days, the most recent first, counting their P1 (Athena) pulls. Pick one for their summary over all raid days.`),
     el("p", {}, find));

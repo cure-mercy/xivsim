@@ -189,7 +189,7 @@ Form Shift or use Enlightenment).
 
 ## Bard
 
-`jobs/brd.py`. No benchmark clear has a Bard, so our 62 clean pulls (four players) are the only check
+`jobs/brd.py`. No benchmark clear had a Bard then (one has since 2 December 2026), so our 62 clean pulls (four players) are the only check
 (`calibrate.py --job brd --ours`; `--compare` has nothing to replay). Ranged Mastery (94) raises the main actions in
 the guide; from the logs, scaled to Bloodletter (130): Burst Shot 200, Refulgent Arrow 260, Empyreal Arrow 240,
 Sidewinder 320, Apex Arrow 5 a Soul Voice; DoT ticks 20 and 25 at base speed (the tooltips'; see DoT ticks below); auto-attacks 68 every 3.07 s;

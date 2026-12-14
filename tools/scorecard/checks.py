@@ -899,7 +899,7 @@ def clear_openers(job):
 
 
 # Openers on a job whose kit changed are compared only with clears after the change (build_benchmark.KIT_CHANGES). A job
-# with fewer than three clears to compare with (after such a change, or with none at all, like Bard) is compared within
+# with fewer than three clears to compare with (after such a change, or few or none at all, like Bard) is compared within
 # our own groups instead.
 
 @functools.lru_cache(maxsize=None)
@@ -1045,6 +1045,6 @@ def opener(job, seqs, ratio=1.0, who=None):
                      and round(r["t_theirs"] - r["t_clears"], 1)) or None
         if aside(r["name"], r["gcd"]): r.update(fewer=False, more=False, late=None, heal=True)
     rows.sort(key=lambda r: (r["t_clears"] if r["t_clears"] is not None else 99, r["name"]))
-    change = (B.KIT_CHANGES[job][1] if job in B.KIT_CHANGES else "No clear in the benchmark plays the job") if source == "groups" else None
+    change = (B.KIT_CHANGES[job][1] if job in B.KIT_CHANGES else "Fewer than three clears in the benchmark play the job" if clear_logs(job) else "No clear in the benchmark plays the job") if source == "groups" else None
     return dict(source=source, change=change, clears=ref["clears"], clears_all=ref["all"], basis=ref["basis"], pulls=len(full), gcds=gcds, best_dmg=ref["dmg"], all_dmg=ref["all_dmg"],
                 best=ref["steps"], usual=[dict(t=t, name=n, gcd=g) for t, n, g in usual], skills=rows)
