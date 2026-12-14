@@ -744,8 +744,8 @@ clears' were a costed check.
 All of it is measured the same way for our healers and the clears'. Tested by turning every fourth filler cast of real
 pulls into a heal: no figure got worse, rotation loss and abilities came out level or a little lower.
 
-Damage against clearers (vs Clears, opener damage, damage by phase) is still compared for healers, and that does fall
-with every healing GCD.
+Damage against clearers (vs Clears, opener damage, damage by phase) is still compared and graded for healers, to spot
+weaknesses (the user, 2026-12-14). It does fall with every healing GCD, so read it together with their healing.
 
 ### Pulls
 
