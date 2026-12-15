@@ -458,7 +458,8 @@ role (melee, physical ranged, magical ranged) with job icons and ordered by expe
   but an rDPS ceiling was that plus our players' median credit for buffs given, no maximum (a Dancer's credit ran from
   2,138 at the median to 2,843), and the most a job's buffs can give depends on the whole party. rDPS is our players
   against the clears, with the title to match. nDPS is for comparing within a job: Dancer's and Bard's buffs don't count in
-  it. Our pulls' nDPS is their rDPS less `given`, the clears' `ndps_each`. 0:00-2:00: a
+  it. Our pulls' nDPS is their rDPS less `given`, the clears' `ndps_each`. Tanks and healers are in it too, after the DPS
+  roles (`SUPPORTS`, since 2026-12-15, the user's call): our pulls and the clears only, no ceiling, rotations or link. 0:00-2:00: a
   box over our players' clean pulls (whiskers to 1.5 times the box's width),
   a tick at the job's ceiling with a band behind it, and a dot per clear player (`rdps_each`, `ndps_each`, each one's mean over their
   kills). The ceiling and band come from the gear model (`tools/gear`; `ceiling.py` writes `tools/gear/.cache/bis_site.json`,
