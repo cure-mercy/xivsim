@@ -183,7 +183,8 @@ so Monk's and Ninja's sets carry that GCD too (`base_gcd`) for the Rotations pag
 ## Results
 
 DPS over the whole phase without raid buffs, the job's own constant multipliers left out (Black Mage's Enochian), so
-compare tiers within a job, not across jobs. Logs in `.cache/<job>_combined.log`, sets in `.cache/bis_<job>.json`
+compare tiers within a job, not across jobs. bis.py divides by all 449 s; the stats site's Gear page shows it per second
+Athena can be hit (x 449 / 404.7, since 2026-12-15), as the Rotations pages and FFLogs do. Logs in `.cache/<job>_combined.log`, sets in `.cache/bis_<job>.json`
 (2026-12-13, with the movement after Palladion from our raidplans). The rest of each set is 660 savage and
 tomestone gear melded to the tier. Pictomancer and Viper have no Mandervillous weapon (Dawntrail jobs): their
 relic is the synced Phantom Occultum. The site ceiling (`ceiling.py`) is in each job's potency unit (Black Mage x1.22).

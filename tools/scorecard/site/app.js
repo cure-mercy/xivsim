@@ -2494,7 +2494,8 @@ function gearCard(job) {
 // searched tier off the curve reads as noise; whole phase, no raid buffs, the job's own constant multipliers left out
 // (compare within the job only). The table and "best" stay against the best searched set
 function tierCard(job) {
-  const g = gearOf(job), best = g.sets[0].dps, fits = g.tiers.filter(t => t.fitted != null);
+  // per second Athena can be hit, as every other DPS on the site (bis.py divides by the whole 0:00-7:29)
+  const g = gearOf(job), best = g.sets[0].dps, fits = g.tiers.filter(t => t.fitted != null), hit = perHit(job);
   const ref = fits.length ? Math.max(...fits.map(t => t.fitted)) : best, rel = v => v != null ? v / ref - 1 : null;
   const pts = g.tiers.map(t => ({ t, x: t.tier[0], f: rel(t.fitted), s: rel(t.searched), gr: rel(t.grid) }));
   const curve = pts.filter(p => p.f != null).sort((a, c) => a.x - c.x);
@@ -2514,9 +2515,9 @@ function tierCard(job) {
     for (let v = Math.ceil(x0 / xstep) * xstep; v <= x1; v += xstep) svg.append(sv("text", { x: X(v), y: H - 8, "text-anchor": "middle" }, `${v.toFixed(2)} s`));
     for (const p of pts) {
       const hit = sv("circle", { class: "hit", cx: X(p.x), cy: Y(p.s ?? p.gr ?? p.f), r: 9 });
-      hover(hit, `${tierLabel(g, p.t.tier)} GCD`, [...(p.s != null ? [[signed(p.t.searched / best - 1, 2), `searched: ${num(p.t.searched)} DPS, against the best set`, "k-tier-s"]] : []),
-        ...(p.gr != null ? [[signed(p.t.grid / best - 1, 2), `grid search (one round): ${num(p.t.grid)} DPS`, "k-tier-g"]] : []),
-        ...(p.f != null ? [[signed(p.t.fitted / best - 1, 2), `fitted: ${num(p.t.fitted)} DPS`, "k-tier-f"]] : [])]);
+      hover(hit, `${tierLabel(g, p.t.tier)} GCD`, [...(p.s != null ? [[signed(p.t.searched / best - 1, 2), `searched: ${num(p.t.searched * hit)} DPS, against the best set`, "k-tier-s"]] : []),
+        ...(p.gr != null ? [[signed(p.t.grid / best - 1, 2), `grid search (one round): ${num(p.t.grid * hit)} DPS`, "k-tier-g"]] : []),
+        ...(p.f != null ? [[signed(p.t.fitted / best - 1, 2), `fitted: ${num(p.t.fitted * hit)} DPS`, "k-tier-f"]] : [])]);
       svg.append(hit);
     }
     for (const p of pts) if (p.f != null) svg.append(sv("circle", { class: "tier-f", cx: X(p.x), cy: Y(p.f), r: 4 }));
@@ -2526,9 +2527,9 @@ function tierCard(job) {
     if (b) svg.append(sv("text", { class: "lbl", x: X(b.x), y: Y(b.s) - 10, "text-anchor": X(b.x) > L + w - 30 ? "end" : "middle" }, "best"));
     return svg;
   };
-  return card("DPS by GCD tier", info(`Each GCD tier's best set with its own rotation, over the whole phase without raid buffs, against the peak of the fitted curve. Grey: the rotation's potency fitted over a grid of GCDs (every tier); hollow: the grid's own searches (one round of set and rotation); blue: tiers searched to the end at their own set's GCD, speed and rates (the fit's best three, and any grid tier within ${pct(g.tie, 1)} of them or above). The band: ±${pct(g.tie, 1)} around the fit, the search's noise, so a point inside it is the curve plus noise. "best" marks the best searched set; sets within ${pct(g.tie, 1)} of it are ties. On Samurai, Viper and Black Mage a GCD can come with two hasted GCDs (hover for both).`),
+  return card("DPS by GCD tier", info(`Each GCD tier's best set with its own rotation, over the whole phase without raid buffs, against the peak of the fitted curve. DPS is per second Athena can be hit, as on FFLogs. Grey: the rotation's potency fitted over a grid of GCDs (every tier); hollow: the grid's own searches (one round of set and rotation); blue: tiers searched to the end at their own set's GCD, speed and rates (the fit's best three, and any grid tier within ${pct(g.tie, 1)} of them or above). The band: ±${pct(g.tie, 1)} around the fit, the search's noise, so a point inside it is the curve plus noise. "best" marks the best searched set; sets within ${pct(g.tie, 1)} of it are ties. On Samurai, Viper and Black Mage a GCD can come with two hasted GCDs (hover for both).`),
     draw, () => tableOf(["GCD", "Fitted DPS", "Grid search", "Searched DPS", "Against the best set"], pts.map(p => [tierLabel(g, p.t.tier),
-      p.t.fitted != null ? num(p.t.fitted) : "–", p.t.grid != null ? num(p.t.grid) : "–", p.t.searched != null ? num(p.t.searched) : "–",
+      p.t.fitted != null ? num(p.t.fitted * hit) : "–", p.t.grid != null ? num(p.t.grid * hit) : "–", p.t.searched != null ? num(p.t.searched * hit) : "–",
       signed((p.t.searched ?? p.t.grid ?? p.t.fitted) / best - 1, 2)])),
     [el("span", {}, el("i", { style: "width:8px;height:8px;border-radius:50%;background:var(--muted)" }), "fitted"),
      el("span", {}, el("i", { style: "width:8px;height:8px;border-radius:50%;border:1.5px solid var(--series)" }), "grid search"),
