@@ -2113,7 +2113,7 @@ function spreadChart(rows, lanes, tip, label) {
         hit.addEventListener("click", () => (location.hash = href));
         hit.addEventListener("keydown", e => { if (e.key === "Enter") location.hash = href; });
       }
-      const icon = r.label ? null : (DATA.rotations[r.job] || {}).job_icon;
+      const icon = r.label ? null : jobSrc(r.job);
       // each job a strip of its own, and a line joining its marks, ours and the clears': loose dots are hard to match to a job
       const joined = (cls, vs, y) => { const v = vs.filter(inside); return v.length > 1 ? [sv("line", { class: `span ${cls}`, x1: X(Math.min(...v)), x2: X(Math.max(...v)), y1: y, y2: y })] : []; };
       svg.append(sv("rect", { class: "lane", x: 0, y: y + 1, width, height: row - 2, rx: 4 }), hit, ...(icon ? [sv("image", { href: icon, x: 4, y: cy - 9, width: 18, height: 18 })] : []),
