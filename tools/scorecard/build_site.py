@@ -41,7 +41,7 @@ PAGE_FILES = ["index.html", "style.css", "app.js"]
 # what goes into public.json, open to everyone: a whitelist, so a new key stays behind the login until it is added
 # here. The rotation and gear pages read only these (benchmark: only its clears, from public FFLogs reports); our
 # players' figures on those pages (`ours`) stay locked
-PUBLIC_KEYS = {"generated": None, "rotations": None, "gear": None, "job_icons": None, "benchmark": ["pools"]}
+PUBLIC_KEYS = {"generated": None, "rotations": None, "gear": None, "job_icons": None, "role_icons": None, "benchmark": ["pools"]}
 # what the staff's pages load first for every report (Supabase's progress table), a small part of the full record:
 # group-level figures, mistakes by mechanic and pulls; the full record (report_full) follows when a page needs it. Its
 # phase 2 pulls (`pallas`), when it has some, are in both
@@ -339,6 +339,7 @@ def finish(site, bench):
     # FFLogs' "Unknown" job (a player it could not tell the job of): the game's "Any" icon with a question mark
     # (job_unknown.png, drawn by scratch/icons/draw_unknown.py)
     site["job_icons"]["Unknown"] = "data:image/png;base64," + base64.b64encode((HERE / "job_unknown.png").read_bytes()).decode()
+    site["role_icons"] = {r: u for r in gamedata.ROLE_ICON if (u := gamedata.role_icon(r))}   # the Rotations page's role filter
     site["pallas"] = dict(mechanics=pallas.site_table())   # when phase 2's mechanics start, for its charts
     site["strategies"] = C.strategy_dates()   # when each mechanic's strategy began to be blamed, for the charts
     site["ours"] = ours_by_job(site["reports"], site["rotations"])   # our players' figures on the rotation pages (staff only)

@@ -134,6 +134,17 @@ CLASSJOB = {"PLD": 19, "MNK": 20, "WAR": 21, "DRG": 22, "BRD": 23, "WHM": 24, "B
             "PCT": 42}
 
 
+# the game's role icons (the party finder's): tank, healer, melee, physical ranged and magical ranged DPS
+ROLE_ICON = {"Tank": 62581, "Healer": 62582, "Melee": 62584, "Ranged": 62586, "Caster": 62587}
+
+
+def role_icon(role):
+    """The role's icon as a PNG data URI (role as on the site: Tank, Healer, Melee, Ranged, Caster); None without XIVAPI."""
+    if role not in ROLE_ICON: return None
+    ICONS.mkdir(parents=True, exist_ok=True)
+    return _asset(f"ui/icon/062000/{ROLE_ICON[role]:06d}_hr1.tex")
+
+
 def job_icon(job):
     """The job's icon as a PNG data URI (job as in the logs, e.g. "BlackMage"); None for an unknown job or no XIVAPI."""
     row = CLASSJOB.get(ABBR.get(job, job))
