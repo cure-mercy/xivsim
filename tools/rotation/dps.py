@@ -53,6 +53,7 @@ from jobs import JOBS                        # noqa: E402
 
 SITE_FILE = HERE / ".cache" / "ceilings.json"
 ROT_FILE = HERE / ".cache" / "rotations.json"
+HIST_FILE = HERE / ".cache" / "site_hists.json"     # the site rotations' histories: tools/gear/ceiling.py --rows converts them
 WINDOW = 120
 # Spell / Skill Speed comes out of the same substat budget as critical hit, direct hit and determination. Level-90
 # formulas (substat base 400, divisor 1900): a speed point takes 130/1900 per mille off the GCD (58.5 points per 0.01 s
@@ -224,7 +225,7 @@ def convert(s, k, e, et, ec=None, window=WINDOW):
     return k * (e * (s.dmg - dot - sure) + et * dot + (ec or e) * sure) / window
 
 
-_ceiling, _fight = {}, {}
+_ceiling, _fight, _hists = {}, {}, {}
 POLISH = True                                   # polish each search's best rotation (polish.py); --no-polish turns it off
 RESTARTS = False                                # ...with its restarts (--restarts: ~0-1% more, minutes a search)
 FULL = p12s.FULL_S                              # the site's rotations: the whole phase, 449 s
@@ -462,6 +463,7 @@ def rotations(job, rows, width, extra=(), ours=None, bis=()):
         hl = calibrate.hasted_label(job, speed)
         key, each = rot_key(gcd, crit, hl), [conv(s, r, gcd) for r in rows]
         rot = site_rotation(job, s)
+        _hists.setdefault(job.__name__, {})[key] = dict(gcd=gcd, crit=crit, speed=speed, full=s.history(), w120=s2.history())
         out[key] = dict(gcd=gcd, **({"hasted": hl} if hl is not None else {}), crit=crit, window=FULL, potency=round(s.dmg), dps=round(st.median(each)), dps_lo=round(min(each)),
                         ceiling_2min=round(st.median(conv(s2, r, gcd, WINDOW) for r in rows)),
                         dps_hi=round(max(each)), players=sum(r["key"] == key for r in (rows if ours is None else ours)),
@@ -570,6 +572,9 @@ def main():
         rots[jobname] = mine
         ROT_FILE.write_text(json.dumps(rots, indent=1, ensure_ascii=False))
         print(f"saved {len(rots[jobname]['rotations'])} rotations to {ROT_FILE}")
+        hists = json.loads(HIST_FILE.read_text()) if HIST_FILE.exists() else {}
+        hists[jobname] = _hists.get(job.__name__, {})
+        HIST_FILE.write_text(json.dumps(hists, ensure_ascii=False))
     if a.clears:
         days = {(k["code"], k["fight"]): k["day"] for k in json.loads(logs.BENCH.read_text())["kills"]}
         cl = [p for p in logs.clears(jobname) if days[(p["code"], p["fight"])] >= job.LOGS_SINCE]

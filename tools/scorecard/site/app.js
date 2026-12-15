@@ -1770,7 +1770,7 @@ const convWho = (job, n, code) => { const r = (DATA.rotations || {})[job] || {},
 const offlineNote = job => ((DATA.rotations || {})[job] || {}).offline ? ["Less exact", "converted from cached logs while FFLogs was down"] : null;
 const ROT_ABOUT = ["The highest-damage rotation the optimizer finds for the whole of P1.",
   ["Assumes", "no raid buffs or tinctures, and the most movement our raidplans can ask of the role"],
-  ["nDPS", "your own damage, with our players' median gear"],
+  ["nDPS", "your own damage, with the best gear set at the rotation's GCD (the Gear page's model)"],
   ["Expected rDPS", "nDPS plus the usual credit for your raid buffs: an average, not a maximum"],
   ["0:00–7:29", "about the clears' median kill; per second Athena can be hit, as on FFLogs"]];
 const awayOf = f => f && f.untargetable.length ? f.untargetable[0] : null;
@@ -2298,14 +2298,15 @@ function rotationJobPage(code) {
   const app = document.getElementById("app"), keys = Object.keys(rs).sort((a, c) => rs[a].gcd - rs[c].gcd || (rs[a].crit || 0) - (rs[c].crit || 0));
   const best = Math.max(...keys.map(k => rs[k].dps)), crit = keys.some(k => rs[k].crit != null), n = rs[keys[0]].conv_players;
   app.append(heading("h1", [jobIcon(job, "job-icon big"), `${jobName(job)} rotations`], [...ROT_ABOUT,
-      ["Gear", `from ${convWho(job, n, code)}`], ["Faster GCD", `costs ~${(DATA.rotations[job].speed_cost || 0.4).toFixed(2)}% damage per 0.01 s of ${speedStat(job)}`], offlineNote(job)]),
+      ...(keys.every(k => rs[k].gear === "set") ? [["Gear", "each row's best set at its GCD, as on the Gear page: GCDs compare with the gear each could have"]]
+        : [["Gear", `from ${convWho(job, n, code)}`], ["Faster GCD", `costs ~${(DATA.rotations[job].speed_cost || 0.4).toFixed(2)}% damage per 0.01 s of ${speedStat(job)}`]]), offlineNote(job)]),
     rotChallenges(job, fightOf(job)));
   if (fightOf(job)) app.append(fightCard(fightOf(job), null, challengeFocus(job, fightOf(job))));
   if (gearOf(job)) app.append(gearCard(job), el("p", { class: "note" }, el("a", { href: gearHref(job) }, "Its DPS by GCD tier, and every job's gear →")));
   const w = `0:00–${mmss(rs[keys[0]].window)}`, w2 = "0:00–2:00", { g120, from } = expectedRdps(job);
   const whole = `the row's rotation over the whole of P1 (${w}, about the clears' median kill)`, short = `a rotation of its own, the best for ${w2} alone (the scorecard's window, what players' ceilings use) at the row's GCD`;
   const head = [["GCD"], ...(crit ? [["Crit", "the crit rate the row is searched at"]] : []),
-    [`nDPS ${w}`, `${whole}: your own damage, at the median of the players it's converted at`], [`Expected rDPS ${w}`, `${whole}: nDPS plus the credit for your raid buffs`],
+    [`nDPS ${w}`, `${whole}: your own damage, ${rs[keys[0]].gear === "set" ? "with the best gear set at the row's GCD" : "at the median of the players it's converted at"}`], [`Expected rDPS ${w}`, `${whole}: nDPS plus the credit for your raid buffs`],
     [`vs best nDPS ${w}`, `${whole}, against the row with the most`],
     [`nDPS ${w2}`, `${short}: your own damage`], [`Expected rDPS ${w2}`, `${short}: nDPS plus the credit for your raid buffs`]];
   app.append(el("div", { class: "table-wrap" }, el("table", {},
@@ -2341,7 +2342,8 @@ function rotationPage(code, key) {
   if (f) app.append(fullNote(f), fightCard(f, rot));
   app.append(tiles([
     [el("span", {}, `nDPS 0:00–${mmss(x.window)}`, help(["Your own damage per second Athena can be hit, as on FFLogs.",
-      ["Gear", `the median of ${convWho(job, x.conv_players, code)}`], ["Range", `${num(x.dps_lo * perHit(job))}–${num(x.dps_hi * perHit(job))} across them`], offlineNote(job)])), num(x.dps * perHit(job))],
+      ...(x.gear === "set" ? [["Gear", `the best set at this GCD${x.set ? ` (${x.set.food}, ${pct(x.set.crit_rate, 1)} crit, ${pct(x.set.dh_rate, 1)} direct hit)` : ""}`], ["Range", `${num(x.dps_lo * perHit(job))}–${num(x.dps_hi * perHit(job))}: crit and direct-hit luck, one standard deviation`]]
+        : [["Gear", `the median of ${convWho(job, x.conv_players, code)}`], ["Range", `${num(x.dps_lo * perHit(job))}–${num(x.dps_hi * perHit(job))} across them`]]), offlineNote(job)])), num(x.dps * perHit(job))],
     [`Potency 0:00–${mmss(x.window)}`, num(x.potency), awayOf(f) ? `${num(x.potency / (x.window - awayOf(f)[1] + awayOf(f)[0]), 1)} per second Athena can be hit` : `${num(x.potency / x.window, 1)} per second`],
     [el("span", {}, "nDPS 0:00–2:00", help("From a rotation of its own: the best for the first two minutes alone.")), num(x.ceiling_2min)],
     ["GCDs", String(nG), `with ${rot.length - nG} oGCDs · ${nRun} while running`],

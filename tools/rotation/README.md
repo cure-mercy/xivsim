@@ -768,8 +768,11 @@ and one rotation per GCD for the site's Rotations pages (`.cache/rotations.json`
 leaves the saved ceilings alone): the whole-phase optimum, scored and shown over 0:00-7:29 (`FULL`; until
 2026-12-13 it was cut at Palladion, 4:41), its runs placed in the longest stretches outside cast
 bars (`placed_runs`). The length is fixed (`FULL_S` in `p12s.py`, the user's choice, 2026-12-14): it was the clears' median
-kill until kills uploaded more than once were counted once, which made that 7:27. A rotation's expected DPS is the median of our players' conversions (for a job none of them plays, the benchmark
-clears' players since the job's `CONVERT_SINCE`), each moved to its GCD first:
+kill until kills uploaded more than once were counted once, which made that 7:27. A rotation's expected DPS is its damage with the best gear set at its GCD tier (since 2026-12-15:
+`tools/gear/ceiling.py --rows`, from the histories `dps.py --site` saves in `.cache/site_hists.json`; the range is crit
+and direct-hit luck). `dps.py --site` itself still writes the older figure, which `--rows` replaces: the median of our
+players' conversions (for a job none of them plays, the benchmark clears' players since the job's `CONVERT_SINCE`),
+each moved to its GCD first:
 the speed points a faster GCD takes come out of crit, direct hit or determination (`SPEED_PTS`, `STAT_PT`: ~0.40%
 damage per potency per 0.01 s), so GCDs from 2.18 s to 2.45 s come out within 0.7% for a Black Mage. Moved to one
 GCD that way, our seven Black Mages' conversions span 3.4% instead of 10.5%: the price holds even 0.2 s away. A full

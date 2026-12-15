@@ -108,6 +108,13 @@ without a word. Black Mage's grid, every tier from
 `.cache/bis_<job>.json`) into the scorecard's 0:00-2:00 ceiling (`.cache/bis_site.json`, read by
 `scorecard.rotations()` for the Rotations chart) and the whole phase's (below):
 
+`python tools/gear/ceiling.py --rows [--job X]` (since 2026-12-15) converts the Rotations pages' rotations, row by row:
+the best set of each row's GCD tier for that rotation's own mix (`bis.solve`), then its hits valued with it
+(`record`, `worth`) over the whole phase and over the row's 0:00-2:00 rotation. It writes `dps`, `dps_lo` / `dps_hi`
+(crit and direct-hit luck) and `ceiling_2min` into `tools/rotation/.cache/rotations.json`, marked `gear: "set"`, in
+place of the median of our players' conversions; run it after every `dps.py --site` (`scratch/full-p1/run_all.py`
+does). ~8 s a row.
+
 - the rotation searched over 0:00-2:00 alone at the set's speed factor and rates (our strategy's runs at the role's
   worst slot, as `dps.py`'s ceilings), priced at the set (`bis.value`), in nDPS;
 - in the job model's potency unit: the gear formula takes game potency, and the Black Mage model's potencies

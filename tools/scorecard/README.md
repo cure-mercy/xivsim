@@ -526,7 +526,12 @@ role (melee, physical ranged, magical ranged) with job icons and ordered by expe
   without Athena (Palladion, 4:41-5:26) are shaded there and a stretch of their own in the rotation. The timeline comes
   with the rotations (`dps.py --site`, from `p12s.py`).
 
-**Expected DPS** converts the potency at our players' damage per potency and crit / direct-hit gain on the job, the
+**Expected DPS** (since 2026-12-15) is the rotation's damage with the best gear set at its GCD tier, as the Gear page's
+model finds it for that rotation (`tools/gear/ceiling.py --rows`, after `dps.py --site`, which saves the rotations'
+histories in `site_hists.json`): every row has the gear its GCD could have, so GCDs compare without a fitted speed cost,
+and a best-in-slot row equals the Gear page's set. Its range is crit and direct-hit luck (one standard deviation); the
+0:00-2:00 column is the same set over the row's 0:00-2:00 rotation. A row the step hasn't converted yet keeps the
+older figure, below, and its pages say so. Before, **expected DPS** converted the potency at our players' damage per potency and crit / direct-hit gain on the job, the
 median of them, each player moved to the rotation's GCD first: Spell or Skill Speed comes out of the same gear budget as
 critical hit, direct hit and determination, so a faster GCD costs about 0.4% damage per potency per 0.01 s (level-90
 formulas; our Black Mages' gear falls 0.38% per 0.01 s). The range is the same over those players. A job none of our

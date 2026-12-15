@@ -3,6 +3,7 @@ combined optimum's GCD tier (bis.py --combined), and how far crit and direct-hit
 
     python tools/gear/ceiling.py [--job blm]          # writes .cache/bis_site.json; build_site.py picks it up
     python tools/gear/ceiling.py --full               # only the whole phase's part, kept beside the saved 0:00-2:00 one
+    python tools/gear/ceiling.py --rows [--job blm]   # the site's rotations (dps.py --site) in DPS with each GCD tier's best set
     python tools/gear/ceiling.py --factors            # check: each job's measured damage per potency against the model's
 
 The ceiling: the job's rotation searched over 0:00-2:00 alone (the scorecard's window, our strategy's runs at the role's
@@ -434,17 +435,65 @@ def job_ceiling(jobkey, seeds=SEEDS, log=print):
                 food=b["food"], gear=b["gear"], window=W, full=full_ceiling(jobkey, log))
 
 
+def tier_of(job, speed):
+    """The GCD tier a rotation searched at this speed factor plays (bis.tier_speed's inverse)."""
+    h, pm = gear.JOBS[job][3], round(speed * 1000)
+    gcd = lambda x: gear.fl(gear.fl(pm * 2.5) * (100 - x) / 1000) / 100
+    return (gcd(h),) + ((gcd(h + bis.BUFF_HASTE[job]),) if job in bis.BUFF_HASTE else ())
+
+
+def row_sets(jobkey, log=print):
+    """The site's rotations (dps.py --site) in DPS with the best set of each one's GCD tier: the gear model's set for the
+    rotation's own mix (bis.solve), then the rotation's hits valued with it, over the whole phase and over its 0:00-2:00
+    rotation. Writes dps, dps_lo / dps_hi (crit and direct-hit luck, one SD) and ceiling_2min into rotations.json in
+    place of the median of our players' conversions (marked gear="set"), with the set's food and stats. Needs the
+    histories dps.py --site saved (site_hists.json)."""
+    dps = bis._rot()
+    jm, name = dps.JOBS[jobkey]
+    J, f = jobkey.upper(), factor(jobkey)
+    hists = json.loads(dps.HIST_FILE.read_text(encoding="utf-8")).get(name, {}) if dps.HIST_FILE.exists() else {}
+    rots = json.loads(dps.ROT_FILE.read_text(encoding="utf-8"))
+    done = 0
+    for key, x in rots[name]["rotations"].items():
+        h = hists.get(key)
+        if not h:
+            log(f"  {name} {key}: no history saved (dps.py --site again), kept as it was"); continue
+        params = {"CRIT": h["crit"]} if h["crit"] is not None and hasattr(jm, "CRIT") else {}
+        speed, t = h["speed"], tier_of(J, h["speed"])
+        full, w120 = [tuple(e) for e in h["full"]], [tuple(e) for e in h["w120"]]
+        m = bis.mix(jobkey, full, speed, params)
+        cands, sol = bis.solve(J, lambda _: m, [t], log=lambda _: None)
+        if t not in sol:
+            log(f"  {name} {key}: no set reaches the tier {t}, kept as it was"); continue
+        _, fname, food, pick = sol[t]
+        s = Stats(J, bis._total(cands, pick), food)
+        rec, rec2 = record(jobkey, full, speed, params, dps.FULL), record(jobkey, w120, speed, params, dps.WINDOW)
+        nd, sd = f * worth(J, s, rec) / dps.FULL, f * spread(J, s, rec) / dps.FULL
+        x.update(dps=round(nd), dps_lo=round(nd - sd), dps_hi=round(nd + sd), ceiling_2min=round(f * worth(J, s, rec2) / dps.WINDOW),
+                 gear="set", set=dict(tier=list(t), food=fname, crit_rate=round(s.crit_rate, 3), dh_rate=round(s.dh_rate, 3),
+                                      det=round(s.det_multi, 3)))
+        done += 1
+        log(f"  {name} {key}: tier {t}, {fname}: {nd:,.0f} nDPS over 0:00-{dps.FULL // 60}:{dps.FULL % 60:02d} (+-{sd:,.0f}), "
+            f"{x['ceiling_2min']:,} over 0:00-2:00")
+    rots = {**json.loads(dps.ROT_FILE.read_text(encoding="utf-8")), name: rots[name]}   # another job's run may have saved meanwhile
+    dps.ROT_FILE.write_text(json.dumps(rots, indent=1, ensure_ascii=False))
+    log(f"{name}: {done} of {len(rots[name]['rotations'])} rotations converted with their tier's best set")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--job", help="only this job (default: every job with a bis_<job>.json)")
     ap.add_argument("--factors", action="store_true", help="check each job's potency unit against its uploaders' damage")
     ap.add_argument("--full", action="store_true", help="only the whole phase's ceiling, added to the saved 0:00-2:00 ones")
+    ap.add_argument("--rows", action="store_true", help="only the site's rotations (dps.py --site) in DPS with each GCD tier's best set")
     ap.add_argument("--seeds", type=int, default=SEEDS, help=f"draws of the procs for {', '.join(DRAWN)} (default {SEEDS})")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     dps = bis._rot()
     keys = [a.job] if a.job else [k for k in dps.JOBS if (CACHE / f"bis_{k}.json").exists()]
-    if a.factors:
+    if a.rows:
+        for k in [a.job] if a.job else [k for k in dps.JOBS]: row_sets(k)
+    elif a.factors:
         for k in [a.job] if a.job else dps.JOBS:
             m, n = measured(k, print)
             f = factor(k)
