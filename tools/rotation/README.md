@@ -274,6 +274,11 @@ Every cast (24,041, ours and the clears) replays legal but one Verraise after a 
   mana gains halve while a colour leads by more than 30 (searches never get there); each enchanted melee action adds a
   Mana Stack, any other GCD clears them (oGCDs don't), and they don't lapse (the search plays whole combos, started only
   with their mana and their three hits clear of far spots).
+- Athena away (Palladion): Vercure needs no target, so the search may hard-cast one before her return for Dualcast as
+  she comes back, and use Acceleration, Swiftcast or Lucid Dreaming in the two weave slots before it (nothing else
+  while she is away). All 19 benchmark clears that reached her return cast Vercure while she was away, 12 still with
+  Dualcast then; 21 of our 33 pulls that got there did. Before 2026-12-15 the search waited for her doing nothing and
+  came back with a hard cast or a melee combo.
 - Reach: the melee combo and Engagement need 14 y from Athena's centre (25 y under Manafication); at our plan's far
   spots (`p12s.FAR`) a ranged player is out of reach around the snapshot.
 - Dashes (`engine.dash`): in R1, Corps-a-corps from Paradeigma I's wall to Athena's hitbox edge saves 1.3 s of the

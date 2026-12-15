@@ -12,7 +12,8 @@
    searches for Monk, Dragoon and Viper.
 4. Bard: Repertoire under each song and Army's Muse on hand-made states; then quick searches for R1 and R2 replayed:
    nothing cast at Athena while she is away, and (every action being instant) the strategy's running costs nothing.
-5. Red Mage: Dualcast, Acceleration's priority, the expected procs and the far spots' reach on hand-made states; then
+5. Red Mage: Dualcast, Acceleration's priority, the expected procs, the far spots' reach and a Vercure or
+   Acceleration / Swiftcast while Athena is away (Dualcast at her return) on hand-made states; then
    quick searches for R1 and R2 replayed as in 2, plus no melee action at a far spot without Manafication.
 6. Pictomancer: Inspiration's haste and stacks, the landscape after a long run and a short one, the shared Aetherhues
    step, Monochrome Tones, motifs while Athena is away and the capped muse charges on hand-made states; then quick
@@ -249,6 +250,24 @@ def rdm_cases():
     m = rdm.do_ogcd(s, g, "Manafication")
     expect(m is not None and rdm.do_gcd(m, g, "Enchanted Riposte", ev=True) is not None, "...unless Manafication extends its reach")
     expect(rdm.do_ogcd(m, g, "Engagement") is None, "Engagement never reaches from there")
+    print("\nRed Mage: Athena away")
+    dn = Fight(until=60, untargetable=[(10.0, 30.0)])
+    s = rdm.State.initial(dn); s.first = False; s.t, s.gcd = 9.5, 10.5
+    kids = rdm.expand(s, dn)
+    vc = [k for k in kids if k.history()[-1][1] == "Vercure"]
+    t_vc = vc[0].history()[-1][0] if vc else 0
+    expect(len(vc) == 1 and vc[0].dc > 30 and abs(t_vc - (30 - 2 * engine.ANIM_LOCK - engine.BASE_GCD * rdm.SPEED)) < 1e-6,
+           f"a Vercure cast while she is away, as late as leaves two weave slots, gives Dualcast at her return ({t_vc:.2f} s)")
+    w = [k for k in kids if k.history()[-1][1] == "(boss away)"]
+    expect(len(w) == 1 and abs(w[0].t - (30 - 2 * engine.ANIM_LOCK)) < 1e-6 and w[0].gcd == 30,
+           "the wait for her return leaves two weave slots before it")
+    names = {k.history()[-2][1] for k in rdm.expand(w[0], dn) if len(k.history()) > 2 and k.history()[-1][0] >= 30}
+    expect(names <= set(rdm.PREP) | {"(boss away)"} and "Acceleration" in names,
+           f"...for Acceleration, Swiftcast or Lucid Dreaming only ({sorted(names)})")
+    after = [k for k in rdm.expand(vc[0], dn)]
+    back = [k for c in after for k in rdm.expand(c, dn) if k.history()[-1][1] == "Veraero III"]
+    expect(back and all(k.history()[-1][0] == 30 and ("Dualcast" in k.history()[-1][2] or "Acceleration" in k.history()[-1][2])
+                        for k in back), "...and the first Veraero III as she returns is instant")
     print("\nRed Mage: dashes")
     h = Fight(until=60, moves=[Move(10, 15, 4.0, dash=(("in", 0.0, 6.0),)), Move(20, 30, 4.0, dash=(("out", 3.0, 18.0),))])
     s = rdm.State.initial(h); s.first = False; s.t, s.gcd, s.free = 9.0, 10.8, 9.0

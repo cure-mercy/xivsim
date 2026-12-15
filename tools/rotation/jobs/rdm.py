@@ -38,6 +38,11 @@ the chance that Verfire Ready is up by half of what is left, and casting "Verfir
 Verstone if that is, else Jolt III" (all cast in 2 s), at the mixture's potency and mana. A log replay knows which spell
 was cast, so there a proc is "possibly up" once granted, and the spell is what the log says.
 
+Athena away (Palladion's downtime): Vercure needs no target, so a hard-cast one shortly before her return gives
+Dualcast for an instant Verthunder / Veraero III as she comes back (all 19 benchmark clears that reached her return
+cast Vercure while she was away, 12 still with Dualcast then); Acceleration, Swiftcast and Lucid Dreaming may go in the
+two weave slots before her return, nothing else while she is away (`away`, `PREP`).
+
 Reach: the melee combo and Engagement need the player within reach of Athena (3 y beyond her ~11 y hitbox), except the
 combo under Manafication. Our plan keeps a ranged player in reach except at a few far spots (p12s.far), which the fight
 gives as `away` windows.
@@ -450,6 +455,7 @@ def expand(s, fight):
     """Children: up to two oGCDs that fit before the next GCD, then a GCD."""
     slots = int((s.gcd - s.t) / ANIM_LOCK + 1e-6) if not s.first else 0
     ready = [o for o in OGCD_ORDER if ogcd_legal(s, o, dash_time(s, fight, o) if o in DASHES else s.t, fight)] if slots else []
+    if ready and not s.first and not fight.targetable(s.t): ready = [o for o in ready if o in PREP]    # Athena away
     out = []
     for k in range(0, min(slots, 2) + 1):
         for combo in itertools.combinations(ready, k):
@@ -471,9 +477,33 @@ def expand(s, fight):
                 any_gcd = True
                 out.append(n)
             down = not fight.targetable(now)
-            if not combo and (not any_gcd or down):
-                w = c.copy(); w.t = w.gcd = fight.back_up(now) if down else now + 0.5
-                w.log(c.t, "(boss away)" if down else "(wait)"); out.append(w)
+            if not combo and down: out += away(c, fight, now)
+            elif not combo and not any_gcd:
+                w = c.copy(); w.t = w.gcd = now + 0.5
+                w.log(c.t, "(wait)"); out.append(w)
+    return out
+
+
+PREP = ("Acceleration", "Swiftcast", "Lucid Dreaming")     # self-cast: usable while Athena is away, for her return
+
+
+def away(c, fight, now):
+    """While Athena is away: wait for her return, with two weave slots before it for PREP (expand allows nothing
+    else then); or first a Vercure (no target needed) for Dualcast at her return, as late as that leaves those two
+    slots, a GCD earlier at a time if a run is in the way (all 19 clears that reached her return cast it then)."""
+    back = fight.back_up(now)
+    w = c.copy(); w.t = max(c.t, back - 2 * ANIM_LOCK); w.gcd = back
+    w.log(c.t, "(boss away)")
+    out = [w]
+    if c.dc > back: return out                              # Dualcast already covers the return
+    rec = BASE_GCD * SPEED
+    for k in range(4):                                      # Dualcast lasts 15 s: any of these still covers the return
+        start = back - 2 * ANIM_LOCK - rec * (k + 1)
+        if start < now - 1e-9: break
+        v = c.copy(); v.t = v.gcd = start
+        n = do_gcd(v, fight, "Vercure")
+        if n is not None:
+            out.append(n); break
     return out
 
 
