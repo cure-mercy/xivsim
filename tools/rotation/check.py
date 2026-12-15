@@ -687,6 +687,9 @@ def dnc_cases():
     expect(y is not None and [e[:2] for e in y.history()[-4:]] == [(56.5, "Standard Step"), (58.0, "Step"), (59.0, "Step"),
                                                                     (60.0, "Double Standard Finish")] and dnc.at(z, dn, 59.0).esprit == z.esprit,
            "while Athena is away the steps are danced so the finish comes as she returns; no party Esprit meanwhile")
+    fl = [k for k in dnc.expand(z, dn) if k.history()[-1][1] == "Double Standard Finish" and
+          [e[:2] for e in k.history()[-5:-4]] == [(55.85, "Flourish")]]
+    expect(len(fl) == 1, "...or with Flourish right before the Step (no weave fits while dancing)")
 
 
 def dnc_searches(width=200):

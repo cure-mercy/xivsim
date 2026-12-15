@@ -34,7 +34,7 @@ python tools/rotation/dps.py --job auto --ceilings-only --reports CODE   # ...on
 | `mnk` | Monk | 1.94 s (2.43 s before Greased Lightning) | M1 / M2 | 135,172 / 134,768 | 136,712 | ~2.5 min |
 | `brd` | Bard | 2.49 s | R1 = R2 = still | 84,539 | | ~2 min |
 | `drg` | Dragoon | 2.49 s | M1 = M2 | 127,450 | 127,694 | ~70 s |
-| `rdm` | Red Mage | 2.50 s | R1 / R2 | 92,454 / 92,042 | 94,002 | ~35 s |
+| `rdm` | Red Mage | 2.50 s | R1 / R2 | 93,348 / 92,042 | 93,760 | ~35 s |
 | `vpr` | Viper | 2.49 s (2.12 s under Swiftscaled) | M1 = M2 | 145,306 | 145,540 | ~55 s |
 | `sam` | Samurai | 2.40 s (2.09 s under Fuka) | M1 = M2 | 131,063 (145,620 \*) | 131,913 (146,438 \*) | ~2 min |
 | `pct` | Pictomancer | 2.45 s | R1 / R2 | 93,782 / 93,309 (103,194 / 102,808 \*) | 94,243 (103,725 \*) | ~30 s |
@@ -43,7 +43,7 @@ python tools/rotation/dps.py --job auto --ceilings-only --reports CODE   # ...on
 | `smn` | Summoner | 2.45 s | R1 / R2 | 94,559 / 94,556 | 94,602 | ~20 s |
 | `dnc` | Dancer | 2.49 s | R1 = R2 = still | 83,960 (86,279 \*) | | ~40 s |
 
-Potency without raid buffs, over 0:00-449 s, all searched on 2026-12-13 with the movement after Palladion from our
+Potency without raid buffs, over 0:00-449 s, all searched on 2026-12-13 (Red Mage on 2026-12-15, with the downtime Vercure) with the movement after Palladion from our
 raidplans (`solve.py --no-restarts`, so restarts may still add up to ~1%). \* with sure critical (direct)
 hits at their expected worth, which is what the search ranks by. Until then that movement came from the clears and the
 table from restarted searches: the figures then were within 0.6% of these except Red Mage's (93,948 / 92,856: -1.6% / -0.9%),
@@ -285,11 +285,13 @@ Every cast (24,041, ours and the clears) replays legal but one Verraise after a 
   swap (+0.8%); R2's Displacement comes after the GCD it could have freed, so it gains nothing. P12S's arena edge is a
   drop (a 40 y square), so a backstep may only overshoot its stretch as far as the floor goes (`p12s.ARENA_HALF`).
 
-Over the phase 92,454 in R1 and 92,042 in R2 (MP costs nothing: three Lucid Dreamings go in free weave slots); standing
-still 94,002 (-1.6% / -2.1%, the most of any job). What costs is Paradeigma I's swap through the middle while the
+Over the phase 93,348 in R1 and 92,042 in R2 (MP costs nothing: three Lucid Dreamings go in free weave slots); standing
+still 93,760 (-0.4% / -1.8%; before the downtime Vercure 92,454 / 92,042 / 94,002). What costs is Paradeigma I's swap through the middle while the
 opener's cooldowns recharge, filled with Enchanted Reprise or crossed with Corps-a-corps, and Superchain II: 15.7 s of
-runs in 52 s leave room for five to nine hard casts, and no melee combo fits inside IIB. The clears' rotations, replayed
-standing still over 0:00-380 s, deal 93-97% of the best.
+runs in 52 s leave room for five to nine hard casts; a melee combo fits only between IIB's runs. The clears' rotations,
+replayed standing still over 0:00-380 s, deal 93-97% of the best. The site's Red Mage rotations are searched with
+polish's restarts since 2026-12-15 (`dps.py --restarts`: +0.1-1.5% a GCD, and their 0:00-2:00 parts up to +5%), so
+GCDs a hundredth apart no longer differ by a search's luck.
 
 ## Viper
 
@@ -570,7 +572,10 @@ Finish, half the Esprit or feathers) shows each as illegal or early casts (`scra
   and fell back to the ordinary gain (~1.25): those ceilings were 2.5-2.9% low and our Dancers read 98-100% of them.
 - A dance is one step of the search (Step, steps and finish): a state halfway through had dealt nothing, so states
   banking filler damage outranked it and the search danced Standard Step once a minute, just keeping its buff (-3%).
-- While Athena is away the steps are danced so that the finish comes as she returns.
+- While Athena is away the steps are danced so that the finish comes as she returns, Flourish right before the Step
+  or not (since 2026-12-15: nothing is woven while dancing, so until then it came after the finish, and the last
+  Flourish's Fan Dances fell past the end of the phase: +0.4-0.6%). 9 of 33 clears Flourish while she is away, but
+  9-23 s before her return; about 20 after the finish.
 
 Every action is instant and reaches the plan's spots, so R1, R2 and standing still find the same 83,960 potency over the
 phase (86,279 weighted): Technical Step every two minutes with Devilment, Starfall Dance and Tillana in

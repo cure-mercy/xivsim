@@ -466,6 +466,12 @@ def expand(s, fight):
             d.log(s.t, "(boss away, dance)")
             d = dance(d, fight, step)
             if d is not None: out.append(d)
+            # or Flourish first (no weave fits while dancing, and it is back 4.8 s sooner than after the finish)
+            f = s.copy(); f.t, f.gcd = max(s.t, at - ANIM_LOCK), at
+            f.log(s.t, "(boss away, dance)")
+            f = do_ogcd(f, fight, "Flourish")
+            f = dance(f, fight, step) if f is not None else None
+            if f is not None: out.append(f)
         return out
     slots = int((s.gcd - s.t) / ANIM_LOCK + 1e-6) if not s.first else 0
     ready_ = weaves(s, fight) if slots else []

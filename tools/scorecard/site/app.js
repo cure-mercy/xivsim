@@ -1678,13 +1678,13 @@ const ROT_CHALLENGES = {
     ["GCD", "Over the phase, 2.49 and 2.50 s tie; 2.44–2.45 s come out ~1% below."],
     ["Cost", "~0.2% against standing still, within the search's noise."]]],
   RedMage: ["The caster our runs cost most: Paradeigma I while the opener's cooldowns are away, and Superchain II.", [
-    ["Paradeigma I", "R1 runs to the wall end, 18.3 y from Athena's centre and out of melee reach (red, 0:37), then swaps 28 y (4.7 s in the 5.3 s band from 0:37.6). Swiftcast, Acceleration and Manafication are all on cooldown: run on Dualcast's instants, with Enchanted Reprise (2.37, 2.45 and 2.48 s) or Corps-a-corps (2.23, 2.49 and 2.50 s).", [[27.3, 42.9]]],
+    ["Paradeigma I", "R1 runs to the wall end, 18.3 y from Athena's centre and out of melee reach (red, 0:37), then swaps 28 y (4.7 s in the 5.3 s band from 0:37.6). Swiftcast, Acceleration and Manafication are all on cooldown: run on Dualcast's instants, with Enchanted Reprise (2.35, 2.37 and 2.45 s) or Corps-a-corps (2.23, 2.49 and 2.50 s).", [[27.3, 42.9]]],
     ["Corps-a-corps", "From the wall right after the bait (0:37.6) it saves ~1.3 s of the swap, room for a hard cast, if a charge is back by then.", [[37.6, 42.9]]],
     ["Superchain I", "The spread's Heavensflame corner is 21.5 y out (red, 2:25): finish the melee combo first and land Verholy, Scorch and Resolution on the way, or stay on spells.", [[143.5, 147.9]]],
-    ["Palladion", "On Athena's return Fleche and Contre Sixte, then Manafication and a melee combo within ~20 s (5:26–5:47), with both charges of Corps-a-corps and Engagement.", [[325.9, 350]]],
-    ["Superchain II", "15.7 s of runs in 52 s, and only five to nine of ~22 GCDs can be hard casts. Embolden goes into IIA (6:08–6:15), a combo into it or right after it (6:05–6:18). IIB is all spells: the combo before it starts by 6:43, and the spread at its last sphere is 17.5 y out (red, 7:13).", [[355.1, 375.9], [405.4, 436.3]]],
-    ["GCD", "Over the phase, 2.48–2.50 s come out within 0.6%, 2.45 s ~1.1%, 2.37 s ~2.4% and 2.23 s ~3.4% below 2.50 s."],
-    ["Cost", "~1.6% against standing still in R1, ~2.1% in R2 (the timeline shows R1)."]]],
+    ["Palladion", "While she is away, a Vercure shortly before her return (~5:22) gives Dualcast, and Acceleration (with Swiftcast if it is back) goes in the last two weave slots; at 2.50 s both, without the Vercure. Two or three instant Verthunder / Veraero IIIs as she returns (5:26), with Fleche, Contre Sixte and both charges of Corps-a-corps and Engagement, then a melee combo by 5:30–5:48.", [[322, 350]]],
+    ["Superchain II", "15.7 s of runs in 52 s, and only five to nine of ~22 GCDs can be hard casts. Embolden goes into IIA (6:07–6:12, a combo into it from 6:02–6:11; at 2.45 s after it, 6:31). IIB fits a melee combo between its runs (6:59–7:15, not at 2.45 s), and the spread at its last sphere is 17.5 y out (red, 7:13).", [[355.1, 375.9], [405.4, 436.3]]],
+    ["GCD", "Over the phase, 2.49 s comes out ~0.8% below 2.50 s, 2.45 s ~2.5%, 2.35–2.37 s ~2.8% and 2.23 s ~4.3%."],
+    ["Cost", "~0.4% against standing still in R1, ~1.8% in R2 (the timeline shows R1)."]]],
   Viper: ["The fight costs it next to nothing: ~0.2% against standing still, within the search's noise.", [
     ["Spot fixed", "Paradeigma I–III and Superchain I, IIA and IIB fix your spot (orange bands, 129 s): eight or nine True Norths cover the finishers' positionals.", ["pinned"]],
     ["Out of reach", "2.5 s on end between 2:53 and Paradeigma III's tethers, 1.2 s in the Dialogos after Superchain IIA and 3.3 s in On the Soul before IIB: Uncoiled Fury and the twinblades fill them, so keep a Rattling Coil for leaving.", ["away"]],
