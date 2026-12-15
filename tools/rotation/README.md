@@ -41,9 +41,9 @@ python tools/rotation/dps.py --job auto --ceilings-only --reports CODE   # ...on
 | `mch` | Machinist | 2.45 s | R1 = R2 = still | 107,858 (111,688 \*) | | ~30 s |
 | `nin` | Ninja | 2.09 s (2.46 s before Increase Attack Speed) | M1 = M2 | 131,179 | 131,773 | ~50 s |
 | `smn` | Summoner | 2.45 s | R1 / R2 | 94,559 / 94,556 | 94,602 | ~20 s |
-| `dnc` | Dancer | 2.49 s | R1 = R2 = still | 83,960 (86,279 \*) | | ~40 s |
+| `dnc` | Dancer | 2.49 s | R1 = R2 = still | 84,498 (86,817 \*) | | ~40 s |
 
-Potency without raid buffs, over 0:00-449 s, all searched on 2026-12-13 (Red Mage on 2026-12-15, with the downtime Vercure) with the movement after Palladion from our
+Potency without raid buffs, over 0:00-449 s, all searched on 2026-12-13 (Red Mage and Dancer on 2026-12-15, with the downtime Vercure and Flourish) with the movement after Palladion from our
 raidplans (`solve.py --no-restarts`, so restarts may still add up to ~1%). \* with sure critical (direct)
 hits at their expected worth, which is what the search ranks by. Until then that movement came from the clears and the
 table from restarted searches: the figures then were within 0.6% of these except Red Mage's (93,948 / 92,856: -1.6% / -0.9%),
@@ -577,10 +577,10 @@ Finish, half the Esprit or feathers) shows each as illegal or early casts (`scra
   Flourish's Fan Dances fell past the end of the phase: +0.4-0.6%). 9 of 33 clears Flourish while she is away, but
   9-23 s before her return; about 20 after the finish.
 
-Every action is instant and reaches the plan's spots, so R1, R2 and standing still find the same 83,960 potency over the
-phase (86,279 weighted): Technical Step every two minutes with Devilment, Starfall Dance and Tillana in
+Every action is instant and reaches the plan's spots, so R1, R2 and standing still find the same 84,498 potency over the
+phase (86,817 weighted): Technical Step every two minutes with Devilment, Starfall Dance and Tillana in
 its window,
-Standard Step every ~32 s (13 finishes), seven Flourishes, 29 Saber Dances. Devilment lands just before Technical Step
+Standard Step every ~32 s (13 finishes), eight Flourishes, 29 Saber Dances. Devilment lands just before Technical Step
 rather than after its finish, a near-tie for the Dancer's own damage (what it gives the partner isn't counted).
 Settings from `tune.py` (scales 0.25-0.35 tie, as Summoner's); a search takes ~40 s. The clears' rotations, replayed
 standing still over 0:00-370 s, deal 93-99% of the best (one pull 83%; two lucky ones just over 100%, as a replay takes

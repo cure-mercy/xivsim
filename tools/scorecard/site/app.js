@@ -1730,12 +1730,12 @@ const ROT_CHALLENGES = {
     ["GCD", "Over the phase, the best-in-slot 2.10–2.14 s tie; 2.41–2.49 s come out ~0.6–0.9% and 2.31 s ~1.5% below."]]],
   Dancer: ["All instant at 15–25 y: our runs cost nothing. Keep the dances turning and pour Esprit and feathers into the two-minute windows.", [
     ["Opener", "Standard Step ~14 s before the pull, the finish at the pull, then Flourish, Devilment and Technical Step; the next Standard Finish lands inside the window at ~0:20.", [[0, 24.5]]],
-    ["Technical Step", "On cooldown: 0:02–0:04, 2:03–2:06, 4:04–4:07 and 6:06–6:07 (6:57 at 2.48 s). Its window brings the whole party's Esprit: Saber Dances almost back to back.", [[1.5, 30.5], [122.7, 147.0], [243.9, 268.5], [366, 392]]],
+    ["Technical Step", "On cooldown: 0:02–0:04, 2:02–2:06, 4:03–4:08 and 6:05–6:12. Its window brings the whole party's Esprit: Saber Dances almost back to back.", [[1.5, 30.5], [122.7, 147.0], [243.9, 268.5], [366, 392]]],
     ["Devilment", "Just before the Step or right after the finish ties for your own damage; after the finish is better for the party, since your partner gets it too."],
-    ["Standard Step", "Every 30–47 s, not quite on cooldown: 13 to 15 finishes. Each dance beats the two GCDs it takes."],
+    ["Standard Step", "Every 30–52 s (once 60 s at 2.38 s), not quite on cooldown: 13 or 14 finishes. Each dance beats the two GCDs it takes."],
     ["Esprit", "The party's share is random; the optimizer counts its average (~0.7 a second from your partner, six times that from everyone under Technical Finish), so spend Saber Dance by your gauge, not its schedule."],
-    ["Palladion", "Dance Standard Step while Athena is away so that its finish lands as she returns (5:26), then Flourish at once.", [[320, 335]]],
-    ["GCD", "Over the phase, 2.50 s comes out best; 2.45–2.49 s are within 1.1% of it, 2.40 s ~2.2% below."],
+    ["Palladion", "While Athena is away, Flourish (5:22), then dance Standard Step so that its finish lands as she returns (5:26): the Fan Dances follow at once, and Flourish is back a dance sooner.", [[320, 335]]],
+    ["GCD", "Over the phase, 2.50 s comes out best; 2.45–2.49 s are within 1.0% of it, 2.38 s ~2.3% below."],
     ["Raid buffs", "Technical Finish, and Standard Finish and Devilment on your partner, add to others' damage: rDPS credits that to you (the rDPS column); the rotation optimizes your own."]]],
 };
 // the job's points against its fight: [[key, from, to]] for the timeline to draw hidden, one key per point
