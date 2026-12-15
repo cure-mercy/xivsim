@@ -1951,6 +1951,7 @@ function rotationsPage() {
 const ROT_ROLES = { Melee: "Melee DPS", Ranged: "Physical Ranged DPS", Caster: "Magical Ranged DPS", Tank: "Tanks", Healer: "Healers" };
 // tanks and healers: in the players card with our pulls and the clears only (no ceiling, rotations or gear for them)
 const SUPPORTS = { Paladin: "Tank", Warrior: "Tank", DarkKnight: "Tank", Gunbreaker: "Tank", WhiteMage: "Healer", Scholar: "Healer", Astrologian: "Healer", Sage: "Healer" };
+const fightJob = job => fightOf(job) ? job : Object.keys(DATA.rotations || {}).find(fightOf);   // a support: the same fight as the rest
 const jobRole = job => SUPPORTS[job] || (DATA.rotations[job] || {}).role || "Melee";
 const supportJobs = () => Object.keys(SUPPORTS).filter(j => oursOf(j).rdps.length || (oursOf(j).kills || []).length || (DATA.benchmark.pools.clears.jobs || {})[j]);
 const ROT_TIE = 0.004;   // rows this close to the best (as shown, to 0.1%) are ties: inside the search's noise (tools/rotation/README.md, The search)
@@ -2038,7 +2039,7 @@ function jobSpread(jobs, m = "rdps") {
 const fullCeil = job => ((DATA.rotations[job] || {}).bis || {}).full;
 function killSpread(jobs, m = "rdps") {
   const cl = DATA.benchmark.pools.clears.whole || {};
-  const ref = jobs.find(fightOf);   // a support has no fight of its own: the same downtime as the rest
+  const ref = jobs.find(fightOf) || fightJob(jobs[0]);   // a support has no fight of its own: the same downtime as the rest
   return jobs.filter(j => fullCeil(j) || SUPPORTS[j]).map(job => {
     const hit = perHit(fightOf(job) ? job : ref), off = awayS(fightOf(job) ? job : ref);
     const o = oursOf(job), kills = (o.kills || []).map(k => ({ ...k, v: k[m] * k.dur / (k.dur - off) })).sort((a, c) => c.v - a.v), s = kills.filter(k => k.clean).map(k => k.v).reverse();
@@ -2106,7 +2107,7 @@ function spreadChart(rows, lanes, tip, label) {
     for (const l of lanes) {
       if (l.head) { svg.append(sv("text", { class: "lbl", x: 0, y: y + headH - 7 }, l.head)); y += headH; continue; }
       const r = l, cy = y + row / 2, by = cy - 4;   // ours on the upper line, the clears just under it
-      const href = r.label ? r.href : rotsOf(r.job) ? rotHref(r.job) : null, name = r.label || jobName(r.job);
+      const href = r.label ? r.href : rotsOf(r.job) || SUPPORTS[r.job] ? rotHref(r.job) : null, name = r.label || jobName(r.job);
       const hit = sv("rect", { class: href ? "hit link" : "hit", x: 0, y, width, height: row, rx: 4 });   // first: its hover shade sits under the marks
       hover(hit, name, tip(r));
       if (href) {
@@ -2177,7 +2178,7 @@ function jobsCard2(jobs, m = "ndps") {
        oldBand.length ? ["Not updated", `${oldBand.join(", ")}: an older ceiling, its band across our players' gear`] : null]
     : [["Ceiling", "the best rotation for 0:00–2:00 with our players' median gear"], ["Band", "that ceiling across our players' gear"]];
   return card(jobsTitle(m), info([`${METRIC[m]} over the first two minutes, without tinctures.`, metricHelp(m),
-    ["Our pulls", "no death or Damage Down before 2:00"], ...about, ["Clears", "each dot is one player's average"], "Click a DPS job for its players and rotations. Tanks and healers: our pulls and the clears only."]),
+    ["Our pulls", "no death or Damage Down before 2:00"], ...about, ["Clears", "each dot is one player's average"], "Click a job for its players, and a DPS job's for its rotations. Tanks and healers: our pulls and the clears only."]),
     spreadChart(rows, lanes, tip, `Our players' ${METRIC[m]} per job against ${ceil ? "the ceiling and " : ""}the clears`), table, legend);
 }
 
@@ -2309,17 +2310,20 @@ function phaseCeilingCard(jobs) {
 function playersCard(job) {
   const ps = oursOf(job).people || [];
   if (!ps.length) return null;
-  const whole = !!fullCeil(job), holder = el("div", { class: "card-holder" }), off = awayS(job);
+  const fj = fightJob(job), wj = fullCeil(job) ? job : Object.keys(DATA.rotations || {}).find(fullCeil);   // a support: no ceiling, the others' fight
+  const whole = !!wj, holder = el("div", { class: "card-holder" }), off = awayS(fj);
   const killV = k => k.ndps * k.dur / (k.dur - off), med = s => s.length ? median(s) : -1;
   // one order for both views: the median clean 0:00-2:00 pull, highest first, then the median clean kill
   const order = [...ps].sort((a, c) => med(c.ndps) - med(a.ndps) || med(c.kills.filter(k => k.clean).map(killV)) - med(a.kills.filter(k => k.clean).map(killV)));
   const lanesOf = (rows, all) => [{ head: "Player by player" }, ...rows, { head: "All our players, and the clears" }, { ...all, label: "All our players", href: null }];
-  const gcdLine = p => p.gcd ? [[`${p.gcd.toFixed(2)} s`, "their GCD on their latest night", "k-none"]] : [];
+  const ofTop = (v, top, what) => top ? `${what}${pct(v / top.value)} of the ceiling` : "";   // nothing without a ceiling
+  const title = top => `Our ${jobName(job)} players against ${top ? "the ceiling" : "the clears"}`;
+  const gcds = ps.some(p => p.gcd), gcdLine = p => p.gcd ? [[`${p.gcd.toFixed(2)} s`, "their GCD on their latest night", "k-none"]] : [];
   const s1 = n => n === 1 ? "" : "s";
   const nameCell = r => r.href ? el("a", { href: r.href }, r.label) : r.label;
   const gcdCell = r => !r.p || !r.p.gcd ? "–" : r.p.key ? el("a", { href: rotHref(job, r.p.key) }, `${r.p.gcd.toFixed(2)} s`) : `${r.p.gcd.toFixed(2)} s`;
   const key = (cls, style) => el("i", { class: cls, style });
-  const b = DATA.rotations[job].bis, hasted = b && b.hasted != null ? `, ${b.hasted.toFixed(2)} s hasted` : "";
+  const b = (DATA.rotations[job] || {}).bis, hasted = b && b.hasted != null ? `, ${b.hasted.toFixed(2)} s hasted` : "";
 
   const twoMin = () => {
     const all = jobSpread([job], "ndps")[0], top = all.top;
@@ -2327,34 +2331,34 @@ function playersCard(job) {
       return { job, label: p.name, href: playerHref(p.name), p, n: s.length, s, box: boxOf(s), top, clears: [], none: s.length ? null : "no clean pull yet" }; });
     const lanes = lanesOf(rows, all), mine = r => !!r.p;
     const tip = r => [
-      ...(r.box ? [[num(r.box.med), `${mine(r) ? "median" : "our median"}, ${pct(r.box.med / top.value)} of the ceiling`, "k-median"], [`${num(r.box.q1)}–${num(r.box.q3)}`, "middle half of the pulls", "k-box"],
+      ...(r.box ? [[num(r.box.med), `${mine(r) ? "median" : "our median"}${ofTop(r.box.med, top, ", ")}`, "k-median"], [`${num(r.box.q1)}–${num(r.box.q3)}`, "middle half of the pulls", "k-box"],
         [`${num(r.s[0])}–${num(r.s[r.s.length - 1])}`, `all ${r.n} clean pulls${mine(r) ? "" : `, ${r.players} player${s1(r.players)}`}`, "k-whisker"]]
-        : r.n ? [[[...r.s].reverse().map(v => kfmt(v)).join(" · "), `${r.n} clean pull${s1(r.n)}: too few for a box`, "k-out"], [pct(median(r.s) / top.value), "of the ceiling at the median", "k-none"]]
+        : r.n ? [[[...r.s].reverse().map(v => kfmt(v)).join(" · "), `${r.n} clean pull${s1(r.n)}: too few for a box`, "k-out"], ...(top ? [[pct(median(r.s) / top.value), "of the ceiling at the median", "k-none"]] : [])]
         : [["–", "no clean pull yet: a death or Damage Down before 2:00 in each", "k-none"]]),
       ...(mine(r) ? gcdLine(r.p) : []),
-      [num(top.value), top.bis ? `ceiling 0:00–2:00 (best-in-slot gear at its best GCD, ${top.gcd.toFixed(2)} s${hasted})` : `ceiling 0:00–2:00 (${top.gcd.toFixed(2)} s GCD, median conversion)`, "k-ceil"],
-      [`${num(top.lo)}–${num(top.hi)}`, top.bis ? top.bandFrom : `across ${top.bandFrom}`, "k-band"],
+      ...(!top ? [] : [[num(top.value), top.bis ? `ceiling 0:00–2:00 (best-in-slot gear at its best GCD, ${top.gcd.toFixed(2)} s${hasted})` : `ceiling 0:00–2:00 (${top.gcd.toFixed(2)} s GCD, median conversion)`, "k-ceil"],
+      [`${num(top.lo)}–${num(top.hi)}`, top.bis ? top.bandFrom : `across ${top.bandFrom}`, "k-band"]]),
       ...(mine(r) ? [] : r.clears.length ? [[num(r.clearsMean), `clears' mean, ${r.clears.length} player${s1(r.clears.length)}: ${r.clears.map(v => kfmt(v)).join(" · ")}`, "k-clear"]] : [["–", "no clears of this job in the benchmark", "k-clear"]])];
-    const table = () => tableOf(["Player", "GCD", "Clean pulls", `Median nDPS (* under ${BOX_MIN})`, "Middle half", "Best", "Median of the ceiling"],
-      [...lanes.filter(l => !l.head).map(r => [nameCell(r), gcdCell(r), mine(r) ? String(r.n) : `${r.n} (${r.players} player${s1(r.players)})`,
+    const table = () => tableOf(["Player", ...(gcds ? ["GCD"] : []), "Clean pulls", `Median nDPS (* under ${BOX_MIN})`, "Middle half", "Best", ...(top ? ["Median of the ceiling"] : [])],
+      [...lanes.filter(l => !l.head).map(r => [nameCell(r), ...(gcds ? [gcdCell(r)] : []), mine(r) ? String(r.n) : `${r.n} (${r.players} player${s1(r.players)})`,
         r.n ? `${num(median(r.s))}${r.box ? "" : "*"}` : "–", r.box ? `${num(r.box.q1)}–${num(r.box.q3)}` : "–", r.n ? num(r.s[r.s.length - 1]) : "–",
-        r.n ? `${pct(median(r.s) / top.value)}${r.box ? "" : "*"}` : "–"]),
-       ["Clears' players", "–", `${all.clears.length} player${s1(all.clears.length)}`, all.clearsMean != null ? `${num(all.clearsMean)} (mean)` : "–", "–", all.clears.length ? num(Math.max(...all.clears)) : "–", all.clearsMean != null ? pct(all.clearsMean / top.value) : "–"]], [2, 3, 4, 5, 6]);
+        ...(top ? [r.n ? `${pct(median(r.s) / top.value)}${r.box ? "" : "*"}` : "–"] : [])]),
+       ["Clears' players", ...(gcds ? ["–"] : []), `${all.clears.length} player${s1(all.clears.length)}`, all.clearsMean != null ? `${num(all.clearsMean)} (mean)` : "–", "–", all.clears.length ? num(Math.max(...all.clears)) : "–", ...(top ? [all.clearsMean != null ? pct(all.clearsMean / top.value) : "–"] : [])]], gcds ? [2, 3, 4, 5, 6] : [1, 2, 3, 4, 5]);
     const legend = [
       ...([...rows, all].some(r => r.box) ? [el("span", {}, key(null, "width:16px;height:10px;border-radius:2px;background:var(--series)"), `clean pulls: middle half, median, whiskers (from ${BOX_MIN} on)`)] : []),
       ...(rows.some(r => r.n && !r.box) ? [el("span", {}, key(null, "width:8px;height:8px;border-radius:50%;background:var(--series)"), `one clean pull, under ${BOX_MIN}`)] : []),
-      el("span", {}, key(null, "width:2px;height:14px;background:var(--ink)"), top.bis ? "ceiling 0:00–2:00, best-in-slot gear" : "ceiling 0:00–2:00"),
-      el("span", {}, key("ceil-band-key", "width:16px;height:12px;border-radius:2px"), top.bis ? "luck, two pulls in three" : "ceiling across players' gear"),
+      ...(!top ? [] : [el("span", {}, key(null, "width:2px;height:14px;background:var(--ink)"), top.bis ? "ceiling 0:00–2:00, best-in-slot gear" : "ceiling 0:00–2:00"),
+      el("span", {}, key("ceil-band-key", "width:16px;height:12px;border-radius:2px"), top.bis ? "luck, two pulls in three" : "ceiling across players' gear")]),
       el("span", {}, key(null, "width:8px;height:8px;border-radius:50%;background:var(--muted)"), "clears' players")];
-    return card(`Our ${jobName(job)} players against the ceiling`, info(["nDPS over the first two minutes, without tinctures, player by player.",
+    return card(title(top), info(["nDPS over the first two minutes, without tinctures, player by player.",
       ["Their pulls", `no death or Damage Down before 2:00; a box from ${BOX_MIN} on, dots below that`],
-      ["Ceiling", top.bis ? "the best rotation for 0:00–2:00 with best-in-slot gear; the band is luck" : "the best rotation for 0:00–2:00 at our players' median gear; the band is across their gear"],
+      !top ? null : ["Ceiling", top.bis ? "the best rotation for 0:00–2:00 with best-in-slot gear; the band is luck" : "the best rotation for 0:00–2:00 at our players' median gear; the band is across their gear"],
       ["Last row", "all our players together, the clears' players under them, as on the Rotations page"], "Click a player for their summary."]),
-      spreadChart([...rows, all], lanes, tip, `Our ${jobName(job)} players' nDPS over 0:00–2:00 against the ceiling and the clears`), table, legend);
+      spreadChart([...rows, all], lanes, tip, `Our ${jobName(job)} players' nDPS over 0:00–2:00 against ${top ? "the ceiling and " : ""}the clears`), table, legend);
   };
 
   const wholeP1 = () => {
-    const all = killSpread([job], "ndps")[0], top = all.top, w = `0:00–${mmss(fullCeil(job).window)}`;
+    const all = killSpread([job], "ndps")[0], top = all.top, w = `0:00–${mmss(fullCeil(wj).window)}`;
     if (!all.kills.length) all.none = "no kill of ours yet";
     const rows = order.map(p => {
       const kills = p.kills.map(k => ({ ...k, v: killV(k) })).sort((a, c) => c.v - a.v), s = kills.filter(k => k.clean).map(k => k.v).reverse();
@@ -2362,44 +2366,44 @@ function playersCard(job) {
         marks: kills.map(k => ({ v: k.v, clean: k.clean, pot: k.pots !== 0 })), top, clears: [], clearMarks: [], none: kills.length ? null : "no kill yet" };
     });
     const lanes = lanesOf(rows, all), mine = r => !!r.p;
-    const topOf = k => k.pots === 0 && top.bare ? top.bare : top.value;   // a kill without a tincture: the ceiling without
+    const topOf = k => k.pots === 0 && top.bare ? top.bare : top.value;   // (only with a ceiling)   // a kill without a tincture: the ceiling without
     const how = k => (k.clean ? "clean" : "with a death or Damage Down") + (k.pots == null ? "" : k.pots ? `, ${k.pots} tincture${s1(k.pots)}` : ", no tincture");
     const tip = r => [
-      ...(r.box ? [[num(r.box.med), `median clean kill, ${pct(r.box.med / top.value)} of the ceiling`, "k-median"], [`${num(r.box.q1)}–${num(r.box.q3)}`, "middle half of the clean kills", "k-box"],
+      ...(r.box ? [[num(r.box.med), `median clean kill${ofTop(r.box.med, top, ", ")}`, "k-median"], [`${num(r.box.q1)}–${num(r.box.q3)}`, "middle half of the clean kills", "k-box"],
         [`${num(r.s[0])}–${num(r.s[r.s.length - 1])}`, `all ${r.n} clean kills${mine(r) ? "" : `, ${r.players} player${s1(r.players)}`}`, "k-whisker"],
         ...(r.hollow.length ? [[`${num(Math.min(...r.hollow))}–${num(Math.max(...r.hollow))}`, `${r.hollow.length} with a death or Damage Down`, "k-hollow"]] : [])]
-        : r.kills.length ? [...r.kills.slice(0, 6).map(k => [num(k.v), `kill in ${mmss(k.dur)}, ${how(k)}: ${pct(k.v / topOf(k))} of the ceiling${k.pots === 0 && top.bare ? " without" : ""}`, k.clean ? "k-out" : "k-hollow"]),
+        : r.kills.length ? [...r.kills.slice(0, 6).map(k => [num(k.v), `kill in ${mmss(k.dur)}, ${how(k)}${top ? `: ${pct(k.v / topOf(k))} of the ceiling${k.pots === 0 && top.bare ? " without" : ""}` : ""}`, k.clean ? "k-out" : "k-hollow"]),
           ...(r.kills.length > 6 ? [[`+${r.kills.length - 6}`, "more kills, in the table", "k-none"]] : [])]
         : [["–", "no kill yet", "k-none"]]),
       ...(mine(r) ? gcdLine(r.p) : []),
-      [num(top.value), `ceiling ${w} (best-in-slot gear at its best GCD, ${top.gcd.toFixed(2)} s${hasted}, two tinctures)`, "k-ceil"],
+      ...(!top ? [] : [[num(top.value), `ceiling ${w} (best-in-slot gear at its best GCD, ${top.gcd.toFixed(2)} s${hasted}, two tinctures)`, "k-ceil"],
       ...(top.bare ? [[num(top.bare), "without the tinctures, the dashed tick", "k-none"]] : []),
-      [`±${num(top.sd)}`, "crit and direct-hit luck, one standard deviation", "k-band"],
+      [`±${num(top.sd)}`, "crit and direct-hit luck, one standard deviation", "k-band"]]),
       ...(mine(r) ? [] : r.clears.length ? [[num(r.clearsMean), `clears' mean over their whole kills, ${r.clearPlayers} player${s1(r.clearPlayers)}`, "k-clear"]] : [["–", "no clears of this job in the benchmark", "k-clear"]])];
-    const table = () => tableOf(["Player", "GCD", "Kills", `Median clean kill (* under ${BOX_MIN})`, "Clean kills", "Kills with a death or Damage Down", "Median of the ceiling"],
-      [...lanes.filter(l => !l.head).map(r => [nameCell(r), gcdCell(r), r.kills.length ? `${r.kills.length} (${r.n} clean)${mine(r) ? "" : `, ${r.players} player${s1(r.players)}`}` : "none yet",
+    const table = () => tableOf(["Player", ...(gcds ? ["GCD"] : []), "Kills", `Median clean kill (* under ${BOX_MIN})`, "Clean kills", "Kills with a death or Damage Down", ...(top ? ["Median of the ceiling"] : [])],
+      [...lanes.filter(l => !l.head).map(r => [nameCell(r), ...(gcds ? [gcdCell(r)] : []), r.kills.length ? `${r.kills.length} (${r.n} clean)${mine(r) ? "" : `, ${r.players} player${s1(r.players)}`}` : "none yet",
         r.n ? `${num(median(r.s))}${r.box ? "" : "*"}` : "–", r.n ? [...r.s].reverse().map(v => num(v)).join(" · ") : "–",
-        r.hollow.length ? r.hollow.map(v => num(v)).join(" · ") : "–", r.n ? `${pct(median(r.s) / top.value)}${r.box ? "" : "*"}` : "–"]),
-       ["Clears' players", "–", `${all.clearPlayers} player${s1(all.clearPlayers)}`, all.clearsMean != null ? `${num(all.clearsMean)} (mean)` : "–",
-        "–", "–", all.clearsMean != null ? pct(all.clearsMean / top.value) : "–"]], [3, 6]);
-    const a = awayOf(fightOf(job));
+        r.hollow.length ? r.hollow.map(v => num(v)).join(" · ") : "–", ...(top ? [r.n ? `${pct(median(r.s) / top.value)}${r.box ? "" : "*"}` : "–"] : [])]),
+       ["Clears' players", ...(gcds ? ["–"] : []), `${all.clearPlayers} player${s1(all.clearPlayers)}`, all.clearsMean != null ? `${num(all.clearsMean)} (mean)` : "–",
+        "–", "–", ...(top ? [all.clearsMean != null ? pct(all.clearsMean / top.value) : "–"] : [])]], gcds ? [3, 6] : [2, 5]);
+    const a = awayOf(fightOf(fj));
     const legend = [
       ...([...rows, all].some(r => r.box) ? [el("span", {}, key(null, "width:16px;height:10px;border-radius:2px;background:var(--series)"), `clean kills: middle half, median, whiskers (from ${BOX_MIN} on)`)] : []),
       el("span", {}, key(null, "width:8px;height:8px;border-radius:50%;background:var(--series)"), "one kill, clean"),
       el("span", {}, key("hollow-key"), "one kill, with a death or Damage Down"),
-      el("span", {}, key(null, "width:2px;height:14px;background:var(--ink)"), `ceiling ${w}, best-in-slot gear, two tinctures`),
+      ...(!top ? [] : [el("span", {}, key(null, "width:2px;height:14px;background:var(--ink)"), `ceiling ${w}, best-in-slot gear, two tinctures`),
       el("span", {}, key("bare-key"), "the same without tinctures"),
-      el("span", {}, key("ceil-band-key", "width:16px;height:12px;border-radius:2px"), "crit and direct-hit luck, two pulls in three"),
+      el("span", {}, key("ceil-band-key", "width:16px;height:12px;border-radius:2px"), "crit and direct-hit luck, two pulls in three")]),
       el("span", {}, key(null, "width:8px;height:8px;border-radius:50%;background:var(--muted)"), "clears' players"),
       el("span", {}, key(null, "width:7px;height:7px;transform:rotate(45deg);background:var(--ink-2)"), "diamond: no tincture used")];
-    return card(`Our ${jobName(job)} players against the ceiling`, info([`nDPS over whole kills, counted like FFLogs: tinctures included${a ? `, the ${Math.round(a[1] - a[0])} s without Athena left out` : ""}, player by player.`,
+    return card(title(top), info([`nDPS over whole kills, counted like FFLogs: tinctures included${a ? `, the ${Math.round(a[1] - a[0])} s without Athena left out` : ""}, player by player.`,
       ["Their kills", `one mark per kill; a box over the clean ones from ${BOX_MIN} on`],
-      ["Ceiling", `the best rotation to ${w.slice(5)} with best-in-slot gear and two tinctures; dashed: without`],
+      !top ? null : ["Ceiling", `the best rotation to ${w.slice(5)} with best-in-slot gear and two tinctures; dashed: without`],
       ["Last row", "all our players together, the clears' players under them, as on the Rotations page"], "Click a player for their summary."]),
-      spreadChart([...rows, all], lanes, tip, `Our ${jobName(job)} players' nDPS over whole kills against the ceiling and the clears`), table, legend);
+      spreadChart([...rows, all], lanes, tip, `Our ${jobName(job)} players' nDPS over whole kills against ${top ? "the ceiling and " : ""}the clears`), table, legend);
   };
 
-  const views = [["2min", "0:00–2:00"], ["whole", `Whole P1 (0:00–${whole ? mmss(fullCeil(job).window) : ""})`]];
+  const views = [["2min", "0:00–2:00"], ["whole", `Whole P1 (0:00–${whole ? mmss(fullCeil(wj).window) : ""})`]];
   const show = focus => {
     const before = holder.querySelector(".table-wrap"), table = before && !before.hidden;
     const f = whole && JOBS_VIEW === "whole" ? wholeP1() : twoMin();
@@ -2418,6 +2422,7 @@ function playersCard(job) {
 
 function rotationJobPage(code) {
   const job = jobOf(code), rs = rotsOf(job);
+  if (!rs && SUPPORTS[job] && DATA.rotations) return supportJobPage(job, code);
   if (!rs) return notFound();
   crumbs([["Rotations", "#/rotations"], [code, null]]);
   const app = document.getElementById("app"), keys = Object.keys(rs).sort((a, c) => rs[a].gcd - rs[c].gcd || (rs[a].crit || 0) - (rs[c].crit || 0));
@@ -2443,6 +2448,15 @@ function rotationJobPage(code) {
         num(x.dps * perHit(job)), rdpsText(from, expectedRdps(job, x).value), x.dps === best ? "best" : Math.round(1000 * (x.dps / best - 1)) >= -1000 * ROT_TIE ? [signed(x.dps / best - 1, 1), " ", el("span", { class: "tag", title: `within ${pct(ROT_TIE, 1)} of the best: a tie, inside the search's noise` }, "tie")] : signed(x.dps / best - 1, 1),
         num(x.ceiling_2min), rdpsText(from, x.ceiling_2min + g120)], rotHref(job, k)); })))),
     fullNote(fightOf(job)), rdpsNote(job, w));
+}
+
+// a tank's or healer's page: our players one by one against the clears (playersCard), no ceiling, rotations or gear
+function supportJobPage(job, code) {
+  crumbs([["Rotations", "#/rotations"], [code, null]]);
+  const app = document.getElementById("app"), players = LOCKED ? null : playersCard(job);
+  app.append(heading("h1", [jobIcon(job, "job-icon big"), `${jobName(job)} players`], ["Our players on the job one by one, against the clears.",
+    ["nDPS", "their own damage only: buffs given don't count"], ["No ceiling", "tanks and healers have no optimized rotation or gear here"]]),
+    players || el("p", { class: "empty" }, LOCKED ? "Our players' figures are for staff: log in to see them." : "None of our players has a pull on this job yet."));
 }
 
 function rotationPage(code, key) {
