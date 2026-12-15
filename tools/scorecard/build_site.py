@@ -133,12 +133,21 @@ def ours_by_job(reports, rotations):
     the buffs it gave others, how many players those come from, and each player's rotation ceiling with their clean
     pulls on it (the first one seen, as the band of the older ceiling uses it). For the whole of P1: `kills`, one entry
     per player and kill (rDPS and nDPS over it, its length, clean: no death or Damage Down of theirs), and `phases`, per phase
-    every pull they went through it alive and unweakened (nDPS, where the phase ended) and how many players those are."""
-    out, names, own, killers, inphase = {}, {}, {}, {}, {}
+    every pull they went through it alive and unweakened (nDPS, where the phase ended) and how many players those are.
+    The lists above name no one; `people` does, for a job page's chart of each player (the private part, staff only,
+    never public.json): per player their clean 0:00-2:00 pulls' nDPS, their kills (nDPS, length, clean, tinctures) and
+    the GCD and rotation of their latest night's ceiling."""
+    out, names, own, killers, inphase, people = {}, {}, {}, {}, {}, {}
     for r in reports.values():
         for p in r["players"]:
             job, pulls = p["job"], p.get("clean_pulls") or []
             o = out.setdefault(job, {"rdps": [], "given": [], "players": 0, "own": [], "kills": [], "kill_players": 0, "phases": {}})
+            me = people.setdefault((job, p["name"]), {"name": p["name"], "ndps": [], "kills": [], "gcd": None, "key": None, "day": ""})
+            me["ndps"] += [round(c["rdps"] - (c.get("given") or 0)) for c in pulls]
+            me["kills"] += [{x: k[x] for x in ("ndps", "dur", "clean", "pots")} for k in p.get("kill_pulls") or []]
+            if p.get("ceiling_gcd") and r["day"] >= me["day"]:
+                key = p.get("ceiling_key")
+                me.update(gcd=p["ceiling_gcd"], day=r["day"], key=key if key in (rotations.get(job) or {}).get("rotations", {}) else None)
             for k in p.get("kill_pulls") or []:
                 o["kills"].append({x: k[x] for x in ("rdps", "ndps", "dur", "clean", "pots")}); killers.setdefault(job, set()).add(p["name"])
             for ph in p.get("phases") or []:
@@ -152,6 +161,8 @@ def ours_by_job(reports, rotations):
                 x = own.setdefault((job, p["name"]), {"ceiling": p["ceiling"], "key": p["ceiling_key"], "n": 0})
                 x["n"] += len(pulls)
     for (job, _), x in own.items(): out[job]["own"].append(x)
+    for (job, _), x in people.items():
+        if x["ndps"] or x["kills"]: out[job].setdefault("people", []).append({k: v for k, v in x.items() if k != "day"})
     for job, o in out.items():
         o["players"], o["kill_players"] = len(names.get(job, ())), len(killers.get(job, ()))
         for w, x in o["phases"].items(): x["players"] = len(inphase[job, w])
@@ -330,7 +341,7 @@ def finish(site, bench):
     site["job_icons"]["Unknown"] = "data:image/png;base64," + base64.b64encode((HERE / "job_unknown.png").read_bytes()).decode()
     site["pallas"] = dict(mechanics=pallas.site_table())   # when phase 2's mechanics start, for its charts
     site["strategies"] = C.strategy_dates()   # when each mechanic's strategy began to be blamed, for the charts
-    site["ours"] = ours_by_job(site["reports"], site["rotations"])   # our players' figures on the rotation pages, without names
+    site["ours"] = ours_by_job(site["reports"], site["rotations"])   # our players' figures on the rotation pages (staff only)
     site["generated"] = datetime.datetime.now().isoformat(timespec="minutes")
     DATA.parent.mkdir(exist_ok=True)
     tmp = DATA.with_suffix(".tmp")   # write and swap, so the page server never reads half a file

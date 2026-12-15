@@ -280,11 +280,13 @@ Until 2 November 2026 the passphrase opened `data.enc.json`, an encrypted copy o
 PBKDF2), which a publish now deletes. The old copies stay in git history, readable to anyone who has the passphrase
 of the time.
 
-`ours` is our players' share of the rotation pages, without names: per job, every clean 0:00–2:00 pull's rDPS and the
+`ours` is our players' share of the rotation pages: per job, every clean 0:00–2:00 pull's rDPS and the
 buffs it gave others, how many players those come from, and each player's rotation ceiling; for the whole-P1 view
 and the phases, each kill's rDPS, length and whether it was clean, and the nDPS of every clean pull of each phase
-(`ours_by_job` in `build_site.py`). It stays private, in Supabase. Until it is available, the rotations overview hides its chart of
-our players against the ceiling and the clears. rDPS then adds the clears' mean buff credit instead of our players'
+(`ours_by_job` in `build_site.py`). Those lists name no one; its `people` does, for a job page's chart of each player
+(per player their clean 0:00–2:00 pulls' nDPS, their kills, and the GCD and rotation of their latest night's ceiling).
+It stays private, in Supabase. Until it is available, the rotations overview hides its chart of
+our players against the ceiling and the clears, and a job page its chart of each player. rDPS then adds the clears' mean buff credit instead of our players'
 median, and the notes under the tables say which one they use. A job with neither (Bard) says its rDPS is not known.
 
 **Undoing or moving it.** Nothing outside `stats/` depends on the published copy: delete `stats/` and push to take
@@ -502,7 +504,13 @@ role (melee, physical ranged, magical ranged) with job icons and ordered by expe
   credit, no scaling needed. The whole-phase rotation is not the 0:00-2:00 one. Its DPS leaves out the 44 of its 449 s in
   which Athena can't be hit, as FFLogs does (`perHit`, since 2026-12-14; see the whole-P1 view above). Until 2026-12-13
   these pages cut the rotations at Palladion (4:41), when no group got further.
-- **A job's page**: nDPS and rDPS over the whole of P1 and of the 0:00-2:00 search for each of its GCDs (every GCD it was searched at: our players' and any extra),
+- **A job's page** starts, for staff, with **our players on the job one by one** (`playersCard`), drawn as the chart
+  above draws the job, in nDPS only (it compares players of one job) and with its 0:00-2:00 / whole-P1 switch (one
+  choice for both charts): a lane per player, their clean pulls (or kills) as a box from five on (`BOX_MIN`) and dots
+  below that, under the job's ceiling and band; then the chart's own row of the job, all our players together with the
+  clears' players under them. Players keep one order in both views, by their median clean 0:00-2:00 pull; a lane opens
+  the player's summary. The table behind its button adds each player's GCD on their latest night, linking to the
+  rotation at it when that GCD was searched. Then nDPS and rDPS over the whole of P1 and of the 0:00-2:00 search for each of its GCDs (every GCD it was searched at: our players' and any extra),
   under what P1 asks of the job with our strategy (`ROT_CHALLENGES` in `site/app.js`, from the optimizer's findings:
   update it when a job's rotation or our strategy changes), the fight timeline without a rotation (hovering or tapping a
   point marks the stretches it is about), and the set card of Best-in-slot gear; the GCD that is the set's carries a BiS
