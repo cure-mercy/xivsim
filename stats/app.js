@@ -1646,7 +1646,7 @@ const ROT_CHALLENGES = {
     ["Superchain I", "Five 7–15 y runs in 28 s from 1:58: slidecasts and instants cover them.", [[118.3, 146.6]]],
     ["Palladion", "Ice for the 44 s at every GCD but 2.45 s. Transpose and Swiftcast in the last weave slots for an instant Despair into Manafont as she returns (5:26), or Thunder III first and Despair on a Triplecast or Swiftcast by 5:30.", [[278, 345]]],
     ["Superchain II", "15.7 s of runs in 52 s, the last 18.6 y out to the spread at IIB's last sphere: only three to five GCDs in ten there are hard casts. Both Xenoglossys around Amplifier (6:03–6:09), Paradox and Triplecast go into IIA.", [[355.1, 375.9], [405.4, 436.3]]],
-    ["GCD", "Over the phase, each GCD with its best set: the best-in-slot 2.12–2.17 s come out within 0.3% of each other, 2.18 s ~0.4% and 2.23–2.45 s 1.0–1.4% below."],
+    ["GCD", "Over the phase, each GCD with its best set: the best-in-slot 2.12–2.17 s and 2.18 s tie, within 0.4%; 2.23–2.45 s come out 1.0–1.4% below."],
     ["Cost", "~0.5% against standing still in R1, ~0.6% in R2."]]],
   Reaper: ["Few casts to protect: the cost is positionals and reach, and both are small. While Athena is away, Soulsow; Enshroud or Arcane Circle before her return changes nothing.", [
     ["Spot fixed", "Paradeigma I–III and Superchain I, IIA and IIB fix your spot (orange bands): seven or eight True Norths, for Gibbet and Gallows.", ["pinned"]],
@@ -1662,7 +1662,7 @@ const ROT_CHALLENGES = {
     ["Palladion", "Six-Sided Star as she leaves (4:41), full chakra, Form Shift at 5:23 with Perfect Balance and Riddle of Fire in its weave slots: the second Perfect Balance follows by 5:32–5:38, around a Phantom Rush.", [[278.4, 287], [320, 340]]],
     ["The end", "A second Six-Sided Star is the last hit (7:27); anywhere else it about ties.", [[446, 449]]],
     ["Crit rate", "Each GCD is searched at our players' crit rates: 5 points more crit is ~0.8–1.3% more potency through The Forbidden Chakra."],
-    ["GCD", "Over the phase, each GCD with its best set: crit decides, through the chakra each row is searched at. 2.41–2.43 s at 28–29% tie for best; 2.36–2.45 s come out 0.3–0.8% below at 26–30% crit and 0.9–1.8% below at 19–25%."],
+    ["GCD", "Over the phase, each GCD with its best set: crit decides, through the chakra each row is searched at. 2.39–2.43 s at 28–30% tie for best; 2.36–2.45 s come out 0.5–0.8% below at 26–30% crit and 0.9–1.8% below at 19–25%."],
     ["Cost", "~1.4% (M1) to 1.7% (M2) against standing still."]]],
   Bard: ["All instant at 25 y: R1, R2 and standing still play the same rotation. Nothing to cast while Athena is away; starting Mage's Ballad or Army's Paeon just before her return, as our Bards do in a third of pulls, about ties.", [
     ["Songs", "The Minuet every two minutes (0:01, 2:01–2:03, 4:01–4:03, 6:02–6:04) with Raging Strikes, Battle Voice and Barrage; at 2.50 s it drifts behind them (2:09, 4:21, 6:44), a near-tie. Ballad and Paeon fill the rest in either order.", [[0, 18.0], [120.8, 143.9], [241.1, 264.2], [361.5, 385]]],
@@ -1949,6 +1949,7 @@ function rotationsPage() {
     el("thead", {}, el("tr", {}, head.map((h, i) => el("th", { class: i ? "num" : null }, h)))), el("tbody", {}, rows))), fullNote(fightOf(jobs[0])), ...(jobs.every(j => from[j]) ? [] : [el("p", { class: "note" }, unknownRdps(jobs.filter(j => !from[j])))]));
 }
 const ROT_ROLES = { Melee: "Melee DPS", Ranged: "Physical Ranged DPS", Caster: "Magical Ranged DPS" };
+const ROT_TIE = 0.004;   // rows this close to the best (as shown, to 0.1%) are ties: inside the search's noise (tools/rotation/README.md, The search)
 const bestRot = job => Object.values(rotsOf(job)).reduce((a, x) => x.dps > a.dps ? x : a);   // by expected nDPS
 // our players' figures on the job (build_site.py ours_by_job: clean pulls' rDPS and buffs given, players, their
 // ceilings), without names; empty while the published data is locked, so the pages use the clears' instead
@@ -2428,13 +2429,13 @@ function rotationJobPage(code) {
   const whole = `the row's rotation over the whole of P1 (${w}, about the clears' median kill)`, short = `a rotation of its own, the best for ${w2} alone (the scorecard's window, what players' ceilings use) at the row's GCD`;
   const head = [["GCD"], ...(crit ? [["Crit", "the crit rate the row is searched at"]] : []),
     [`nDPS ${w}`, `${whole}: your own damage, ${rs[keys[0]].gear === "set" ? "with the best gear set at the row's GCD" : "at the median of the players it's converted at"}`], [`Expected rDPS ${w}`, `${whole}: nDPS plus the credit for your raid buffs`],
-    [`vs best nDPS ${w}`, `${whole}, against the row with the most`],
+    [`vs best nDPS ${w}`, `${whole}, against the row with the most; within ${pct(ROT_TIE, 1)} it is a tie, inside the search's noise`],
     [`nDPS ${w2}`, `${short}: your own damage`], [`Expected rDPS ${w2}`, `${short}: nDPS plus the credit for your raid buffs`]];
   app.append(el("div", { class: "table-wrap" }, el("table", {},
     el("thead", {}, el("tr", {}, head.map(([h, title], i) => el("th", { class: i ? "num" : null, title: title || null }, h)))),
     el("tbody", {}, keys.map(k => { const x = rs[k];
       return linkRow([[`${x.gcd.toFixed(2)} s`, bisAt(job, x) ? el("span", { class: "tag", title: "the best-in-slot set's GCD" }, "BiS") : null], ...(crit ? [x.crit != null ? pct(x.crit) : "–"] : []),
-        num(x.dps * perHit(job)), rdpsText(from, expectedRdps(job, x).value), x.dps === best ? "best" : signed(x.dps / best - 1, 1),
+        num(x.dps * perHit(job)), rdpsText(from, expectedRdps(job, x).value), x.dps === best ? "best" : Math.round(1000 * (x.dps / best - 1)) >= -1000 * ROT_TIE ? [signed(x.dps / best - 1, 1), " ", el("span", { class: "tag", title: `within ${pct(ROT_TIE, 1)} of the best: a tie, inside the search's noise` }, "tie")] : signed(x.dps / best - 1, 1),
         num(x.ceiling_2min), rdpsText(from, x.ceiling_2min + g120)], rotHref(job, k)); })))),
     fullNote(fightOf(job)), rdpsNote(job, w));
 }
