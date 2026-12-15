@@ -514,7 +514,7 @@ role (melee, physical ranged, magical ranged) with job icons and ordered by expe
   under what P1 asks of the job with our strategy (`ROT_CHALLENGES` in `site/app.js`, from the optimizer's findings:
   update it when a job's rotation or our strategy changes), the fight timeline without a rotation (hovering or tapping a
   point marks the stretches it is about), and the set card of Best-in-slot gear; the GCD that is the set's carries a BiS
-  tag. Monk's rotations also depend on the crit rate (its chakra), so its are per GCD and crit rate. A `--site` rerun can
+  tag, and a GCD within 0.4% of the best (`ROT_TIE` in `site/app.js`: the search's noise) a tie tag (since 2026-12-15). Monk's rotations also depend on the crit rate (its chakra), so its are per GCD and crit rate. A `--site` rerun can
   move what `ROT_CHALLENGES` states (True North counts, timings and GCD gaps drift between searches, and near-ties flip
   from one GCD to the next), so after one each claim is checked against every GCD's rotation of the job, not just one.
 - **A GCD's page**: the rotation over the whole of P1 with its expected DPS,
