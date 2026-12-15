@@ -467,12 +467,13 @@ def expand(s, fight):
 
 def downtime(c, fight, now):
     """While Athena is away, in one step: Tengentsu on the hits it can catch, then Meditate for 0-5 ticks ending as
-    she comes back (standing, between the runs). Every child ends when she is back, so the ranking's time cost doesn't
-    favour shorter meditations."""
+    she comes back (standing, between the runs), with two weave slots before her return (Meikyo Shisui, True North,
+    Hagakure). Every child ends then, so the ranking's time cost doesn't favour shorter meditations."""
     back = fight.back_up(now)
+    lead = 2 * ANIM_LOCK
     out = []
     for k in range(0, 6):
-        med_from = back - MEDITATE_TICK * k
+        med_from = back - lead - MEDITATE_TICK * k
         w = c.copy()
         w.log(now, "(boss away)")
         for h in (LOG_HITS if LOG_HITS is not None else HITS):
@@ -484,7 +485,8 @@ def downtime(c, fight, now):
         if k:
             w = do_meditate(w, fight, k, max(med_from, w.t))
             if w is None: continue
-        w.t = w.gcd = max(w.t, back)
+        if w.t > back - lead + 1e-6: continue
+        w.t, w.gcd = back - lead, max(w.gcd, back)
         out.append(w)
     return out
 

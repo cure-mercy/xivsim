@@ -381,10 +381,10 @@ def candidates(c, fight, now):
 
 def expand(s, fight):
     """Children: up to two oGCDs that fit before the next GCD, then a GCD; while Athena is away, a wait until she is
-    back."""
+    back, with two weave slots before it."""
     now = max(s.t, s.gcd)
     if not s.first and not fight.targetable(now):
-        w = s.copy(); w.t = w.gcd = fight.back_up(now)
+        w = s.copy(); w.gcd = fight.back_up(now); w.t = max(s.t, w.gcd - 2 * ANIM_LOCK)
         w.log(s.t, "(boss away)")
         return [w]
     slots = int((s.gcd - s.t) / ANIM_LOCK + 1e-6) if not s.first else 0

@@ -380,6 +380,7 @@ def expand(s, fight):
                 back = fight.back_up(now)
                 for to in ({back} | ({back - 2.5} if back - 2.5 > now + 0.5 else set())) if down else {now + 0.5}:
                     w = c.copy(); w.t = w.gcd = to
+                    if down and to == back: w.t = max(c.t, back - 2 * ANIM_LOCK)     # two weave slots before her return
                     w.log(c.t, "(boss away)" if down else "(wait)"); out.append(w)
     return out
 

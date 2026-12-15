@@ -389,6 +389,7 @@ def expand(s, fight):
             down = not fight.targetable(now)
             if not combo and (not any_gcd or down):
                 w = c.copy(); w.t = w.gcd = fight.back_up(now) if down else now + 0.5
+                if down: w.t = max(c.t, w.gcd - 2 * ANIM_LOCK)     # two weave slots before her return
                 w.log(c.t, "(boss away)" if down else "(wait)"); out.append(w)
     return out
 

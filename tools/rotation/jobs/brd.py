@@ -417,10 +417,12 @@ def expand(s, fight):
                 out.append(n)
             down = not fight.targetable(now)
             if not combo and (not any_gcd or down):
-                # boss away: to when it is back, or a GCD's length at a time (a song may want singing meanwhile)
+                # boss away: to when it is back, or a GCD's length at a time (a song may want singing meanwhile),
+                # each with two weave slots before it
                 back = fight.back_up(now)
                 for to in ({back} | ({now + 2.5} if now + 2.5 < back - 0.5 else set())) if down else {now + 0.5}:
                     w = c.copy(); w.t = w.gcd = to
+                    if down: w.t = max(c.t, to - 2 * ANIM_LOCK)
                     w.log(c.t, "(boss away)" if down else "(wait)"); out.append(w)
     return out
 

@@ -356,7 +356,8 @@ Every cast in our pulls replays legal, and in the clears all but a second tinctu
   named `CRIT`: for a job with `CRIT`, `dps.py` searches each player at their own crit rate, which only Monk's chakra
   needs.
 - While Athena is away the search takes one step: Tengentsu on the hits it catches, then a 0-5 tick Meditate ending
-  at her return (separate steps made short Meditates look better under the rate).
+  two weave slots before her return (Meikyo Shisui, True North, Hagakure; since 2026-12-15: +0.55% at 2.40 s, about
+  half the clears press Meikyo then) (separate steps made short Meditates look better under the rate).
 - Held Tsubame-gaeshi Ready is valued at its Kaeshi less a 2.09 s GCD (valued whole, the beam held it 16 s and
   overwrote Sen).
 
@@ -604,6 +605,10 @@ agree within 0.2%.
   assignment, where the default is the variant with the most running (Superchain IIB's differs by role). The stretches
   between the mechanics take their running from the benchmark clears' Black Mages (median path per window). Our own pulls
   never set or check the runs (our groups prog blind); the benchmark clears' are used freely.
+- **Waiting for her return**: every job's wait while Athena is away ends two weave slots before she is back (Red Mage,
+  Dancer, Machinist and Ninja did already; the rest since 2026-12-15, after a review found them missing: Samurai +0.55%
+  at 2.40 s, Dragoon +0.19%, Monk +0.12%, Black Mage +0.04%, the rest unchanged or within noise). Bard's in-between waits
+  leave them too, for a song.
 - **Palladion and Superchain II** (since 2026-12-13; before, the clears' paths): Palladion's runs, per number pair,
   fall in the 44 s Athena is away, so they only bind what is cast then (motifs, Soulsow, Meditate). All eight end on the
   octagon's rim, 12.8-13 y from the middle, where Athena returns: a melee reaches her at once. Where the raidplan's last
