@@ -475,7 +475,7 @@ def downtime(c, fight, now):
     for k in range(0, 6):
         med_from = back - lead - MEDITATE_TICK * k
         w = c.copy()
-        w.log(now, "(boss away)")
+        w.log(now, f"(boss away, Meditate {k})" if k else "(boss away)")     # distinct names: polish replays by them
         for h in (LOG_HITS if LOG_HITS is not None else HITS):
             at = h - 2.0
             if not now <= at or h > med_from - ANIM_LOCK: continue
