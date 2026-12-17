@@ -43,6 +43,20 @@ because it loads `data.json`; opening `index.html` straight from disk will not w
 player names and who caused which mistake, so it is git-ignored, and `tools/` is left out of the GitHub Pages
 deploy.
 
+### Renamed characters
+
+The site knows a player by their character's name, so a renamed character would show as two players. To merge them,
+list the old name with the new one in `.cache/renamed.json`, `{"Old Name": "New Name"}`. The file is git-ignored
+like every player name. Since it lives in the cache folder, the worker's copy on the server is the one that counts
+(`/srv/stats-worker/repo/tools/scorecard/.cache/renamed.json`): edit it there, and `pull.sh` brings it back here. A
+world move needs no entry. FFLogs gives a renamed character a new character id too, so the roster's ids do not link them.
+
+The swap happens only when the data goes to Supabase (`fragments()`). The old name becomes the new one everywhere:
+as a value, a key, and a whole name inside a text such as a mistake's cause. The job pages' per-player figures (`ours`)
+count the person once. `data.json`, the caches and the rotation tools keep the name each log has. After a change to
+the file, run `build_site.py --upload` once. Only the reports with an old name are sent again, since the upload sends
+what differs. Otherwise they change at the worker's next build.
+
 ## Setup
 
 - Python 3.10 or newer, no extra packages. Node, only for `--publish` without Supabase. For accounts: Supabase keys in

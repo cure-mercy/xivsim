@@ -48,6 +48,31 @@ PUBLIC_KEYS = {"generated": None, "rotations": None, "gear": None, "job_icons": 
 PROGRESS_KEYS = ["code", "group", "day", "start", "pulls_total", "kills", "best", "longest", "clean2", "party", "hp", "lost_total", "lost_dd", "echo",
                  "causes", "wipe_causes", "lost_causes", "lost_unattributed"]
 PROGRESS_PULL_KEYS = ["n", "at", "dur", "boss", "kill", "first", "deaths", "hp", "echo"]
+# characters renamed since they raided with us, {"old name": "new name"}: git-ignored like every player name, and in
+# the cache folder so that the worker's copy on the server stays when tools/ is deployed (README "Renamed characters")
+RENAMED_FILE = fflogs.CACHE / "renamed.json"
+
+
+def renames():
+    """{old name: newest name} from RENAMED_FILE, a chain of renames followed to its end."""
+    ren = json.loads(RENAMED_FILE.read_text(encoding="utf-8")) if RENAMED_FILE.exists() else {}
+    def last(n, seen=()):
+        return n if n not in ren or n in seen else last(ren[n], (*seen, n))
+    return {old: last(old) for old in ren}
+
+
+def renamed(v, ren):
+    """A copy of v with each old name in `ren` swapped for the new one: as a value, a key, and a whole name inside a
+    text (a mistake's cause), also before a possessive 's."""
+    if not ren: return v
+    import re
+    pat = re.compile(r"(?<![\w'])(" + "|".join(re.escape(n) for n in sorted(ren, key=len, reverse=True)) + r")(?!\w|'(?!s\b))")
+    def go(x):
+        if isinstance(x, str): return ren.get(x) or pat.sub(lambda m: ren[m.group(1)], x)
+        if isinstance(x, dict): return {go(k): go(y) for k, y in x.items()}
+        if isinstance(x, list): return [go(y) for y in x]
+        return x
+    return go(v)
 
 
 def plain(v):
@@ -136,29 +161,30 @@ def ours_by_job(reports, rotations):
     every pull they went through it alive and unweakened (nDPS, where the phase ended) and how many players those are.
     The lists above name no one; `people` does, for a job page's chart of each player (the private part, staff only,
     never public.json): per player their clean 0:00-2:00 pulls' nDPS, their kills (nDPS, length, clean, tinctures) and
-    the GCD and rotation of their latest night's ceiling."""
+    the GCD and rotation of their latest night's ceiling. A renamed character (renames()) counts once, by the new name."""
     out, names, own, killers, inphase, people = {}, {}, {}, {}, {}, {}
+    ren = renames()
     for r in reports.values():
         for p in r["players"]:
-            job, pulls = p["job"], p.get("clean_pulls") or []
+            job, pulls, name = p["job"], p.get("clean_pulls") or [], ren.get(p["name"], p["name"])
             o = out.setdefault(job, {"rdps": [], "given": [], "players": 0, "own": [], "kills": [], "kill_players": 0, "phases": {}})
-            me = people.setdefault((job, p["name"]), {"name": p["name"], "ndps": [], "kills": [], "gcd": None, "key": None, "day": ""})
+            me = people.setdefault((job, name), {"name": name, "ndps": [], "kills": [], "gcd": None, "key": None, "day": ""})
             me["ndps"] += [round(c["rdps"] - (c.get("given") or 0)) for c in pulls]
             me["kills"] += [{x: k[x] for x in ("ndps", "dur", "clean", "pots")} for k in p.get("kill_pulls") or []]
             if p.get("ceiling_gcd") and r["day"] >= me["day"]:
                 key = p.get("ceiling_key")
                 me.update(gcd=p["ceiling_gcd"], day=r["day"], key=key if key in (rotations.get(job) or {}).get("rotations", {}) else None)
             for k in p.get("kill_pulls") or []:
-                o["kills"].append({x: k[x] for x in ("rdps", "ndps", "dur", "clean", "pots")}); killers.setdefault(job, set()).add(p["name"])
+                o["kills"].append({x: k[x] for x in ("rdps", "ndps", "dur", "clean", "pots")}); killers.setdefault(job, set()).add(name)
             for ph in p.get("phases") or []:
                 if not ph.get("each"): continue
                 o["phases"].setdefault(ph["window"], {"pulls": [], "players": 0})["pulls"] += ph["each"]
-                inphase.setdefault((job, ph["window"]), set()).add(p["name"])
+                inphase.setdefault((job, ph["window"]), set()).add(name)
             for c in pulls:
                 o["rdps"].append(c["rdps"]); o["given"].append(c.get("given") or 0)
-                names.setdefault(job, set()).add(p["name"])
+                names.setdefault(job, set()).add(name)
             if p.get("ceiling") and p.get("ceiling_key") in (rotations.get(job) or {}).get("rotations", {}):
-                x = own.setdefault((job, p["name"]), {"ceiling": p["ceiling"], "key": p["ceiling_key"], "n": 0})
+                x = own.setdefault((job, name), {"ceiling": p["ceiling"], "key": p["ceiling_key"], "n": 0})
                 x["n"] += len(pulls)
     for (job, _), x in own.items(): out[job]["own"].append(x)
     for (job, _), x in people.items():
@@ -217,14 +243,16 @@ def progress_of(r):
 
 
 def fragments(site):
-    """The site's private part as rows for Supabase's tables (staff read them all; ACCESS_CONCEPT.md)."""
-    reports = sorted(site["reports"].values(), key=lambda r: (r["day"], r["group"]))
+    """The site's private part as rows for Supabase's tables (staff read them all; ACCESS_CONCEPT.md). A renamed
+    character shows by the new name everywhere (renames()); data.json keeps the name each report's log has."""
+    ren = renames()
+    reports = [renamed(r, ren) for r in sorted(site["reports"].values(), key=lambda r: (r["day"], r["group"]))]
     _, private = split_public(site)
     return dict(
         reports=[dict(code=r["code"], day=r["day"], group_name=r["group"]) for r in reports],
         progress={r["code"]: progress_of(r) for r in reports},
         full={r["code"]: r for r in reports},
-        meta={k: v for k, v in private.items() if k != "reports"},   # strategies, the whole benchmark, ours
+        meta=renamed({k: v for k, v in private.items() if k != "reports"}, ren),   # strategies, the whole benchmark, ours
     )
 
 
