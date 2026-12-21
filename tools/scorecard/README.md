@@ -613,15 +613,32 @@ far below the clears there.
 | Row | Damage against clearers | Mistakes per pull, Wipes |
 |---|---|---|
 | Overall | The scorecard's vs Clears of each job entry (rDPS over 0:00–2:00, the best quarter of their clean pulls) | The scorecard's figures over all their pulls of the night: the same players as the red dots on the group pages |
-| A phase (the seven of Damage by phase; none for a phase no pull of the day reached) | nDPS in the phase, with two pulls or more through it alive and unweakened (as Damage by phase) | Per pull of theirs that reached the phase, with two mistakes (or wipes) or more there (`OUT_EVENTS`, their shares added up) in three such pulls or more (`OUT_PULLS`) |
+| A phase (the seven of Damage by phase; none for a phase no pull of the day reached) | nDPS in the phase, with two pulls or more through it alive and unweakened (as Damage by phase), against the same 12% | Per pull of theirs that reached the phase, against the scorecard's threshold scaled to the phase (below), with two mistakes (or wipes) or more there (`OUT_EVENTS`, their shares added up) in three such pulls or more (`OUT_PULLS`) |
 
-The phases use the whole pull's thresholds (the user's choice, 2026-12-21), so 0.60 mistakes per pull within one phase is
-rare before Superchain II, and the early phases mostly list damage. The minimum of pulls and events is for the phases
-only: without it one wipe in four pulls reaching a late phase is 25% and red. A pull reached a phase when it was not
-lost before the phase began (a kill reaches them all). A mistake and a wipe belong to the phase they happened in, by
+**Scaled thresholds** (the user's choice, 2026-12-21). 0.60 mistakes per pull and 20% of pulls lost are meant for a whole
+pull; within one phase they are rare before Superchain II, and with them the early phases listed only damage. A phase's
+threshold is therefore the scorecard's times how the phase's rate usually compares with a whole pull's (`phaseScale`
+in `site/app.js`): the mistakes in the phase per player and pull that reached it, over the mistakes per player and
+pull, all raid days on the site together; for wipes the same with the blamed wipes. Red in a phase is then as far from
+the usual there as red is over a whole pull. The damage threshold is not scaled, since it compares with clearers in the
+same phase already. On 17 December 2026 (21 raid days) that gave:
+
+| | Opener & Para I | Para II | Superchain I | Para III | Palladion | Superchain IIA | Superchain IIB |
+|---|---|---|---|---|---|---|---|
+| Mistakes per pull over | 0.10 | 0.11 | 0.34 | 0.15 | 0.17 | 0.60 | 0.52 |
+| Pulls lost over | 1.9% | 4.4% | 8.6% | 10.6% | 9.5% | 12.9% | 21.7% |
+
+Each row shows its two thresholds under its name. They are the same on every day's page and move a little with every
+new report, so a borderline player can enter or leave an older day's table; the early raid days, when the first phases
+went worse than they do now, list many players there. The scale reads only what the progress records hold (a mistake's
+phase from its mechanic, whose cast starts up to 10 s before the phase: `MECH_LEAD`), so it is the same whether or not
+a page has loaded the full records.
+
+The minimum of pulls and events is for the phases only: without it one wipe in four pulls reaching a late phase is 25%
+and red. A pull reached a phase when it was not lost before the phase began (a kill reaches them all). A mistake and a wipe belong to the phase they happened in, by
 their time; over the first 21 raid days that is the phase of their mechanic for every mistake and all but one of 1,850
-wipes. The hover text adds the day's average per player and the player's three most frequent causes, or for damage their
-rDPS or nDPS, uptime and clean samples.
+wipes. The hover text adds the row's threshold, the day's average per player and the player's three most frequent causes,
+or for damage their rDPS or nDPS, uptime and clean samples.
 
 P2 has no row: its pulls are read as progress only (see Phase 2), with nothing per player to grade.
 
