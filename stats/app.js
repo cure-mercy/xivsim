@@ -1218,10 +1218,98 @@ function p1Day(app, day) {
     (() => { const gs = d.groups.map(r => ({ name: r.group, hp: r.hp }));
       return card(d.groups.length > 1 ? "Groups side by side" : d.groups[0].group, `${d.groups.map(r => `${r.group} ${r.pulls_total} pulls`).join(" · ")}`,
         checkpointChart(null, gs), () => checkpointTable(null, gs), checkpointLegend()); })());
+  if (d.groups.every(r => r.players)) dayOutliers(app, day, d.groups);   // needs the full records (route() loads them)
   const cols = d.groups.map(r => ({ label: r.group, r }));
   app.append(el("h2", {}, "What went wrong"), el("div", { class: "grid wide" },
     causeMatrix("All mistakes", "Every mistake until each pull was lost, by cause and group.", cols, c => mistakeCounts(c.r)),
     causeMatrix("What wiped us", "The mistake that lost each pull, by cause and group.", cols, c => wipeCounts(c.r))));
+}
+// the players in the red, over all of P1 and in each of its phases, all of a day's groups together. Red is the
+// scorecard's grade (grade(), DATA.benchmark.grades): damage more than 12% below clearers on the job, over 0.60 mistakes
+// per pull, over 20% of pulls lost. Overall: the scorecard's own figures (vs Clears, mrate, wrate), so the players with
+// a red dot on the group pages. A phase: nDPS in it (a player's `phases`); mistakes and wipes per pull of theirs that
+// reached it (not lost before it began), from OUT_EVENTS of them in OUT_PULLS such pulls, since one wipe in four pulls
+// is over the line already, against the scorecard's thresholds scaled to the phase (phaseScale). A mistake or a wipe is
+// in the phase it happened in; both count the player's share
+const OUT_PULLS = 3, OUT_EVENTS = 2;
+const phaseAt = t => DATA.benchmark.windows.reduce((k, w, i) => w.start <= t ? i : k, 0);
+// how a phase's rates compare with a whole pull's, per phase { m, w }: the mistakes (and the blamed wipes) in it per
+// player and pull that reached it, over those per player and pull, all raid days together. 0.60 mistakes per pull is
+// the scorecard's red for a whole pull; times this it is the same distance from the usual in one phase. Read from what
+// a progress record has too (its mistakes have no time: the phase is their mechanic's, whose cast starts up to
+// MECH_LEAD seconds before the phase, cut at the HP checkpoint), so loading full records changes no threshold
+const MECH_LEAD = 10, PHASE_SCALE = new WeakMap();
+function phaseScale() {
+  if (PHASE_SCALE.has(DATA.reports)) return PHASE_SCALE.get(DATA.reports);
+  const B = DATA.benchmark, pulls = reports().flatMap(r => r.pulls), np = q => q.players ? q.players.length : q.np || 0;
+  const mechPhase = m => { const t = m.mechanic && m.mechanic !== "other" ? B.mech_start[m.mechanic] : null; return t == null ? -1 : phaseAt(t + MECH_LEAD); };
+  const blamed = q => q.wipe && q.wipe.label && !UNBLAMED.test(q.wipe.label);
+  const mis = (q, ok) => sum((q.mistakes || []).filter(m => ok(mechPhase(m))).map(m => m.share ?? 1));
+  const n = sum(pulls.map(np)), m = sum(pulls.map(q => mis(q, i => i >= 0))) / n, w = pulls.filter(blamed).length / n;
+  const out = B.windows.map((win, i) => { const reached = pulls.filter(q => lostAt(q) >= win.start), ni = sum(reached.map(np));
+    return ni && m && w ? { m: sum(reached.map(q => mis(q, k => k === i))) / ni / m, w: reached.filter(q => blamed(q) && phaseAt(q.wipe.t) === i).length / ni / w } : null; });
+  PHASE_SCALE.set(DATA.reports, out);
+  return out;
+}
+function dayOutliers(app, day, rs) {
+  const W = DATA.benchmark.windows, G = DATA.benchmark.grades, multi = rs.length > 1, count = v => num(v, v % 1 ? 1 : 0);
+  const red = v => grade("damage", v) === "bad", limits = lim => el("div", { class: "muted" }, `red over ${lim.m.toFixed(2)} · ${pct(lim.w, lim.w < 0.1 ? 1 : 0)}`);
+  const causes = xs => Object.entries(countBy(xs.map(x => causeName(x.mechanic, x.label)))).sort((a, c) => c[1] - a[1]).slice(0, 3).map(([l, n]) => [String(n), l]);
+  const entry = (x, jobs, value, detail, tip) => { const a = el("a", { class: "out", href: `#/day/${day}/${encodeURIComponent(x.r.group)}/${encodeURIComponent(x.name)}` },
+      el("span", { class: "who" }, x.name), " ", ...jobMarks(jobs), multi ? el("span", { class: "muted" }, ` ${x.r.group}`) : "", " ", el("strong", {}, value), detail ? el("span", { class: "muted" }, ` ${detail}`) : "");
+    hover(a, tip[0], tip[1]); return a; };
+  const cell = list => el("td", {}, list.length ? list : el("span", { class: "muted" }, "–"));
+  const namesOf = r => [...new Set(r.players.map(p => p.name))];
+  // a player's mistakes and the wipes put on them in these pulls, where here(t) holds
+  const person = (r, name, pulls, here) => {
+    const mine = pulls.flatMap(q => (q.mistakes || []).filter(m => m.who === name && here(m.t)));
+    const lost = pulls.filter(q => q.wipe && (q.wipe.culprits || []).includes(name) && here(q.wipe.t)).map(q => ({ ...q.wipe, share: (q.wipe.shares || {})[name] ?? 1 }));
+    const m = sum(mine.map(x => x.share ?? 1)), w = sum(lost.map(x => x.share)), n = pulls.length;
+    return { name, r, jobs: r.players.filter(p => p.name === name).map(p => p.job), pulls: n, mine, lost, m, w, mr: n ? m / n : 0, wr: n ? w / n : 0 };
+  };
+  const listed = [];   // the damage entries shown, for the note on jobs not compared with clearers
+  // a table row: its first cell, then who is red in damage (dmg: [{ name, r, p, v, thin, tip }]), mistakes and wipes
+  // (people: person()s, red over lim.m mistakes per pull and lim.w of their pulls lost; ok: the phases' minimum of pulls
+  // and events). of: what the rates are per, for the hover text
+  const row = (cls, where, first, dmg, people, lim, ok, of) => {
+    const all = sum(people.map(x => x.pulls)), avg = k => all ? sum(people.map(x => x[k])) / all : 0;
+    const worst = k => people.filter(x => x[k + "r"] > lim[k] && ok(x, k)).sort((a, c) => c[k + "r"] - a[k + "r"] || c[k] - a[k]);
+    const low = dmg.filter(x => red(x.v)).sort((a, c) => a.v - c.v); listed.push(...low.map(x => x.p));
+    return el("tr", { class: cls }, el("td", {}, ...first, limits(lim)),
+      cell(low.map(x => entry(x, [x.p.job], `${signed(x.v)}${x.thin ? "*" : ""}`, "", [`${x.name} · ${where}`, x.tip]))),
+      cell(worst("m").map(x => entry(x, x.jobs, x.mr.toFixed(2), `${count(x.m)} in ${x.pulls} pulls`,
+        [`${x.name} · ${where}`, [[x.mr.toFixed(2), `mistakes per pull${of}`, true], [lim.m.toFixed(2), "red above this"], [avg("m").toFixed(2), "the day's average per player"], ...causes(x.mine)]]))),
+      cell(worst("w").map(x => entry(x, x.jobs, pct(x.wr), `${count(x.w)} of ${x.pulls} pulls`,
+        [`${x.name} · ${where}`, [[pct(x.wr), `of their pulls${of} lost on them`, true], [pct(lim.w, lim.w < 0.1 ? 1 : 0), "red above this"], [pct(avg("w")), "the day's average per player"], ...causes(x.lost)]]))));
+  };
+  // overall: the scorecard's figures of each player's night (the first of their job entries has them), damage per job
+  const total = sum(rs.map(r => r.pulls.length));
+  const overall = row("overall", "P1 overall", [el("strong", {}, "Overall"), el("div", { class: "muted" }, `all of P1 · ${total} pull${total > 1 ? "s" : ""}`)],
+    rs.flatMap(r => r.players.filter(p => p.vs).map(p => ({ name: p.name, r, p, v: p.vs[0], thin: p.vs[1] < 3,
+      tip: [[signed(p.vs[0]), `rDPS over 0:00–2:00 vs ${opRef({ source: p.vs[3] }).who} (${p.vs[1]} on the job)`, true],
+        ...(p.best_quarter != null ? [[num(Math.round(p.best_quarter)), "rDPS, the best quarter of their clean pulls"]] : []), [String(p.samples), "clean pulls"]] }))),
+    rs.flatMap(r => namesOf(r).map(name => { const p = r.players.find(x => x.name === name);
+      return { ...person(r, name, r.pulls.filter(q => q.players.includes(name)), () => true), pulls: p.pulls, m: p.mistakes_w ?? p.mistakes ?? 0, w: p.wipes_w ?? p.wipes ?? 0, mr: p.mrate, wr: p.wrate }; })),
+    { m: G.mistakes[1], w: G.wipes[1] }, () => true, "");
+  const scale = phaseScale();
+  const phases = seenWindows().map(w => {
+    const i = W.indexOf(w), where = shortPhase(w.name);
+    const reachedIt = sum(rs.map(r => r.pulls.filter(q => lostAt(q) >= w.start).length));
+    if (!reachedIt || !scale[i]) return null;   // a phase none of the day's pulls reached has no row
+    return row(null, where, [where, el("div", { class: "muted" }, `${mmss(w.start)}–${mmss(w.end)} · ${reachedIt} pull${reachedIt > 1 ? "s" : ""}`)],
+      rs.flatMap(r => r.players.map(p => ({ p, ph: (p.phases || []).find(x => x.window === w.name) })).filter(x => x.ph && x.ph.n >= MIN_PHASE && x.ph.vs)
+        .map(({ p, ph }) => ({ name: p.name, r, p, v: ph.vs[0], thin: ph.vs[1] < 3, tip: phaseTip(ph) }))),
+      rs.flatMap(r => namesOf(r).map(name => person(r, name, r.pulls.filter(q => q.players.includes(name) && lostAt(q) >= w.start), t => phaseAt(t) === i))).filter(x => x.pulls),
+      { m: G.mistakes[1] * scale[i].m, w: G.wipes[1] * scale[i].w }, (x, k) => x.pulls >= OUT_PULLS && x[k] >= OUT_EVENTS, " that reached it");
+  }).filter(Boolean);
+  app.append(heading("h2", "Outliers", [`Every player in the red, over all of P1 and in each of its phases${multi ? ", all of the day's groups together" : ""}.`,
+      ["Red", `as the scorecard's dots: more than ${Math.round(-100 * G.damage[1])}% below clearers on the job, over ${G.mistakes[1].toFixed(2)} mistakes per pull, over ${Math.round(100 * G.wipes[1])}% of pulls lost`],
+      ["Overall", "the group scorecard's figures: rDPS over 0:00–2:00 on clean pulls, mistakes and wipes over all their pulls"],
+      ["Phases", `nDPS in the phase, without tinctures; mistakes and wipes per pull of theirs that reached it, from ${OUT_EVENTS} of them in ${OUT_PULLS} such pulls`],
+      ["Scaled", "a phase's mistake and wipe thresholds are the scorecard's, times the phase's usual rate over a whole pull's, all raid days together"], SHARES]),
+    el("div", { class: "table-wrap" }, el("table", { class: "outliers" },
+      el("thead", {}, el("tr", {}, ["P1", "Damage against clearers", "Mistakes per pull", "Wipes"].map(h => el("th", {}, h)))), el("tbody", {}, overall, phases))),
+    el("p", { class: "note" }, "Hover a name for the details; it opens their night. * only 1–2 clearers on the job.", ...kitLegend(listed).flatMap(x => [" ", x])));
 }
 
 function groupPage(day, group) {
@@ -3504,6 +3592,11 @@ function route(keepScroll = false) {   // keepScroll: redraw the same page in pl
   if (SB && parts[0] === "player" && parts.length === 2) {   // the summary reads every report the player is in
     const missing = playerCodes(parts[1]).filter(c => !DATA.reports[c].players), h = location.hash;
     if (missing.length) { waitPage("Loading their reports…"); needFull(missing).then(() => { if (location.hash === h) route(true); }).catch(failPage); return; }
+  }
+  if (SB && parts[0] === "day" && parts.length === 2) {   // a day's outliers read its groups' full records
+    const d = allDays().find(x => x.day === parts[1]), h = location.hash;
+    const missing = d ? d.groups.filter(r => r.pulls_total && !r.players).map(r => r.code) : [];
+    if (missing.length) { waitPage("Loading the day's reports…"); needFull(missing).then(() => { if (location.hash === h) route(true); }).catch(failPage); return; }
   }
   if (SB && parts[0] === "day" && parts.length >= 3) {   // group, pull and player pages need the full records (a player page: all of theirs)
     const r = findGroup(parts[1], parts[2]), h = location.hash;
