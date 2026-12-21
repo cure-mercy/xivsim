@@ -1218,10 +1218,60 @@ function p1Day(app, day) {
     (() => { const gs = d.groups.map(r => ({ name: r.group, hp: r.hp }));
       return card(d.groups.length > 1 ? "Groups side by side" : d.groups[0].group, `${d.groups.map(r => `${r.group} ${r.pulls_total} pulls`).join(" · ")}`,
         checkpointChart(null, gs), () => checkpointTable(null, gs), checkpointLegend()); })());
+  if (d.groups.every(r => r.players)) outliersByPhase(app, day, d.groups);   // needs the full records (route() loads them)
   const cols = d.groups.map(r => ({ label: r.group, r }));
   app.append(el("h2", {}, "What went wrong"), el("div", { class: "grid wide" },
     causeMatrix("All mistakes", "Every mistake until each pull was lost, by cause and group.", cols, c => mistakeCounts(c.r)),
     causeMatrix("What wiped us", "The mistake that lost each pull, by cause and group.", cols, c => wipeCounts(c.r))));
+}
+// the players furthest on the wrong side in each phase, all of a day's groups together (up to OUT_TOP a cell):
+// damage: nDPS in the phase against clearers on the job (a player's `phases`), outside the green grade;
+// mistakes: per pull of theirs that reached the phase (not lost before it began), from OUT_EVENTS of them, OUT_PULLS such
+// pulls and OUT_TIMES the day's average per player; pulls lost: the wipes put on them there, by the same three rules.
+// A mistake or a wipe is in the phase it happened in; both count the player's share, as everywhere
+const OUT_TOP = 3, OUT_PULLS = 3, OUT_EVENTS = 2, OUT_TIMES = 1.5;
+function outliersByPhase(app, day, rs) {
+  const W = DATA.benchmark.windows, multi = rs.length > 1, count = v => num(v, v % 1 ? 1 : 0);
+  const phaseAt = t => W.reduce((k, w, i) => w.start <= t ? i : k, 0);
+  const causes = xs => Object.entries(countBy(xs.map(x => causeName(x.mechanic, x.label)))).sort((a, c) => c[1] - a[1]).slice(0, 3).map(([l, n]) => [String(n), l.replace(/^[^:]+: /, "")]);
+  const entry = (x, jobs, value, detail, tip) => { const a = el("a", { class: "out", href: `#/day/${day}/${encodeURIComponent(x.r.group)}/${encodeURIComponent(x.name)}` },
+      el("span", { class: "who" }, x.name), " ", ...jobMarks(jobs), multi ? el("span", { class: "muted" }, ` ${x.r.group}`) : "", " ", el("strong", {}, value), detail ? el("span", { class: "muted" }, ` ${detail}`) : "");
+    hover(a, tip[0], tip[1]); return a; };
+  const cell = list => el("td", {}, list.length ? list : el("span", { class: "muted" }, "–"));
+  const listed = [];   // the damage entries shown, for the note on jobs not compared with clearers
+  const rows = seenWindows().map(w => {
+    const i = W.indexOf(w), where = shortPhase(w.name), people = [], dmg = [];
+    const reachedIt = sum(rs.map(r => r.pulls.filter(q => lostAt(q) >= w.start).length));
+    if (!reachedIt) return null;   // a phase none of the day's pulls reached has no row
+    for (const r of rs) {
+      for (const name of new Set(r.players.map(p => p.name))) {
+        const reached = r.pulls.filter(q => q.players.includes(name) && lostAt(q) >= w.start);
+        if (!reached.length) continue;
+        const mine = reached.flatMap(q => (q.mistakes || []).filter(m => m.who === name && phaseAt(m.t) === i));
+        const lost = reached.filter(q => q.wipe && (q.wipe.culprits || []).includes(name) && phaseAt(q.wipe.t) === i).map(q => ({ ...q.wipe, share: (q.wipe.shares || {})[name] ?? 1 }));
+        people.push({ name, r, jobs: r.players.filter(p => p.name === name).map(p => p.job), pulls: reached.length, mine, lost, m: sum(mine.map(m => m.share ?? 1)), w: sum(lost.map(x => x.share)) });
+      }
+      for (const p of r.players) { const ph = (p.phases || []).find(x => x.window === w.name);
+        if (ph && ph.n >= MIN_PHASE && ph.vs && grade("damage", ph.vs[0]) !== "good") dmg.push({ name: p.name, r, p, ph }); }
+    }
+    const all = sum(people.map(x => x.pulls)), avg = k => all ? sum(people.map(x => x[k])) / all : 0;
+    const worst = k => people.filter(x => x.pulls >= OUT_PULLS && x[k] >= OUT_EVENTS && x[k] / x.pulls >= OUT_TIMES * avg(k)).sort((a, c) => c[k] / c.pulls - a[k] / a.pulls || c[k] - a[k]).slice(0, OUT_TOP);
+    const low = dmg.sort((a, c) => a.ph.vs[0] - c.ph.vs[0]).slice(0, OUT_TOP); listed.push(...low.map(x => x.p));
+    return el("tr", {}, el("td", {}, where, el("div", { class: "muted" }, `${mmss(w.start)}–${mmss(w.end)} · ${reachedIt} pull${reachedIt > 1 ? "s" : ""}`)),
+      cell(low.map(x => entry(x, [x.p.job], `${signed(x.ph.vs[0])}${x.ph.vs[1] < 3 ? "*" : ""}`, "", [`${x.name} · ${where}`, phaseTip(x.ph)]))),
+      cell(worst("m").map(x => entry(x, x.jobs, (x.m / x.pulls).toFixed(2), `${count(x.m)} in ${x.pulls} pulls`,
+        [`${x.name} · ${where}`, [[(x.m / x.pulls).toFixed(2), "mistakes per pull that reached it", true], [avg("m").toFixed(2), "the day's average per player"], ...causes(x.mine)]]))),
+      cell(worst("w").map(x => entry(x, x.jobs, count(x.w), `of ${x.pulls} pulls`,
+        [`${x.name} · ${where}`, [[pct(x.w / x.pulls), "of their pulls that reached it", true], [pct(avg("w")), "the day's average per player"], ...causes(x.lost)]]))));
+  }).filter(Boolean);
+  app.append(heading("h2", "Outliers by phase", [`The ${OUT_TOP} players furthest on the wrong side in each phase, ${multi ? "all of the day's groups together" : "of the group"}.`,
+      ["Damage", `nDPS against clearers on the job, without tinctures; listed from ${Math.round(-100 * DATA.benchmark.grades.damage[0])}% below, with ${MIN_PHASE} pulls through the phase alive and without Weakness`],
+      ["Mistakes", `per pull of theirs that reached the phase; listed from ${OUT_EVENTS} mistakes and ${OUT_TIMES} times the day's average`],
+      ["Pulls lost", `wipes put on them in the phase; listed by the same rule`], SHARES,
+      seenWindows().some(w => w.name === "Superchain IIB") ? ["Superchain IIB", "damage from kills only"] : null]),
+    el("div", { class: "table-wrap" }, el("table", { class: "outliers" },
+      el("thead", {}, el("tr", {}, ["Phase", "Damage against clearers", "Mistakes per pull", "Pulls lost"].map(h => el("th", {}, h)))), el("tbody", {}, rows))),
+    el("p", { class: "note" }, "Hover a name for the details; it opens their night. * only 1–2 clearers on the job.", ...kitLegend(listed).flatMap(x => [" ", x])));
 }
 
 function groupPage(day, group) {
@@ -3504,6 +3554,11 @@ function route(keepScroll = false) {   // keepScroll: redraw the same page in pl
   if (SB && parts[0] === "player" && parts.length === 2) {   // the summary reads every report the player is in
     const missing = playerCodes(parts[1]).filter(c => !DATA.reports[c].players), h = location.hash;
     if (missing.length) { waitPage("Loading their reports…"); needFull(missing).then(() => { if (location.hash === h) route(true); }).catch(failPage); return; }
+  }
+  if (SB && parts[0] === "day" && parts.length === 2) {   // a day's outliers by phase read its groups' full records
+    const d = allDays().find(x => x.day === parts[1]), h = location.hash;
+    const missing = d ? d.groups.filter(r => r.pulls_total && !r.players).map(r => r.code) : [];
+    if (missing.length) { waitPage("Loading the day's reports…"); needFull(missing).then(() => { if (location.hash === h) route(true); }).catch(failPage); return; }
   }
   if (SB && parts[0] === "day" && parts.length >= 3) {   // group, pull and player pages need the full records (a player page: all of theirs)
     const r = findGroup(parts[1], parts[2]), h = location.hash;
