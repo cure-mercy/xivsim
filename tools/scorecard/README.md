@@ -123,7 +123,7 @@ isn't published there.
 | Table | Holds |
 |---|---|
 | `progress` | Per report, what the pages load first (`PROGRESS_KEYS`, `PROGRESS_PULL_KEYS`): group-level figures, mistakes by mechanic, its players' names and its pulls, and its P2 pulls (`pallas`) when it has some |
-| `report_full` | The report's whole record, as in `data.json`; a page loads it when it needs it (a group's, pull's or player's page, and a day's for its outliers by phase) |
+| `report_full` | The report's whole record, as in `data.json`; a page loads it when it needs it (a group's, pull's or player's page, and a day's for its outliers) |
 | `site_meta` | `strategies`, the whole benchmark, `ours`, `pallas` (P2's mechanic start times) |
 | `reports` | Which reports exist, with their day and group |
 
@@ -327,7 +327,7 @@ wipe called) counted after it when there are more of them; Raid leader focus lea
 | Players | Every player across the raid days, the most recent first, with a search box and headers that sort (see below); the explanation is behind the title's "?". **Jobs · vs Clears**: every job they played, most played first, each in an entry of the same width (four to a line) so the icons line up from row to row, with its rDPS over 0:00–2:00 (the best quarter of their clean pulls) against clearers on the job from the latest night they played it with a clean pull, and its grade dot; White Mage against other groups' pulls (see Jobs whose kit changed); a job none of the clears plays (Bard until 2026-12-14) is compared with our other players on it instead, unmarked in the table and named in the entry's hover text (their best quarter over the median of the others', each counted once at the median of their nights, `playerDps` in `site/app.js`); * when one or two compare; "–" with no clean pull on the job; it sorts by their most played job that has a value. Nights, pulls, mistakes and wipes per pull over all of them, with an arrow after the mistakes' dot for their latest night against their earlier ones (▲ more, ▼ fewer, 20% and 0.05 or more apart, ▸ about the same; hovering the cell gives both), and their latest night. On the hosted site it reads each report's `people` (`build_site.progress_of`: per player their jobs, pulls, mistakes and wipes, and per job its pulls, vs Clears and best quarter), so it needs no full records. Each row opens the player's summary |
 | Player summary | `#/player/<name>`, a player over every raid day (it loads all their reports). Tiles: pulls, nights and hours in combat, jobs with pulls on each, the furthest pull they have seen, mistakes per pull and per minute in pulls, wipes caused with their share of the blamed wipes in their pulls (a fair share is 12.5%). **Mechanics**: per mechanic, the pulls that reached it (still going when it began), their mistakes (their shares) and those per pull reaching it, the share of those pulls clean of their mistakes, the pulls lost on them there, their most common mistake in it, a trend (later nights against earlier, 20% apart) and Drill / Brief links; the mechanic with the most per pull is marked, and mechanics they never erred in are named in a line under it. **Pulls**: every pull they played, night by night, as a bar as long as the pull, coloured by how it ended for them (the kill, the wipe put on them, their death before the pull was lost by whose mistake it was, or alive when it was lost: dying in the collapse that lost it counts as alive); a bar opens its pull. **Deaths**: their deaths before each pull was lost by whose mistake (their own, someone else's, no culprit found) and the deaths of others their mistakes caused before it was lost, with the players most often involved; the deaths that lost a pull and the collapse after are left out, since a raidwide would put every death on one culprit. **Damage**: per job, rDPS on clean pulls night by night (median, best, their ceiling plus the buffs they gave) against the clearers' average, how far a night's clean pulls spread (standard deviation over the mean), and damage by phase against clearers night by night. **Rotation**: per job played on two nights or more, the costed rotation checks added up night by night with their two costliest on their own; opener damage against the clears; raid buff timing per burst and night. **Through the night** (from four nights, `THIRDS_NIGHTS`): their mistakes per minute in the first, middle and last third of their nights against their groups' per player. **Night by night**: their top issues by raid day, mistakes per pull and wipes over the nights, and a row per night and job (mistakes per pull and per minute, wipes, vs Clears, uptime, rotation loss, opener against clearers) linking to that night's page |
 | Raid days | Tiles: pulls, best pull, furthest seen (the longest pull, the mechanic it reached, its day, group and pull), latest day, mistakes per pull; the burndown; trends across days (how far pulls got, pulls clean through each mechanic, mistakes per pull and per minute, damage lost to mistakes, party DPS against the clears, pull pacing), the night in thirds and a table of days |
-| Day | The day's groups side by side, their boss HP checkpoints in one chart (a block of rows per mechanic, a row per group), the players who stand out in each phase (see Outliers by phase), and heatmaps of all mistakes and of what wiped each group (rows named by mechanic, see below) |
+| Day | The day's groups side by side, their boss HP checkpoints in one chart (a block of rows per mechanic, a row per group), the players in the red over all of P1 and in each phase (see Outliers), and heatmaps of all mistakes and of what wiped each group (rows named by mechanic, see below) |
 | Group | The player scorecard; every pull's length with its first mistake and what lost it; boss HP checkpoints; damage lost to deaths, by player and by cause; every player's damage per phase against clearers; heatmaps of mistakes and wipes by player |
 | Rotations | The optimizer's rotations (`#/rotations`, linked in the header): a chart and a table of every job it covers, then each job's GCDs and each GCD's rotation on the fight timeline (see Rotation ceiling) |
 | Gear | The best-in-slot sets (`#/gear`, linked in the header): a table of each job's set and, per job, the set drawn like the game's character window with its DPS per GCD tier (see Best-in-slot gear) |
@@ -601,28 +601,32 @@ In the first phase their values are therefore adjusted to the 7 that move like o
 the two kinds (tanks +8.7%, healers −6.0%, melee +0.3%, ranged −1.8%, casters −6.7%; `windows[0].strategy` in
 `benchmark.json`). The rotation checks and abilities compare 0:00-0:55 with those that move instead.
 
-### Outliers by phase
+### Outliers
 
-The day page has a table with a row per phase (the seven of Damage by phase; a phase none of the day's pulls reached has
-no row) and three columns. Each cell names up to three players (`OUT_TOP`), all of the day's groups together, with their
-job, their group when the day has several, and the figure; a line opens the player's night, and hovering it gives the
-details (`outliersByPhase` in `site/app.js`). Tanks and healers are listed like everyone else (the user's choice,
-2026-12-21); healers who stop casting to heal through Palladion read far below the clears there.
+The day page has a table of every player in the red, all of the day's groups together (`dayOutliers` in `site/app.js`).
+Red is the scorecard's grade (`G_DMG`, `G_MIST`, `G_WIPE`; see The scorecard): more than 12% below clearers on the job,
+over 0.60 mistakes per pull, over 20% of pulls lost. Each line has the player's job, their group when the day has
+several, and the figure, worst first; it opens the player's night, and hovering it gives the details. Tanks and healers
+are listed like everyone else (the user's choice, 2026-12-21); healers who stop casting to heal through Palladion read
+far below the clears there.
 
-| Column | Who is listed | Ordered by |
+| Row | Damage against clearers | Mistakes per pull, Wipes |
 |---|---|---|
-| Damage against clearers | A player's job entry whose nDPS in the phase is outside the green grade (more than 5% below clearers on the job), with two pulls or more through the phase alive and unweakened (as Damage by phase) | Furthest below first |
-| Mistakes per pull | Players with two mistakes or more in the phase (`OUT_EVENTS`, their shares added up), three pulls or more that reached it (`OUT_PULLS`) and a rate of 1.5 times the day's average per player or more (`OUT_TIMES`) | Mistakes per pull of theirs that reached the phase |
-| Pulls lost | The same three rules on the wipes put on them in the phase | Wipes per pull of theirs that reached the phase |
+| Overall | The scorecard's vs Clears of each job entry (rDPS over 0:00–2:00, the best quarter of their clean pulls) | The scorecard's figures over all their pulls of the night: the same players as the red dots on the group pages |
+| A phase (the seven of Damage by phase; none for a phase no pull of the day reached) | nDPS in the phase, with two pulls or more through it alive and unweakened (as Damage by phase) | Per pull of theirs that reached the phase, with two mistakes (or wipes) or more there (`OUT_EVENTS`, their shares added up) in three such pulls or more (`OUT_PULLS`) |
 
-A pull reached a phase when it was not lost before the phase began (a kill reaches them all). A mistake and a wipe
-belong to the phase they happened in, by their time; over the first 21 raid days that is the phase of their mechanic for
-every mistake and all but one of 1,850 wipes. The day's average is all listed players' mistakes (or wipes) in the phase
-over all their pulls that reached it. The hover text adds that average and the player's three most frequent causes, or
-for damage their nDPS, uptime and clean samples.
+The phases use the whole pull's thresholds (the user's choice, 2026-12-21), so 0.60 mistakes per pull within one phase is
+rare before Superchain II, and the early phases mostly list damage. The minimum of pulls and events is for the phases
+only: without it one wipe in four pulls reaching a late phase is 25% and red. A pull reached a phase when it was not
+lost before the phase began (a kill reaches them all). A mistake and a wipe belong to the phase they happened in, by
+their time; over the first 21 raid days that is the phase of their mechanic for every mistake and all but one of 1,850
+wipes. The hover text adds the day's average per player and the player's three most frequent causes, or for damage their
+rDPS or nDPS, uptime and clean samples.
+
+P2 has no row: its pulls are read as progress only (see Phase 2), with nothing per player to grade.
 
 The table reads who made each mistake, so on the hosted site the day page loads its groups' full records first (`route`).
-`scratch/outliers/proto.py` prints the table for given days, to try other thresholds.
+`scratch/outliers/proto.py` prints the table's counts for given days, to try other thresholds.
 
 ### Progress
 

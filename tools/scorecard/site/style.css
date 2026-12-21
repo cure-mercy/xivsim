@@ -194,8 +194,8 @@ tr.link:hover td{ background: var(--surface-2); }
 tr.role td{ color: var(--muted); font-size: 12px; padding-top: 12px; border-bottom: 0; }
 td.wrap{ white-space: normal; min-width: 260px; }
 .names{ white-space: normal; } .names .nm{ white-space: nowrap; }   /* a name list wraps after its commas only */
-/* a day's outliers by phase: up to three players a cell, a line each, the whole line a link to their night */
-table.outliers td{ vertical-align: top; }
+/* a day's outliers: a player a line, the whole line a link to their night; the Overall row set off from the phases */
+table.outliers td{ vertical-align: top; } table.outliers tr.overall td{ border-bottom: 2px solid var(--border); }
 table.outliers .muted{ font-size: 13px; }
 a.out{ display: block; color: inherit; padding: 2px 0; }
 a.out .who{ color: var(--accent); }
